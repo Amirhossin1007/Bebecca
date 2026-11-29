@@ -8,7 +8,14 @@ import {
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
 import { cn } from "lib/cn";
-import { Check, ChevronDown, LoaderCircle, RefreshCw } from "lucide-react";
+import {
+	Check,
+	ChevronDown,
+	LoaderCircle,
+	RefreshCw,
+	Timer,
+	TimerOff,
+} from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -69,21 +76,17 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 						title={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
 						className="h-full gap-1.5 rounded-none px-2.5 text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:min-h-11 max-md:px-3"
 					>
-						<span
-							aria-hidden="true"
-							className={cn(
-								"size-1.5 shrink-0 rounded-full transition-colors",
-								active ? "bg-emerald-500" : "bg-panel-text-muted/45",
-							)}
-						/>
 						{active ? (
-							<span
-								dir="ltr"
-								className="text-xs font-semibold leading-none text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
-							>
-								{interval / 1000}s
-							</span>
-						) : null}
+							<Timer
+								aria-hidden="true"
+								className="size-3.5 text-emerald-600 transition-colors dark:text-emerald-400"
+							/>
+						) : (
+							<TimerOff
+								aria-hidden="true"
+								className="size-3.5 text-panel-text-muted transition-colors"
+							/>
+						)}
 						<ChevronDown
 							aria-hidden="true"
 							className="size-3 text-panel-text-muted"

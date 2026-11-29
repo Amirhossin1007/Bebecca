@@ -127,7 +127,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 	const canRevokeSubActions =
 		!isAdminDisabled && canRevokeSub && !userManagementLocked;
 
-	const rowsToRender = filters.limit || 10;
+	const rowsToRender = filters.limit || 20;
 	const compactRowActions = rowsToRender > 20;
 	const isFiltered = usersResponse.users.length !== usersResponse.total;
 	const hasUsageScopeFilter = Boolean(

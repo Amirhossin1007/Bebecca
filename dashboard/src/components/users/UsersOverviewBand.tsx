@@ -164,9 +164,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							</span>
 						</div>
 					) : (
-						<span className="flex min-h-4 items-center text-[11px] font-medium text-panel-text-muted">
-							{t("users")}
-						</span>
+						<span aria-hidden="true" className="min-h-4" />
 					)}
 				</OverviewCellButton>
 
@@ -343,59 +341,75 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 				</OverviewCellButton>
 			</div>
 
-			<div className="flex flex-col gap-2 border-t border-panel-border/65 bg-panel-main/25 px-4 py-2.5 sm:px-5 sm:py-3">
-				<div className="flex h-[5px] w-full gap-[2px] overflow-hidden rounded-full bg-panel-elevated/70">
+			<div className="border-t border-panel-border/65 bg-panel-main/30 p-2 sm:p-2.5">
+				<div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
 					{STATUS_ORDER.map((key) => {
 						const value = breakdown[key] ?? 0;
-						if (!value) return null;
-						return (
-							<span
-								key={key}
-								className={cn(
-									"h-full first:rounded-s-full last:rounded-e-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
-									USER_STATUS_TONES[key].dot,
-								)}
-								style={{ width: `${share(value, totals || 1)}%` }}
-								title={`${t(`status.${key}`)}: ${value}`}
-							/>
-						);
-					})}
-				</div>
-
-				<div className="flex flex-wrap items-center gap-1">
-					{STATUS_ORDER.map((key) => {
+						const statusPercent = share(value, totals || total || 1);
 						const isSelected = selection.status === key;
 						return (
 							<button
 								key={key}
 								type="button"
-								aria-label={t(`status.${key}`)}
+								aria-label={`${t(`status.${key}`)}: ${count(value)}`}
 								aria-pressed={isSelected}
 								onClick={() => onSelect({ kind: "status", status: key })}
 								className={cn(
-									"inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] border px-2.5 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11",
+									"group/status flex min-h-[52px] w-full cursor-pointer touch-manipulation flex-col justify-between gap-2 rounded-[12px] border px-3 py-2 text-start transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-[54px] last:max-sm:col-span-2",
 									isSelected
-										? "border-panel-accent/35 bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15"
-										: "border-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text",
+										? "border-panel-accent/55 bg-panel-accent/[0.08] ring-1 ring-panel-accent/25 min-[769px]:hover:bg-panel-accent/[0.12]"
+										: "border-panel-border/55 bg-panel-surface/80 min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/60",
 								)}
 							>
-								<span
-									aria-hidden="true"
-									className={cn(
-										"size-1.5 shrink-0 rounded-full",
-										USER_STATUS_TONES[key].dot,
-									)}
-								/>
-								<span className="font-medium">{t(`status.${key}`)}</span>
-								<span
-									dir="ltr"
-									className={cn(
-										"font-semibold rb-tabular tabular-nums [unicode-bidi:isolate]",
-										isSelected ? "text-panel-accent" : "text-panel-text",
-									)}
-								>
-									{count(breakdown[key] ?? 0)}
-								</span>
+								<div className="flex w-full items-center justify-between gap-2">
+									<div className="flex min-w-0 items-center gap-1.5">
+										<span
+											aria-hidden="true"
+											className={cn(
+												"size-2 shrink-0 rounded-full transition-transform duration-150 min-[769px]:group-hover/status:scale-110",
+												USER_STATUS_TONES[key].dot,
+											)}
+										/>
+										<span
+											className={cn(
+												"truncate text-[11px] font-medium transition-colors",
+												isSelected
+													? "font-semibold text-panel-accent"
+													: "text-panel-text-secondary min-[769px]:group-hover/status:text-panel-text",
+											)}
+										>
+											{t(`status.${key}`)}
+										</span>
+									</div>
+									<span
+										dir="ltr"
+										className={cn(
+											"shrink-0 text-[13px] font-bold leading-none rb-tabular tabular-nums [unicode-bidi:isolate]",
+											isSelected ? "text-panel-accent" : "text-panel-text",
+										)}
+									>
+										{count(value)}
+									</span>
+								</div>
+								<div className="flex w-full items-center gap-2">
+									<div className="h-[3px] flex-1 overflow-hidden rounded-full bg-panel-elevated/90">
+										<div
+											className={cn(
+												"h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
+												USER_STATUS_TONES[key].dot,
+											)}
+											style={{
+												width: `${value > 0 ? Math.max(4, statusPercent) : 0}%`,
+											}}
+										/>
+									</div>
+									<span
+										dir="ltr"
+										className="shrink-0 text-[10px] font-medium leading-none text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+									>
+										{percent(statusPercent)}%
+									</span>
+								</div>
 							</button>
 						);
 					})}

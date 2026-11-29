@@ -771,11 +771,25 @@ func optionalQueryBool(value string) (bool, error) {
 
 func parseUsersSort(values []string, admin adminapp.Admin, serviceID *int64) ([]userapp.SortOption, error) {
 	allowed := map[string]struct{}{
-		"username":     {},
-		"used_traffic": {},
-		"data_limit":   {},
-		"expire":       {},
-		"created_at":   {},
+		"username":              {},
+		"used_traffic":          {},
+		"data_limit":            {},
+		"expire":                {},
+		"created_at":            {},
+		"id":                    {},
+		"status":                {},
+		"service":               {},
+		"admin":                 {},
+		"lifetime_used_traffic": {},
+		"remaining_traffic":     {},
+		"online":                {},
+		"last_connection":       {},
+	}
+	trafficFields := map[string]struct{}{
+		"used_traffic":          {},
+		"data_limit":            {},
+		"lifetime_used_traffic": {},
+		"remaining_traffic":     {},
 	}
 	result := []userapp.SortOption{}
 	for _, raw := range values {
@@ -794,7 +808,7 @@ func parseUsersSort(values []string, admin adminapp.Admin, serviceID *int64) ([]
 			if _, ok := allowed[field]; !ok {
 				return nil, fmt.Errorf(`"%s" is not a valid sort option`, part)
 			}
-			if field == "used_traffic" && !canSortUserTraffic(admin, serviceID) {
+			if _, restricted := trafficFields[field]; restricted && !canSortUserTraffic(admin, serviceID) {
 				return nil, fmt.Errorf("Viewing user traffic is disabled.")
 			}
 			result = append(result, userapp.SortOption{Field: field, Direction: direction})

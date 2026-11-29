@@ -40,6 +40,7 @@ export const useUserColumns = ({
 				id: "online",
 				menuLabel: t("usersTable.online"),
 				header: t("usersTable.online"),
+				sortable: true,
 				priority: "high",
 				width: "76px",
 				minWidth: "72px",
@@ -116,6 +117,7 @@ export const useUserColumns = ({
 				id: "status",
 				menuLabel: t("status"),
 				header: t("usersTable.status"),
+				sortable: true,
 				priority: "high",
 				headerAlign: "start",
 				cellAlign: "start",
@@ -128,6 +130,7 @@ export const useUserColumns = ({
 				menuLabel: t("usersTable.service"),
 				header: t("usersTable.service"),
 				accessor: (user) => user.service_name ?? t("usersTable.defaultService"),
+				sortable: true,
 				priority: "high",
 				maxWidth: "150px",
 				headerAlign: "start",
@@ -235,6 +238,7 @@ export const useUserColumns = ({
 					id: "remaining_traffic",
 					menuLabel: t("usersTable.remainingTraffic"),
 					header: t("usersTable.remainingTraffic"),
+					sortable: true,
 					priority: "high",
 					headerAlign: "start",
 					cellAlign: "start",
@@ -246,7 +250,7 @@ export const useUserColumns = ({
 							className={cn(
 								"text-start leading-none rb-tabular tabular-nums",
 								!user.data_limit
-									? "text-xl font-semibold text-panel-text-muted"
+									? "text-base font-semibold text-panel-text-muted"
 									: "text-sm text-panel-text",
 							)}
 						>
@@ -267,6 +271,7 @@ export const useUserColumns = ({
 					id: "lifetime_used_traffic",
 					menuLabel: t("usersTable.lifetimeUsage"),
 					header: t("usersTable.lifetimeUsage"),
+					sortable: true,
 					priority: "high",
 					headerAlign: "start",
 					cellAlign: "start",
@@ -303,6 +308,7 @@ export const useUserColumns = ({
 				id: "admin",
 				menuLabel: t("usersTable.admin"),
 				header: t("usersTable.admin"),
+				sortable: true,
 				desktopVisible: false,
 				mobileVisible: true,
 				mobilePriority: 9,
@@ -314,6 +320,7 @@ export const useUserColumns = ({
 		columns.push({
 			id: "last_connection",
 			header: t("bulkActions.delete.lastOnline"),
+			sortable: true,
 			desktopVisible: false,
 			mobileVisible: true,
 			mobilePriority: 10,

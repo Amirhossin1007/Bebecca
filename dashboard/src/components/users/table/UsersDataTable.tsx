@@ -40,7 +40,12 @@ import {
 } from "components/ui/tooltip";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
 import { cn } from "lib/cn";
-import { ArrowDown, ArrowUp, SlidersHorizontal } from "lucide-react";
+import {
+	ArrowDown,
+	ArrowUp,
+	ArrowUpDown,
+	SlidersHorizontal,
+} from "lucide-react";
 import {
 	type CSSProperties,
 	type FC,
@@ -255,7 +260,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 											action.onClick?.();
 										}}
 										className={cn(
-											"min-h-8.5 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px]",
+											"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
 											action.isDanger &&
 												"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
 										)}
@@ -781,6 +786,15 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 									<TableHead
 										key={header.id}
 										style={widthStyle}
+										aria-sort={
+											sorted
+												? sorted.desc
+													? "descending"
+													: "ascending"
+												: canSort
+													? "none"
+													: undefined
+										}
 										className={cn(
 											"h-11 px-2.5 text-xs font-semibold text-panel-text-secondary xl:px-3",
 											alignClass,
@@ -793,7 +807,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 												type="button"
 												onClick={() => toggleSortColumn(header.column.id)}
 												className={cn(
-													"inline-flex w-full cursor-pointer items-center gap-1 rounded-md py-1 text-start transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
+													"group/sort inline-flex w-full cursor-pointer items-center gap-1 rounded-md py-1 text-start transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
 													config?.headerAlign === "center"
 														? "justify-center"
 														: config?.headerAlign === "end"
@@ -819,7 +833,12 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 															className="size-3.5 shrink-0 text-panel-accent"
 														/>
 													)
-												) : null}
+												) : (
+													<ArrowUpDown
+														aria-hidden="true"
+														className="size-3 shrink-0 opacity-0 transition-opacity duration-150 min-[769px]:group-hover/sort:opacity-70 group-focus-visible/sort:opacity-70"
+													/>
+												)}
 											</button>
 										) : (
 											<span className="block truncate">

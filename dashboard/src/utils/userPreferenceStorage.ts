@@ -7,6 +7,8 @@ const NUM_NODES_PER_PAGE_COOKIE_KEY = "rebecca-num-nodes-per-page";
 const USERS_AUTO_REFRESH_INTERVAL_LOCAL_STORAGE_KEY =
 	"rebecca-users-auto-refresh-interval";
 const NUM_PER_PAGE_DEFAULT = 10;
+const NUM_USERS_PER_PAGE_DEFAULT = 20;
+const USERS_PAGE_SIZE_OPTIONS = new Set([10, 20, 30, 50, 100]);
 const NUM_NODES_PER_PAGE_DEFAULT = 12;
 const USERS_AUTO_REFRESH_INTERVAL_DEFAULT = 5_000;
 const NODE_PAGE_SIZE_OPTIONS = new Set([12, 24, 48, 96, 100]);
@@ -14,12 +16,12 @@ const USERS_AUTO_REFRESH_INTERVAL_OPTIONS = new Set([
 	0, 3_000, 5_000, 10_000, 30_000,
 ]);
 
-const readPerPage = (key: string) => {
+const readPerPage = (key: string, defaultLimit = NUM_PER_PAGE_DEFAULT) => {
 	if (typeof localStorage === "undefined") {
-		return NUM_PER_PAGE_DEFAULT;
+		return defaultLimit;
 	}
-	const value = localStorage.getItem(key) || NUM_PER_PAGE_DEFAULT.toString();
-	return parseInt(value, 10) || NUM_PER_PAGE_DEFAULT;
+	const value = localStorage.getItem(key) || defaultLimit.toString();
+	return parseInt(value, 10) || defaultLimit;
 };
 
 const writePerPage = (key: string, value: string) => {
@@ -50,8 +52,13 @@ const writeCookie = (key: string, value: string) => {
 	)}; Max-Age=31536000; Path=/; SameSite=Lax`;
 };
 
-export const getUsersPerPageLimitSize = () =>
-	readPerPage(NUM_USERS_PER_PAGE_LOCAL_STORAGE_KEY);
+export const getUsersPerPageLimitSize = () => {
+	const value = readPerPage(
+		NUM_USERS_PER_PAGE_LOCAL_STORAGE_KEY,
+		NUM_USERS_PER_PAGE_DEFAULT,
+	);
+	return USERS_PAGE_SIZE_OPTIONS.has(value) ? value : NUM_USERS_PER_PAGE_DEFAULT;
+};
 export const setUsersPerPageLimitSize = (value: string) =>
 	writePerPage(NUM_USERS_PER_PAGE_LOCAL_STORAGE_KEY, value);
 

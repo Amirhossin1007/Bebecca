@@ -21,10 +21,10 @@ describe("DataTableRowActions helpers", () => {
 	it("orders actions by section priority while preserving intra-section order", () => {
 		const orderedIds = orderRowActions(sampleActions).map((item) => item.id);
 		expect(orderedIds).toEqual([
-			"qr",
-			"copy-link",
 			"edit",
 			"quick-edit",
+			"qr",
+			"copy-link",
 			"add-traffic",
 			"reset-usage",
 			"disable",
@@ -39,8 +39,8 @@ describe("DataTableRowActions helpers", () => {
 			group.map((item) => item.id),
 		);
 		expect(groups).toEqual([
-			["qr", "copy-link"],
 			["edit", "quick-edit"],
+			["qr", "copy-link"],
 			["add-traffic", "reset-usage"],
 			["disable"],
 			["custom-note"],

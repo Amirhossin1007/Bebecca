@@ -1,9 +1,7 @@
 import type { DataTableColumn, DataTableRowAction } from "components/ui";
-import { RowActionButton } from "components/ui/row-actions";
 import type { FC } from "react";
-import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
-import { toMenuItems, UserRowActionButtons } from "./UserRowActionButtons";
+import { UserExpandedPanel } from "./UserExpandedPanel";
 
 type UserExpandedRowProps = {
 	user: UserListItem;
@@ -23,74 +21,15 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 	isRTL,
 	onEdit,
 	onDelete,
-}) => {
-	const { t } = useTranslation();
-	const detailColumns = columns.filter(
-		(column) =>
-			column.id !== "username" &&
-			(column.mobileVisible !== false || hiddenColumnIds?.has(column.id)),
-	);
-	const availableActions = toMenuItems(rowActions, user);
-	const expandedActions = [
-		user.status === "disabled" ? "enable" : "disable",
-		"revoke",
-		"reset",
-		"get-ips",
-	].flatMap((id) => {
-		const action = availableActions.find((item) => item.id === id);
-		return action ? [action] : [];
-	});
-
-	return (
-		<div
-			data-slot="user-expanded-row"
-			className="flex flex-col gap-3 rounded-[14px] border border-panel-border bg-panel-elevated/35 p-4"
-		>
-			<div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-				<div className="flex min-w-0 flex-col gap-1">
-					<span className="text-start text-xs font-medium text-panel-text-muted">
-						{t("username")}
-					</span>
-					<p className="min-w-0 truncate text-start text-sm font-semibold text-panel-text">
-						<span dir="ltr" className="inline-block max-w-full truncate [unicode-bidi:isolate]">
-							{user.username}
-						</span>
-					</p>
-				</div>
-				{detailColumns.map((column) => (
-					<div key={column.id} className="flex min-w-0 flex-col gap-1">
-						<span className="truncate text-start text-xs font-medium text-panel-text-muted">
-							{column.mobileMetaLabel ?? column.mobileLabel ?? column.header}
-						</span>
-						<div className="min-w-0 text-start text-sm text-panel-text">
-							{column.mobileDetailCell?.(user) ?? column.cell?.(user)}
-						</div>
-					</div>
-				))}
-			</div>
-			<fieldset
-				onClick={(event) => event.stopPropagation()}
-				onKeyDown={(event) => event.stopPropagation()}
-				className="m-0 flex flex-wrap items-center justify-between gap-2 border-0 border-t border-panel-border p-0 pt-3"
-			>
-				<div className="flex flex-row flex-wrap items-center gap-1">
-					{expandedActions.map((action) => (
-						<RowActionButton
-							key={action.id}
-							label={String(action.label)}
-							icon={action.icon}
-							disabled={action.disabled}
-							onClick={() => action.onClick?.()}
-						/>
-					))}
-				</div>
-				<UserRowActionButtons
-					user={user}
-					isRTL={isRTL}
-					onEdit={onEdit}
-					onDelete={onDelete}
-				/>
-			</fieldset>
-		</div>
-	);
-};
+}) => (
+	<UserExpandedPanel
+		user={user}
+		columns={columns}
+		hiddenColumnIds={hiddenColumnIds}
+		rowActions={rowActions}
+		variant="desktop"
+		dir={isRTL ? "rtl" : "ltr"}
+		onEdit={onEdit}
+		onDelete={onDelete}
+	/>
+);

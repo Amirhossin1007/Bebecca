@@ -55,9 +55,10 @@ type RowActionsMenuProps = {
 };
 
 const SECTION_PRIORITY: Record<string, number> = {
-	access: 10,
-	manage: 20,
-	quota: 30,
+	manage: 10,
+	access: 20,
+	inspect: 30,
+	quota: 35,
 	lifecycle: 40,
 	danger: 90,
 };
@@ -81,7 +82,7 @@ const getActionPriority = (action: RowActionItem) => {
 		return SECTION_PRIORITY[action.section];
 	}
 	const section = resolveActionSection(action);
-	if (section === "manage") return 20;
+	if (section === "manage") return 10;
 	if (section === "danger") return 90;
 	return 50;
 };
@@ -181,7 +182,7 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 								key={action.id}
 								disabled={action.disabled}
 								className={cn(
-									"min-h-8.5 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] max-md:min-h-11 max-md:text-sm",
+									"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
 									toneClass(action.color, action.isDanger),
 									action.isDanger &&
 										"focus:bg-panel-danger/12 focus:text-red-700 dark:focus:text-red-400",

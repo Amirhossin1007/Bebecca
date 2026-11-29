@@ -106,12 +106,13 @@ export const Pagination: FC<PaginationProps> = ({
 		controlledTotal !== undefined &&
 		controlledLimit !== undefined &&
 		controlledOffset !== undefined;
+	const defaultLimit = target === "users" ? 20 : 10;
 	const filters = isControlled
-		? { limit: controlledLimit ?? 10, offset: controlledOffset ?? 0 }
+		? { limit: controlledLimit ?? defaultLimit, offset: controlledOffset ?? 0 }
 		: storedPagination.filters;
 	const total = controlledTotal ?? storedPagination.total;
 
-	const perPageNum = Number(filters.limit || 10);
+	const perPageNum = Number(filters.limit || defaultLimit);
 	const offsetNum = Number(filters.offset || 0);
 
 	const page = Math.floor(offsetNum / perPageNum);

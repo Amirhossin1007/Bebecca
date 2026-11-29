@@ -7,7 +7,6 @@ import { UserActionDialog } from "components/users/UserActionDialog";
 import { useOnlineUsersPolling } from "components/users/useOnlineUsersPolling";
 import { useDashboard } from "contexts/DashboardContext";
 import useGetUser from "hooks/useGetUser";
-import { cn } from "lib/cn";
 import { Lock } from "lucide-react";
 import { type FC, lazy, Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,16 +23,10 @@ const UserQuickEditModal = lazy(async () => ({
 		.UserQuickEditModal,
 }));
 
-const latinCount = new Intl.NumberFormat("en-US", {
-	maximumFractionDigits: 0,
-});
-
 export const UsersPage: FC = () => {
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const loading = useDashboard((state) => state.loading);
-	const totalUsers = useDashboard((state) => state.users.total);
-	const onlineUsers = useDashboard((state) => state.users.online_total ?? 0);
 	const refetchUsers = useDashboard((state) => state.refetchUsers);
 	const isUserDialogOpen = useDashboard(
 		(state) => state.isCreatingNewUser || Boolean(state.editingUser),
@@ -90,48 +83,9 @@ export const UsersPage: FC = () => {
 			className="flex flex-col items-stretch gap-4"
 		>
 			<header className="flex flex-wrap items-center justify-between gap-3 px-0.5">
-				<div className="flex min-w-0 flex-col gap-1">
-					<h1 className="text-[19px] font-bold leading-tight tracking-[-0.02em] text-panel-text min-[769px]:text-[22px]">
-						{t("users")}
-					</h1>
-					<div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-medium text-panel-text-muted">
-						<span
-							aria-hidden="true"
-							className={cn(
-								"size-[7px] shrink-0 rounded-full",
-								autoRefreshInterval > 0
-									? "bg-emerald-500 shadow-[0_0_6px_rgba(34,197,94,0.45)]"
-									: "bg-panel-text-muted/45",
-							)}
-							style={
-								autoRefreshInterval > 0
-									? { animation: "livePulse 3.5s ease-in-out infinite" }
-									: undefined
-							}
-						/>
-						<span className="inline-flex items-center gap-1">
-							<span>{t("onlineStatus.online")}:</span>
-							<span
-								dir="ltr"
-								className="font-semibold text-panel-text-secondary rb-tabular tabular-nums [unicode-bidi:isolate]"
-							>
-								{latinCount.format(onlineUsers)}
-							</span>
-						</span>
-						<span aria-hidden="true" className="text-panel-border-strong">
-							·
-						</span>
-						<span className="inline-flex items-center gap-1">
-							<span>{t("usersTable.total")}:</span>
-							<span
-								dir="ltr"
-								className="font-semibold text-panel-text-secondary rb-tabular tabular-nums [unicode-bidi:isolate]"
-							>
-								{latinCount.format(totalUsers)}
-							</span>
-						</span>
-					</div>
-				</div>
+				<h1 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.02em] text-panel-text min-[769px]:text-[22px]">
+					{t("users")}
+				</h1>
 				<div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">
 					<RefreshSplitButton
 						onRefresh={() => {

@@ -1,28 +1,25 @@
-import { DeleteConfirmDialog } from "components/dialogs/ConfirmDialog";
 import {
 	type DataTableColumn,
 	type DataTableRowAction,
 	RowActionsMenu,
 } from "components/ui";
-import { Button } from "components/ui/button";
 import { Checkbox } from "components/ui/checkbox";
-import { toast } from "components/ui/sonner";
 import { UserUsageBar } from "components/users";
 import { cn } from "lib/cn";
 import {
-	Check,
 	ChevronDown,
+	Copy,
 	Link2,
-	Pencil,
 	QrCode,
-	Trash2,
 } from "lucide-react";
-import { type FC, memo, useEffect, useMemo, useState } from "react";
+import { type FC, memo, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "components/ui/sonner";
 import type { UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
 import { generateUserLinks } from "utils/userLinks";
 import { ExpandReveal } from "./ExpandReveal";
+import { UserExpandedPanel } from "./UserExpandedPanel";
 import { toMenuItems } from "./UserRowActionButtons";
 import {
 	formatUsernamePreview,
@@ -71,22 +68,69 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 	onOpenQr,
 }) => {
 	const { t } = useTranslation();
-	const [copiedSub, setCopiedSub] = useState(false);
 
-	useEffect(() => {
-		if (!copiedSub) return undefined;
-		const timer = window.setTimeout(() => setCopiedSub(false), 1200);
-		return () => window.clearTimeout(timer);
-	}, [copiedSub]);
+	const lastActionsRef = useRef<DataTableRowAction<UserListItem>[]>([]);
 
-	const detailColumns = useMemo(
-		() =>
-			columns.filter(
-				(column) => column.id !== "username" && column.mobileVisible !== false,
-			),
-		[columns],
-	);
-	const subscriptionLink = formatLink(user.subscription_url);
+	const resolvedRowActions = useMemo<DataTableRowAction<UserListItem>[]>(() => {
+		if (!expanded) return lastActionsRef.current;
+		let computed: DataTableRowAction<UserListItem>[];
+		if (getRowActions) {
+			computed = getRowActions(user);
+		} else if (rowActions && rowActions.length > 0) {
+			computed = rowActions;
+		} else {
+			const subscriptionLink = formatLink(user.subscription_url);
+			const configLinks = generateUserLinks(user, linkTemplates);
+			computed = [
+				{
+					id: "copy-subscription",
+					section: "access",
+					label: t("usersTable.copyLink"),
+					icon: <Link2 className="size-4" />,
+					disabled: !subscriptionLink,
+					onClick: () => {
+						void copyTextToClipboard(subscriptionLink)
+							.then(() =>
+								toast.success(t("usersTable.subscriptionCopied"), {
+									duration: 1800,
+								}),
+							)
+							.catch(() =>
+								toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+							);
+					},
+				},
+				{
+					id: "copy-configs",
+					section: "access",
+					label: t("usersTable.copyConfigs"),
+					icon: <Copy className="size-4" />,
+					disabled: configLinks.length === 0,
+					onClick: () => {
+						void copyTextToClipboard(configLinks.join("\n"))
+							.then(() =>
+								toast.success(t("usersTable.configsCopied"), {
+									duration: 1800,
+								}),
+							)
+							.catch(() =>
+								toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+							);
+					},
+				},
+				{
+					id: "qr",
+					section: "access",
+					label: t("usersTable.qrCode"),
+					icon: <QrCode className="size-4" />,
+					onClick: () => onOpenQr(configLinks, subscriptionLink, user.username),
+				},
+			];
+		}
+		lastActionsRef.current = computed;
+		return computed;
+	}, [expanded, getRowActions, linkTemplates, onOpenQr, rowActions, t, user]);
+
 	const canTriggerEdit = Boolean(onEdit && (canEdit ?? true));
 	const canTriggerDelete = Boolean(onDelete && (canDelete ?? true));
 
@@ -104,7 +148,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						: "border-panel-border",
 			)}
 		>
-			<div className="flex items-center gap-1 ps-1.5 pe-1.5 py-1.5">
+			<div className="flex items-center gap-1 py-1.5 ps-1.5 pe-1.5">
 				<label className="flex size-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[12px]">
 					<Checkbox
 						checked={selected}
@@ -179,112 +223,16 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 			</div>
 
 			<ExpandReveal open={expanded}>
-				<div className="border-t border-panel-border bg-panel-elevated/30 px-4 py-3.5">
-					<div className="grid grid-cols-2 gap-x-4 gap-y-3">
-						<div className="col-span-2 flex min-w-0 flex-col gap-0.5">
-							<span className="text-start text-xs font-medium text-panel-text-muted">
-								{t("username")}
-							</span>
-							<p className="min-w-0 text-start text-sm font-semibold break-all text-panel-text">
-								<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-									{user.username}
-								</span>
-							</p>
-						</div>
-
-						{detailColumns.map((column) => (
-							<div
-								key={column.id}
-								className={cn(
-									"flex min-w-0 flex-col gap-0.5",
-									(column.id === "speed" || column.id === "tags") &&
-										"col-span-2",
-								)}
-							>
-								<span className="truncate text-start text-xs font-medium text-panel-text-muted">
-									{column.mobileMetaLabel ?? column.mobileLabel ?? column.header}
-								</span>
-								<div className="min-w-0 text-start text-sm text-panel-text">
-									{column.mobileDetailCell?.(user) ?? column.cell?.(user)}
-								</div>
-							</div>
-						))}
-					</div>
-
-					<div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-panel-border pt-3">
-						<Button
-							variant="outline"
-							size="sm"
-							disabled={!subscriptionLink}
-							onClick={() => {
-								void copyTextToClipboard(subscriptionLink)
-									.then(() => {
-										setCopiedSub(true);
-										toast.success(t("usersTable.subscriptionCopied"), {
-											duration: 1800,
-										});
-									})
-									.catch(() =>
-										toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
-									);
-							}}
-							className="min-h-11 flex-1 rounded-[12px]"
-						>
-							{copiedSub ? (
-								<Check
-									aria-hidden="true"
-									className="size-4 text-emerald-700 dark:text-emerald-400"
-								/>
-							) : (
-								<Link2 aria-hidden="true" className="size-4" />
-							)}
-							<span>{copiedSub ? t("copied") : t("usersTable.copyLink")}</span>
-						</Button>
-
-						<Button
-							variant="outline"
-							size="sm"
-							onClick={() => {
-								const links = generateUserLinks(user, linkTemplates);
-								onOpenQr(links, subscriptionLink, user.username);
-							}}
-							className="min-h-11 rounded-[12px] px-3"
-							aria-label={t("usersTable.qrCode")}
-						>
-							<QrCode aria-hidden="true" className="size-4" />
-						</Button>
-
-						{canTriggerEdit && (
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => onEdit?.(user)}
-								className="min-h-11 rounded-[12px] px-3"
-								aria-label={t("userDialog.editUser")}
-							>
-								<Pencil aria-hidden="true" className="size-4" />
-							</Button>
-						)}
-
-						{canTriggerDelete && (
-							<DeleteConfirmDialog
-								description={t("deleteUser.prompt", {
-									username: user.username,
-								})}
-								onConfirm={() => onDelete?.(user) ?? Promise.resolve()}
-							>
-								<Button
-									variant="outline"
-									size="sm"
-									aria-label={t("deleteUser.title")}
-									className="min-h-11 rounded-[12px] border-destructive/40 px-3 text-red-700 dark:text-red-400"
-								>
-									<Trash2 aria-hidden="true" className="size-4" />
-								</Button>
-							</DeleteConfirmDialog>
-						)}
-					</div>
-				</div>
+				<UserExpandedPanel
+					user={user}
+					columns={columns}
+					rowActions={resolvedRowActions}
+					variant="mobile"
+					onEdit={canTriggerEdit && onEdit ? () => onEdit(user) : undefined}
+					onDelete={
+						canTriggerDelete && onDelete ? () => onDelete(user) : undefined
+					}
+				/>
 			</ExpandReveal>
 		</article>
 	);

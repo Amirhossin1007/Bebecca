@@ -310,7 +310,71 @@ export const useUserRowActions = ({
 			const configLinks = generateUserLinks(user, linkTemplates);
 			const configLinksText = configLinks.join("\n");
 
-			const actions: DataTableRowAction<UserListItem>[] = [
+			const actions: DataTableRowAction<UserListItem>[] = [];
+
+			if (canOpenUserDialog && !rowManagementLocked) {
+				actions.push({
+					id: "edit",
+					section: "manage",
+					label: t("userDialog.editUser"),
+					icon: <Pencil className="size-4" />,
+					onClick: () => onEditingUser(user),
+				});
+			}
+
+			if (canMutateRow && user.data_limit !== null && user.data_limit !== 0) {
+				actions.push({
+					id: "add-traffic",
+					section: "manage",
+					label: t("services.userActions.traffic.add"),
+					icon: <CirclePlus className="size-4" />,
+					onClick: () => setTrafficUser(user),
+				});
+			}
+
+			if (canMutateRow) {
+				actions.push({
+					id: "set-data-limit",
+					section: "manage",
+					label: t("usersTable.setDataLimit"),
+					icon: <Database className="size-4" />,
+					onClick: () =>
+						useDashboard.setState({
+							quickEditUser: { user, field: "data_limit" },
+						}),
+				});
+			}
+
+			if (
+				canMutateRow &&
+				user.expire !== null &&
+				user.expire !== 0 &&
+				user.expire !== undefined
+			) {
+				actions.push({
+					id: "extend-expire",
+					section: "manage",
+					label: t("usersTable.add30Days"),
+					icon: <Clock className="size-4" />,
+					disabled: contextAction === "expire",
+					onClick: () => requestExtendExpire(user),
+				});
+			}
+
+			if (canMutateRow) {
+				actions.push({
+					id: "set-expiry",
+					section: "manage",
+					label: t("usersTable.setExpiry"),
+					icon: <CalendarDays className="size-4" />,
+					onClick: () =>
+						useDashboard.setState({
+							quickEditUser: { user, field: "expire" },
+						}),
+				});
+			}
+
+			actions.push(
 				{
 					id: "copy-subscription",
 					section: "access",
@@ -342,85 +406,35 @@ export const useUserRowActions = ({
 						setSubLink(subscriptionLink);
 					},
 				},
-				{
-					id: "get-ips",
-					section: "access",
-					label: t("usersTable.getIps"),
-					icon: <Globe className="size-4" />,
-					disabled: contextAction === "ips",
-					onClick: () => void handleGetIPs(user),
-				},
-			];
-
-			if (canOpenUserDialog && !rowManagementLocked) {
-				actions.push({
-					id: "edit",
-					section: "manage",
-					label: t("userDialog.editUser"),
-					icon: <Pencil className="size-4" />,
-					onClick: () => onEditingUser(user),
-				});
-			}
+			);
 
 			if (canViewTraffic) {
 				actions.push({
 					id: "usage-history",
-					section: "manage",
+					section: "inspect",
 					label: t("usersTable.usageHistory"),
 					icon: <ChartColumn className="size-4" />,
 					onClick: () => onEditingUser(user, 1),
 				});
 			}
 
-			if (canMutateRow && user.data_limit !== null && user.data_limit !== 0) {
-				actions.push({
-					id: "add-traffic",
-					section: "quota",
-					label: t("services.userActions.traffic.add"),
-					icon: <CirclePlus className="size-4" />,
-					onClick: () => setTrafficUser(user),
-				});
-			}
+			actions.push({
+				id: "get-ips",
+				section: "inspect",
+				label: t("usersTable.getIps"),
+				icon: <Globe className="size-4" />,
+				disabled: contextAction === "ips",
+				onClick: () => void handleGetIPs(user),
+			});
 
-			if (canMutateRow) {
+			if (canRevokeSubActions && !rowManagementLocked) {
 				actions.push({
-					id: "set-data-limit",
-					section: "quota",
-					label: t("usersTable.setDataLimit"),
-					icon: <Database className="size-4" />,
-					onClick: () =>
-						useDashboard.setState({
-							quickEditUser: { user, field: "data_limit" },
-						}),
-				});
-			}
-
-			if (
-				canMutateRow &&
-				user.expire !== null &&
-				user.expire !== 0 &&
-				user.expire !== undefined
-			) {
-				actions.push({
-					id: "extend-expire",
-					section: "quota",
-					label: t("usersTable.add30Days"),
-					icon: <Clock className="size-4" />,
-					disabled: contextAction === "expire",
-					onClick: () => requestExtendExpire(user),
-				});
-			}
-
-			if (canMutateRow) {
-				actions.push({
-					id: "set-expiry",
-					section: "quota",
-					label: t("usersTable.setExpiry"),
-					icon: <CalendarDays className="size-4" />,
-					onClick: () =>
-						useDashboard.setState({
-							quickEditUser: { user, field: "expire" },
-						}),
+					id: "revoke",
+					section: "lifecycle",
+					label: t("usersTable.revokeSub"),
+					icon: <Unlink className="size-4" />,
+					disabled: contextAction === "revoke",
+					onClick: () => handleRevokeSub(user),
 				});
 			}
 
@@ -462,17 +476,6 @@ export const useUserRowActions = ({
 					icon: <RefreshCw className="size-4" />,
 					disabled: contextAction === "reset",
 					onClick: () => handleResetUsage(user),
-				});
-			}
-
-			if (canRevokeSubActions && !rowManagementLocked) {
-				actions.push({
-					id: "revoke",
-					section: "lifecycle",
-					label: t("usersTable.revokeSub"),
-					icon: <Unlink className="size-4" />,
-					disabled: contextAction === "revoke",
-					onClick: () => handleRevokeSub(user),
 				});
 			}
 

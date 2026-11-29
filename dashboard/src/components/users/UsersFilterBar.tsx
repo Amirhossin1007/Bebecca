@@ -58,24 +58,36 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 		userData.role === AdminRole.Sudo || userData.role === AdminRole.FullAccess;
 	const canViewTraffic = canViewUserTraffic(userData);
 
-	const userSortOptions = useMemo<SortOption[]>(
-		() => [
+	const userSortOptions = useMemo<SortOption[]>(() => {
+		const options: SortOption[] = [
 			{ id: "username", label: t("username"), type: "text" },
 			{ id: "id", label: t("usersTable.userId"), type: "number" },
 			{ id: "status", label: t("usersTable.status"), type: "text" },
 			{ id: "service", label: t("usersTable.service"), type: "text" },
-			{ id: "admin", label: t("usersTable.admin"), type: "text" },
-			{ id: "used_traffic", label: t("usersTable.traffic"), type: "number" },
-			{
-				id: "remaining_traffic",
-				label: t("usersTable.remainingTraffic"),
-				type: "number",
-			},
-			{
-				id: "lifetime_used_traffic",
-				label: t("usersTable.lifetimeUsage"),
-				type: "number",
-			},
+		];
+		if (hasPrivilegedRole) {
+			options.push({ id: "admin", label: t("usersTable.admin"), type: "text" });
+		}
+		if (canViewTraffic) {
+			options.push(
+				{
+					id: "used_traffic",
+					label: t("usersTable.traffic"),
+					type: "number",
+				},
+				{
+					id: "remaining_traffic",
+					label: t("usersTable.remainingTraffic"),
+					type: "number",
+				},
+				{
+					id: "lifetime_used_traffic",
+					label: t("usersTable.lifetimeUsage"),
+					type: "number",
+				},
+			);
+		}
+		options.push(
 			{ id: "expire", label: t("usersTable.expire"), type: "date" },
 			{ id: "online", label: t("usersTable.online"), type: "date" },
 			{
@@ -83,9 +95,9 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 				label: t("bulkActions.delete.lastOnline"),
 				type: "date",
 			},
-		],
-		[t],
-	);
+		);
+		return options;
+	}, [canViewTraffic, hasPrivilegedRole, t]);
 
 	const userSortKey = (filters.sort ?? "").replace(/^-/, "");
 	const userSorting: SortingState = userSortOptions.some(
@@ -331,14 +343,6 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 				/>
 
 				<div className="ms-auto flex shrink-0 items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
-					<DataTableSortMenu
-						options={userSortOptions}
-						sorting={userSorting}
-						onSortingChange={handleUserSortChange}
-						showLabel
-						triggerClassName="max-sm:w-full"
-					/>
-
 					{isDesktop ? (
 						<Popover>
 							<PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>
@@ -402,6 +406,14 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 							</SheetContent>
 						</Sheet>
 					)}
+
+					<DataTableSortMenu
+						options={userSortOptions}
+						sorting={userSorting}
+						onSortingChange={handleUserSortChange}
+						showLabel
+						triggerClassName="max-sm:w-full"
+					/>
 
 					{endActions}
 				</div>
