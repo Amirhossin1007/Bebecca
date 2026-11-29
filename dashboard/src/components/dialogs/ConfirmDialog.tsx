@@ -1,12 +1,14 @@
-import { Button } from "components/ui/button";
 import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "components/ui/dialog";
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "components/ui/alert-dialog";
+import { Button } from "components/ui/button";
 import { useDisclosure } from "hooks/useDisclosure";
 import { cn } from "lib/cn";
 import { TriangleAlert, X } from "lucide-react";
@@ -57,23 +59,26 @@ export const ConfirmDialog = ({
 			: "bg-panel-accent/12 text-panel-accent";
 
 	return (
-		<Dialog
+		<AlertDialog
 			open={isOpen}
 			onOpenChange={(next) => {
 				if (!next && !isLoading) onClose();
 			}}
 		>
-			<DialogContent
+			<AlertDialogContent
 				dir={isRTL ? "rtl" : "ltr"}
-				showCloseButton={false}
+				onEscapeKeyDown={(event) => {
+					if (isLoading) event.preventDefault();
+				}}
 				onKeyDown={(event) => {
 					if (event.key !== "Enter" || isLoading || isConfirmDisabled) return;
+					if (event.target === cancelRef.current) return;
 					event.preventDefault();
 					void onConfirm();
 				}}
 				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[440px]"
 			>
-				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
+				<AlertDialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
 					<div className="flex min-w-0 items-center gap-2.5">
 						<div
 							className={cn(
@@ -83,9 +88,9 @@ export const ConfirmDialog = ({
 						>
 							<TriangleAlert aria-hidden="true" className="size-4" />
 						</div>
-						<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text rb-confirm-dialog-content">
+						<AlertDialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text rb-confirm-dialog-content">
 							{title}
-						</DialogTitle>
+						</AlertDialogTitle>
 					</div>
 					<Button
 						type="button"
@@ -94,14 +99,14 @@ export const ConfirmDialog = ({
 						disabled={isLoading}
 						onClick={onClose}
 						aria-label={t("close")}
-						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-10"
+						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 					>
 						<X aria-hidden="true" className="size-4" />
 					</Button>
-				</DialogHeader>
+				</AlertDialogHeader>
 
 				<div className="min-h-0 overflow-y-auto px-5 py-4">
-					<DialogDescription asChild>
+					<AlertDialogDescription asChild>
 						<div>
 							{typeof description === "string" ? (
 								<p className="text-[13px] leading-relaxed text-panel-text-secondary">
@@ -111,39 +116,45 @@ export const ConfirmDialog = ({
 								description
 							)}
 						</div>
-					</DialogDescription>
+					</AlertDialogDescription>
 				</div>
 
-				<DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5 rb-confirm-dialog-actions">
-					<Button
-						ref={cancelRef}
-						type="button"
-						variant="outline"
-						onClick={onClose}
-						disabled={isLoading}
-						size="sm"
-						className="h-9 min-w-[82px] rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11 sm:text-sm"
-					>
-						{cancelLabel ?? t("cancel")}
-					</Button>
-					<Button
-						type="button"
-						variant={isDanger ? "destructive" : "default"}
-						disabled={isConfirmDisabled}
-						onClick={onConfirm}
-						size="sm"
-						loading={isLoading}
-						className={cn(
-							"h-9 min-w-[86px] rounded-[12px] px-5 text-xs font-semibold max-md:min-h-11 sm:text-sm",
-							!isDanger &&
-								"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
-						)}
-					>
-						{confirmLabel ?? t("confirm")}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+				<AlertDialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5 rb-confirm-dialog-actions">
+					<AlertDialogCancel asChild>
+						<Button
+							ref={cancelRef}
+							type="button"
+							variant="outline"
+							disabled={isLoading}
+							size="sm"
+							className="h-9 min-w-[82px] rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11 sm:text-sm"
+						>
+							{cancelLabel ?? t("cancel")}
+						</Button>
+					</AlertDialogCancel>
+					<AlertDialogAction asChild>
+						<Button
+							type="button"
+							variant={isDanger ? "destructive" : "default"}
+							disabled={isConfirmDisabled}
+							onClick={(event) => {
+								event.preventDefault();
+								void onConfirm();
+							}}
+							size="sm"
+							loading={isLoading}
+							className={cn(
+								"h-9 min-w-[86px] rounded-[12px] px-5 text-xs font-semibold max-md:min-h-11 sm:text-sm",
+								!isDanger &&
+									"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+							)}
+						>
+							{confirmLabel ?? t("confirm")}
+						</Button>
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
 	);
 };
 

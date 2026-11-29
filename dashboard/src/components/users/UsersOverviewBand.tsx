@@ -338,7 +338,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 								aria-pressed={isSelected}
 								onClick={() => onSelect({ kind: "status", status: key })}
 								className={cn(
-									"inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[12px] border px-2.5 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-10",
+									"inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[12px] border px-2.5 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11",
 									isSelected
 										? "border-panel-accent/55 bg-panel-accent/12 text-panel-accent min-[769px]:hover:bg-panel-accent/16"
 										: "border-panel-border bg-panel-surface/85 text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",

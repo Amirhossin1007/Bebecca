@@ -187,7 +187,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 						dir="ltr"
 						disabled={disabled || isEditing}
 						aria-invalid={!!errors.username || undefined}
-						className={cn("min-w-0 flex-1", isRTL && "text-right")}
+						className={cn("min-w-0 flex-1", isRTL && "text-end")}
 						{...form.register("username")}
 					/>
 					{!isEditing ? (

@@ -68,7 +68,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 						type="button"
 						variant="ghost"
 						size="icon-xs"
-						className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-9"
+						className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-10"
 					>
 						<X aria-hidden="true" className="size-3.5" />
 					</Button>
@@ -87,7 +87,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 							variant="ghost"
 							size="icon-xs"
 							className={cn(
-								"size-7 rounded-[8px] max-md:size-9",
+								"size-7 rounded-[8px] max-md:size-10",
 								matchOptions.matchCase
 									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
 									: "text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text",
@@ -108,7 +108,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 							variant="ghost"
 							size="icon-xs"
 							className={cn(
-								"size-7 rounded-[8px] max-md:size-9",
+								"size-7 rounded-[8px] max-md:size-10",
 								matchOptions.matchWholeWord
 									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
 									: "text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text",

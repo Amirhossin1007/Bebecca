@@ -180,5 +180,14 @@ describe("useOnlineUsersPolling helpers", () => {
 			},
 		});
 		expect(hasActiveUserOverlay(idleState as never)).toBe(true);
+
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: {
+				querySelector: (selector: string) =>
+					selector.includes("context-menu-content") ? {} : null,
+			},
+		});
+		expect(hasActiveUserOverlay(idleState as never)).toBe(true);
 	});
 });

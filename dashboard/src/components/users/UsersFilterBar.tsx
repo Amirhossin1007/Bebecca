@@ -318,7 +318,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 									variant="ghost"
 									size="icon-xs"
 									aria-label={t("users.searchHelpLabel")}
-									className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-9"
+									className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-10"
 								>
 									<CircleHelp aria-hidden="true" className="size-4" />
 								</Button>

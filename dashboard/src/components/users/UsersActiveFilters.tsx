@@ -147,7 +147,7 @@ export const UsersActiveFilters: FC<UsersActiveFiltersProps> = ({
 					type="button"
 					onClick={chip.onRemove}
 					aria-label={`${t("clear")}: ${chip.label}${chip.ltrValue ? ` ${chip.ltrValue}` : ""}`}
-					className="group inline-flex min-h-7 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[12px] border border-panel-border bg-panel-elevated/70 ps-2.5 pe-2 text-xs font-medium text-panel-text transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.97] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-9"
+					className="group inline-flex min-h-7 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[12px] border border-panel-border bg-panel-elevated/70 ps-2.5 pe-2 text-xs font-medium text-panel-text transition-[background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.97] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-11"
 				>
 					{chip.dotClass ? (
 						<span

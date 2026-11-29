@@ -18,12 +18,12 @@ import {
 } from "components/ui/DataTableRowActions";
 import { Checkbox } from "components/ui/checkbox";
 import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from "components/ui/dropdown-menu";
+	ContextMenu,
+	ContextMenuContent,
+	ContextMenuItem,
+	ContextMenuSeparator,
+	ContextMenuTrigger,
+} from "components/ui/context-menu";
 import { Skeleton } from "components/ui/skeleton";
 import {
 	Table,
@@ -46,7 +46,6 @@ import {
 	type FC,
 	Fragment,
 	memo,
-	type MouseEvent as ReactMouseEvent,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -132,8 +131,9 @@ type UsersDesktopRowProps = {
 	visibleColumnCount: number;
 	containerWidth: number;
 	hiddenDesktopColumnIds: Set<string>;
+	isRTL: boolean;
 	onToggleExpand: (username: string) => void;
-	onContextMenu: (event: ReactMouseEvent, user: UserListItem) => void;
+	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
 	renderExpandedRow: (
 		user: UserListItem,
 		hiddenColumnIds: Set<string>,
@@ -150,8 +150,9 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		visibleColumnCount,
 		containerWidth,
 		hiddenDesktopColumnIds,
+		isRTL,
 		onToggleExpand,
-		onContextMenu,
+		getUserRowActions,
 		renderExpandedRow,
 	}) => {
 		const {
@@ -159,55 +160,114 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 			revealed: expandedRevealed,
 			handleTransitionEnd,
 		} = useExpandPresence(isExpanded);
+		const [contextMenuOpen, setContextMenuOpen] = useState(false);
+		const contextMenuGroups = contextMenuOpen
+			? groupRowActions(
+					orderRowActions(toMenuItems(getUserRowActions(user), user)),
+				)
+			: [];
 
 		return (
 			<Fragment>
-				<TableRow
-					data-state={isSelected ? "selected" : undefined}
-					data-expanded={isExpanded ? "true" : undefined}
-					onClick={() => onToggleExpand(user.username)}
-					onContextMenu={(event) => onContextMenu(event, user)}
-					className={cn(
-						"cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
-						isSelected &&
-							"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
-						(isExpanded || expandedMounted) &&
-							"border-b-0 bg-panel-elevated/25",
-					)}
+				<ContextMenu
+					dir={isRTL ? "rtl" : "ltr"}
+					modal={false}
+					onOpenChange={setContextMenuOpen}
 				>
-					{row.getVisibleCells().map((cell) => {
-						const isSelect = cell.column.id === "__select";
-						const isActions = cell.column.id === "__actions";
-						const config = cell.column.columnDef.meta as
-							| DataTableColumn<UserListItem>
-							| undefined;
-						const cellAlignClass =
-							config?.cellAlign === "center"
-								? "text-center"
-								: config?.cellAlign === "end"
-									? "text-end"
-									: "text-start";
-						const cellMaxWidth = resolveResponsiveSize(
-							config?.maxWidth ?? config?.maxSize,
-							activeBreakpoint,
-						);
-						return (
-							<TableCell
-								key={cell.id}
-								style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
-								className={cn(
-									"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
-									cellAlignClass,
-									isSelect && "px-2 text-center",
-									isActions && "text-end",
-									config?.multiline && "whitespace-normal",
-								)}
-							>
-								{flexRender(cell.column.columnDef.cell, cell.getContext())}
-							</TableCell>
-						);
-					})}
-				</TableRow>
+					<ContextMenuTrigger
+						asChild
+						onContextMenu={(event) => {
+							if (getUserRowActions(user).length === 0) {
+								event.preventDefault();
+							}
+						}}
+					>
+						<TableRow
+							data-state={isSelected ? "selected" : undefined}
+							data-expanded={isExpanded ? "true" : undefined}
+							onClick={() => onToggleExpand(user.username)}
+							className={cn(
+								"cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
+								isSelected &&
+									"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
+								(isExpanded || expandedMounted) &&
+									"border-b-0 bg-panel-elevated/25",
+							)}
+						>
+							{row.getVisibleCells().map((cell) => {
+								const isSelect = cell.column.id === "__select";
+								const isActions = cell.column.id === "__actions";
+								const config = cell.column.columnDef.meta as
+									| DataTableColumn<UserListItem>
+									| undefined;
+								const cellAlignClass =
+									config?.cellAlign === "center"
+										? "text-center"
+										: config?.cellAlign === "end"
+											? "text-end"
+											: "text-start";
+								const cellMaxWidth = resolveResponsiveSize(
+									config?.maxWidth ?? config?.maxSize,
+									activeBreakpoint,
+								);
+								return (
+									<TableCell
+										key={cell.id}
+										style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
+										className={cn(
+											"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
+											cellAlignClass,
+											isSelect && "px-2 text-center",
+											isActions && "text-end",
+											config?.multiline && "whitespace-normal",
+										)}
+									>
+										{flexRender(cell.column.columnDef.cell, cell.getContext())}
+									</TableCell>
+								);
+							})}
+						</TableRow>
+					</ContextMenuTrigger>
+					<ContextMenuContent
+						data-users-context-menu=""
+						collisionPadding={12}
+						onCloseAutoFocus={(event) => event.preventDefault()}
+						onFocusOutside={(event) => {
+							const target = event.target as HTMLElement | null;
+							if (!target || target === document.body) {
+								event.preventDefault();
+							}
+						}}
+						onClick={(event) => event.stopPropagation()}
+						className="z-[2500] max-h-[min(var(--radix-context-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+					>
+						{contextMenuGroups.map((group, groupIndex) => (
+							<Fragment key={group.map((item) => item.id).join("-")}>
+								{groupIndex > 0 ? (
+									<ContextMenuSeparator className="my-1 bg-panel-border/75" />
+								) : null}
+								{group.map((action) => (
+									<ContextMenuItem
+										key={action.id}
+										disabled={action.disabled}
+										onSelect={(event) => {
+											event.stopPropagation();
+											action.onClick?.();
+										}}
+										className={cn(
+											"min-h-8.5 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px]",
+											action.isDanger &&
+												"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
+										)}
+									>
+										{action.icon}
+										<span className="truncate">{action.label}</span>
+									</ContextMenuItem>
+								))}
+							</Fragment>
+						))}
+					</ContextMenuContent>
+				</ContextMenu>
 
 				{expandedMounted && (
 					<TableRow
@@ -269,8 +329,9 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		prev.visibleColumnCount === next.visibleColumnCount &&
 		prev.containerWidth === next.containerWidth &&
 		prev.hiddenDesktopColumnIds === next.hiddenDesktopColumnIds &&
+		prev.isRTL === next.isRTL &&
 		prev.onToggleExpand === next.onToggleExpand &&
-		prev.onContextMenu === next.onContextMenu &&
+		prev.getUserRowActions === next.getUserRowActions &&
 		prev.renderExpandedRow === next.renderExpandedRow,
 );
 
@@ -366,17 +427,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	const isCompactActions = compactRowActions || effectiveWidth < 880;
 	const actionsWidthPx = isCompactActions ? 56 : 196;
 
-	const [contextMenu, setContextMenu] = useState<{
-		user: UserListItem | null;
-		x: number;
-		y: number;
-		open: boolean;
-	}>({ user: null, x: 0, y: 0, open: false });
-
-	const closeContextMenu = useCallback(() => {
-		setContextMenu((current) => ({ ...current, open: false }));
-	}, []);
-
 	useEffect(() => {
 		if (users.length === 0) return;
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -389,29 +439,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [onSelectionChange, users]);
-
-	useEffect(() => {
-		if (!contextMenu.open) return;
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") closeContextMenu();
-		};
-		const onScroll = (event: Event) => {
-			const target = event.target;
-			if (
-				target instanceof Element &&
-				target.closest("[data-users-context-menu]")
-			) {
-				return;
-			}
-			closeContextMenu();
-		};
-		window.addEventListener("keydown", onKeyDown);
-		window.addEventListener("scroll", onScroll, true);
-		return () => {
-			window.removeEventListener("keydown", onKeyDown);
-			window.removeEventListener("scroll", onScroll, true);
-		};
-	}, [closeContextMenu, contextMenu.open]);
 
 	const activeColumns = useMemo(
 		() => columns.filter((column) => columnVisibility[column.id] !== false),
@@ -576,23 +603,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		getCoreRowModel: getCoreRowModel(),
 	});
 
-	const handleContextMenu = useCallback(
-		(event: ReactMouseEvent, user: UserListItem) => {
-			if (!isDesktop) return;
-			const actions = getUserRowActions(user);
-			if (actions.length === 0) return;
-			event.preventDefault();
-			event.stopPropagation();
-			setContextMenu({
-				user,
-				x: event.clientX,
-				y: event.clientY,
-				open: true,
-			});
-		},
-		[getUserRowActions, isDesktop],
-	);
-
 	const selectedUsernamesRef = useRef(selectedUsernames);
 	selectedUsernamesRef.current = selectedUsernames;
 	const onSelectionChangeRef = useRef(onSelectionChange);
@@ -638,14 +648,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		users.length > 0 && users.every((user) => selectedSet.has(user.username));
 	const someMobileSelected =
 		!allMobileSelected && users.some((user) => selectedSet.has(user.username));
-
-	const contextMenuGroups = contextMenu.user
-		? groupRowActions(
-				orderRowActions(
-					toMenuItems(getUserRowActions(contextMenu.user), contextMenu.user),
-				),
-			)
-		: [];
 
 	if (!isDesktop) {
 		if (showLoadingState) {
@@ -865,76 +867,15 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										visibleColumnCount={visibleColumnCount}
 										containerWidth={containerWidth}
 										hiddenDesktopColumnIds={hiddenDesktopColumnIds}
+										isRTL={isRTL}
 										onToggleExpand={onToggleExpand}
-										onContextMenu={handleContextMenu}
+										getUserRowActions={getUserRowActions}
 										renderExpandedRow={renderExpandedRow}
 									/>
 								);
 							})}
 				</TableBody>
 			</Table>
-
-			{contextMenu.user && contextMenuGroups.length > 0 && (
-				<DropdownMenu
-					dir={isRTL ? "rtl" : "ltr"}
-					modal={false}
-					open={contextMenu.open}
-					onOpenChange={(open) => {
-						if (!open) closeContextMenu();
-					}}
-				>
-					<DropdownMenuTrigger asChild>
-						<div
-							style={{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }}
-							className="pointer-events-none fixed size-px opacity-0"
-						/>
-					</DropdownMenuTrigger>
-					<DropdownMenuContent
-						data-users-context-menu=""
-						collisionPadding={12}
-						onCloseAutoFocus={(event) => event.preventDefault()}
-						onFocusOutside={(event) => {
-							const target = event.target as HTMLElement | null;
-							if (!target || target === document.body) {
-								event.preventDefault();
-							}
-						}}
-						onClick={(event) => event.stopPropagation()}
-						onContextMenu={(event) => {
-							event.preventDefault();
-							event.stopPropagation();
-						}}
-						className="z-[2500] max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
-					>
-						{contextMenuGroups.map((group, groupIndex) => (
-							<Fragment key={group.map((item) => item.id).join("-")}>
-								{groupIndex > 0 ? (
-									<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
-								) : null}
-								{group.map((action) => (
-									<DropdownMenuItem
-										key={action.id}
-										disabled={action.disabled}
-										onSelect={(event) => {
-											event.stopPropagation();
-											closeContextMenu();
-											action.onClick?.();
-										}}
-										className={cn(
-											"min-h-8.5 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px]",
-											action.isDanger &&
-												"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
-										)}
-									>
-										{action.icon}
-										<span className="truncate">{action.label}</span>
-									</DropdownMenuItem>
-								))}
-							</Fragment>
-						))}
-					</DropdownMenuContent>
-				</DropdownMenu>
-			)}
 		</div>
 	);
 };

@@ -38,7 +38,7 @@ export const hasActiveUserOverlay = (
 	(typeof document !== "undefined" &&
 		Boolean(
 			document.querySelector(
-				'[data-slot="dropdown-menu-content"][data-state="open"], [data-slot="popover-content"][data-state="open"]',
+				'[data-slot="dropdown-menu-content"][data-state="open"], [data-slot="context-menu-content"][data-state="open"], [data-slot="popover-content"][data-state="open"]',
 			),
 		));
 

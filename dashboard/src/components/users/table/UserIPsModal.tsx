@@ -88,7 +88,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 						size="icon-sm"
 						onClick={onClose}
 						aria-label={t("close")}
-						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-10"
+						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 					>
 						<X aria-hidden="true" className="size-4" />
 					</Button>
