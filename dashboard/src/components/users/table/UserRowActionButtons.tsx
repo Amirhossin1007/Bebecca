@@ -8,7 +8,7 @@ import { RowActionButton } from "components/ui/row-actions";
 import { useDashboard } from "contexts/DashboardContext";
 import { cn } from "lib/cn";
 import { Check, Copy, Link2, Pencil, QrCode, Trash2 } from "lucide-react";
-import { type FC, useEffect, useState } from "react";
+import { type FC, memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { User, UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
@@ -33,12 +33,18 @@ export const toMenuItems = (
 
 type ActionButtonsUser = User | UserListItem;
 
+const EMPTY_MENU_ACTIONS: RowActionItem[] = [];
+
 type UserRowActionButtonsProps = {
 	user: ActionButtonsUser;
 	onDelete?: () => void | Promise<void>;
+	onDeleteUser?: (user: UserListItem) => void | Promise<void>;
 	onEdit?: () => void;
+	onEditUser?: (user: UserListItem) => void;
 	isRTL?: boolean;
 	menuActions?: RowActionItem[];
+	buildMenuActions?: (user: UserListItem) => RowActionItem[];
+	hasMenuActions?: boolean;
 	menuOnly?: boolean;
 };
 
@@ -47,12 +53,16 @@ const formatLink = (link?: string | null) => {
 	return link.startsWith("/") ? window.location.origin + link : link;
 };
 
-export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
+const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 	user,
 	onDelete,
+	onDeleteUser,
 	onEdit,
+	onEditUser,
 	isRTL,
 	menuActions,
+	buildMenuActions,
+	hasMenuActions,
 	menuOnly = false,
 }) => {
 	const { t } = useTranslation();
@@ -60,9 +70,11 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 	const setSubLink = useDashboard((state) => state.setSubLink);
 	const linkTemplates = useDashboard((state) => state.linkTemplates);
 
-	const userLinks = generateUserLinks(user, linkTemplates);
+	const userLinks = useMemo(
+		() => (menuOnly ? [] : generateUserLinks(user, linkTemplates)),
+		[linkTemplates, menuOnly, user],
+	);
 	const subscriptionLink = formatLink(user.subscription_url);
-	const configLinksText = userLinks.join("\n");
 	const hasConfigLinks = userLinks.length > 0;
 
 	const [copied, setCopied] = useState(false);
@@ -129,7 +141,7 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 						}
 						disabled={!hasConfigLinks}
 						onClick={() => {
-							void copyTextToClipboard(configLinksText)
+							void copyTextToClipboard(userLinks.join("\n"))
 								.then(() => setCopiedConfigs(true))
 								.catch(() => undefined);
 						}}
@@ -143,17 +155,27 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 							setSubLink(subscriptionLink);
 						}}
 					/>
-					{onEdit && (
+					{(onEdit || onEditUser) && (
 						<RowActionButton
 							label={t("userDialog.editUser")}
 							icon={<Pencil aria-hidden="true" />}
-							onClick={onEdit}
+							onClick={() => {
+								if (onEdit) {
+									onEdit();
+								} else {
+									onEditUser?.(user as UserListItem);
+								}
+							}}
 						/>
 					)}
-					{onDelete && (
+					{(onDelete || onDeleteUser) && (
 						<DeleteConfirmDialog
 							description={t("deleteUser.prompt", { username: user.username })}
-							onConfirm={onDelete}
+							onConfirm={() =>
+								onDelete
+									? onDelete()
+									: (onDeleteUser?.(user as UserListItem) ?? Promise.resolve())
+							}
 						>
 							<RowActionButton
 								label={t("deleteUser.title")}
@@ -164,9 +186,21 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 					)}
 				</>
 			)}
-			{menuActions && menuActions.length > 0 && (
-				<RowActionsMenu actions={menuActions} label={t("actions")} />
+			{(buildMenuActions
+				? hasMenuActions !== false
+				: Boolean(menuActions && menuActions.length > 0)) && (
+				<RowActionsMenu
+					actions={
+						buildMenuActions
+							? () => buildMenuActions(user as UserListItem)
+							: (menuActions ?? EMPTY_MENU_ACTIONS)
+					}
+					hasActions={hasMenuActions}
+					label={t("actions")}
+				/>
 			)}
 		</fieldset>
 	);
 };
+
+export const UserRowActionButtons = memo(UserRowActionButtonsInner);

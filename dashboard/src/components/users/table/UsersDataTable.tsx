@@ -2,6 +2,7 @@ import {
 	type ColumnDef,
 	flexRender,
 	getCoreRowModel,
+	type Row,
 	type RowSelectionState,
 	type SortingState,
 	useReactTable,
@@ -40,6 +41,7 @@ import {
 	type CSSProperties,
 	type FC,
 	Fragment,
+	memo,
 	type MouseEvent as ReactMouseEvent,
 	type ReactNode,
 	useCallback,
@@ -114,6 +116,122 @@ const hasOpenDialog = () =>
 			'[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
 		),
 	);
+
+type UsersDesktopRowProps = {
+	row: Row<UserListItem>;
+	user: UserListItem;
+	isSelected: boolean;
+	isExpanded: boolean;
+	tableColumns: ColumnDef<UserListItem, unknown>[];
+	activeBreakpoint: BreakpointKey;
+	visibleColumnCount: number;
+	containerWidth: number;
+	hiddenDesktopColumnIds: Set<string>;
+	onToggleExpand: (username: string) => void;
+	onContextMenu: (event: ReactMouseEvent, user: UserListItem) => void;
+	renderExpandedRow: (
+		user: UserListItem,
+		hiddenColumnIds: Set<string>,
+	) => ReactNode;
+};
+
+const UsersDesktopRow = memo<UsersDesktopRowProps>(
+	({
+		row,
+		user,
+		isSelected,
+		isExpanded,
+		activeBreakpoint,
+		visibleColumnCount,
+		containerWidth,
+		hiddenDesktopColumnIds,
+		onToggleExpand,
+		onContextMenu,
+		renderExpandedRow,
+	}) => (
+		<Fragment>
+			<TableRow
+				data-state={isSelected ? "selected" : undefined}
+				data-expanded={isExpanded ? "true" : undefined}
+				onClick={() => onToggleExpand(user.username)}
+				onContextMenu={(event) => onContextMenu(event, user)}
+				className={cn(
+					"cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
+					isSelected &&
+						"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
+					isExpanded && "border-b-0 bg-panel-elevated/25",
+				)}
+			>
+				{row.getVisibleCells().map((cell) => {
+					const isSelect = cell.column.id === "__select";
+					const isActions = cell.column.id === "__actions";
+					const config = cell.column.columnDef.meta as
+						| DataTableColumn<UserListItem>
+						| undefined;
+					const cellAlignClass =
+						config?.cellAlign === "center"
+							? "text-center"
+							: config?.cellAlign === "end"
+								? "text-end"
+								: "text-start";
+					const cellMaxWidth = resolveResponsiveSize(
+						config?.maxWidth ?? config?.maxSize,
+						activeBreakpoint,
+					);
+					return (
+						<TableCell
+							key={cell.id}
+							style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
+							className={cn(
+								"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
+								cellAlignClass,
+								isSelect && "px-2 text-center",
+								isActions && "text-end",
+								config?.multiline && "whitespace-normal",
+							)}
+						>
+							{flexRender(cell.column.columnDef.cell, cell.getContext())}
+						</TableCell>
+					);
+				})}
+			</TableRow>
+
+			{isExpanded && (
+				<TableRow className="border-b border-panel-border bg-panel-surface last:border-b-0 min-[769px]:hover:bg-panel-surface">
+					<TableCell
+						colSpan={visibleColumnCount}
+						className="p-3 pt-1 whitespace-normal sm:p-4 sm:pt-1"
+					>
+						<div
+							className="sticky start-0 max-w-full"
+							style={
+								containerWidth > 0
+									? {
+											maxWidth: `${Math.max(containerWidth - 32, 260)}px`,
+										}
+									: undefined
+							}
+						>
+							{renderExpandedRow(user, hiddenDesktopColumnIds)}
+						</div>
+					</TableCell>
+				</TableRow>
+			)}
+		</Fragment>
+	),
+	(prev, next) =>
+		prev.user === next.user &&
+		prev.isSelected === next.isSelected &&
+		prev.isExpanded === next.isExpanded &&
+		prev.tableColumns === next.tableColumns &&
+		prev.activeBreakpoint === next.activeBreakpoint &&
+		prev.visibleColumnCount === next.visibleColumnCount &&
+		prev.containerWidth === next.containerWidth &&
+		prev.hiddenDesktopColumnIds === next.hiddenDesktopColumnIds &&
+		prev.onToggleExpand === next.onToggleExpand &&
+		prev.onContextMenu === next.onContextMenu &&
+		prev.renderExpandedRow === next.renderExpandedRow,
+);
 
 type UsersDataTableProps = {
 	users: UserListItem[];
@@ -417,19 +535,42 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		getCoreRowModel: getCoreRowModel(),
 	});
 
-	const handleContextMenu = (event: ReactMouseEvent, user: UserListItem) => {
-		if (!isDesktop) return;
-		const actions = getUserRowActions(user);
-		if (actions.length === 0) return;
-		event.preventDefault();
-		event.stopPropagation();
-		setContextMenu({
-			user,
-			x: event.clientX,
-			y: event.clientY,
-			open: true,
-		});
-	};
+	const handleContextMenu = useCallback(
+		(event: ReactMouseEvent, user: UserListItem) => {
+			if (!isDesktop) return;
+			const actions = getUserRowActions(user);
+			if (actions.length === 0) return;
+			event.preventDefault();
+			event.stopPropagation();
+			setContextMenu({
+				user,
+				x: event.clientX,
+				y: event.clientY,
+				open: true,
+			});
+		},
+		[getUserRowActions, isDesktop],
+	);
+
+	const selectedUsernamesRef = useRef(selectedUsernames);
+	selectedUsernamesRef.current = selectedUsernames;
+	const onSelectionChangeRef = useRef(onSelectionChange);
+	onSelectionChangeRef.current = onSelectionChange;
+
+	const handleMobileSelectChange = useCallback(
+		(username: string, checked: boolean) => {
+			const current = selectedUsernamesRef.current;
+			if (checked) {
+				if (current.includes(username)) return;
+				onSelectionChangeRef.current([...current, username]);
+				return;
+			}
+			onSelectionChangeRef.current(
+				current.filter((name) => name !== username),
+			);
+		},
+		[],
+	);
 
 	const toggleSortColumn = (columnId: string) => {
 		if (!onSortingChange) return;
@@ -525,21 +666,13 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 						expanded={expandedUsername === user.username}
 						canViewTraffic={canViewTraffic}
 						linkTemplates={linkTemplates}
-						rowActions={getUserRowActions(user)}
-						onSelectChange={(checked) => {
-							if (checked) {
-								onSelectionChange([...selectedUsernames, user.username]);
-							} else {
-								onSelectionChange(
-									selectedUsernames.filter((name) => name !== user.username),
-								);
-							}
-						}}
-						onToggleExpand={() => onToggleExpand(user.username)}
-						onEdit={canEditUser(user) ? () => onEditUser(user) : undefined}
-						onDelete={
-							canDeleteUser(user) ? () => onDeleteUser(user) : undefined
-						}
+						getRowActions={getUserRowActions}
+						canEdit={canEditUser(user)}
+						canDelete={canDeleteUser(user)}
+						onSelectChange={handleMobileSelectChange}
+						onToggleExpand={onToggleExpand}
+						onEdit={onEditUser}
+						onDelete={onDeleteUser}
 						onOpenQr={onOpenQr}
 					/>
 				))}
@@ -677,86 +810,22 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 							))
 						: rows.map((row) => {
 								const user = row.original;
-								const isExpanded = expandedUsername === user.username;
-								const isSelected = row.getIsSelected();
-
 								return (
-									<Fragment key={row.id}>
-										<TableRow
-											data-state={isSelected ? "selected" : undefined}
-											data-expanded={isExpanded ? "true" : undefined}
-											onClick={() => onToggleExpand(user.username)}
-											onContextMenu={(event) => handleContextMenu(event, user)}
-											className={cn(
-												"cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
-												isSelected &&
-													"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
-												isExpanded && "border-b-0 bg-panel-elevated/25",
-											)}
-										>
-											{row.getVisibleCells().map((cell) => {
-												const isSelect = cell.column.id === "__select";
-												const isActions = cell.column.id === "__actions";
-												const config = cell.column.columnDef.meta as
-													| DataTableColumn<UserListItem>
-													| undefined;
-												const cellAlignClass =
-													config?.cellAlign === "center"
-														? "text-center"
-														: config?.cellAlign === "end"
-															? "text-end"
-															: "text-start";
-												const cellMaxWidth = resolveResponsiveSize(
-													config?.maxWidth ?? config?.maxSize,
-													activeBreakpoint,
-												);
-												return (
-													<TableCell
-														key={cell.id}
-														style={
-															cellMaxWidth
-																? { maxWidth: cellMaxWidth }
-																: undefined
-														}
-														className={cn(
-															"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
-															cellAlignClass,
-															isSelect && "px-2 text-center",
-															isActions && "text-end",
-															config?.multiline && "whitespace-normal",
-														)}
-													>
-														{flexRender(
-															cell.column.columnDef.cell,
-															cell.getContext(),
-														)}
-													</TableCell>
-												);
-											})}
-										</TableRow>
-
-										{isExpanded && (
-											<TableRow className="border-b border-panel-border bg-panel-surface last:border-b-0 min-[769px]:hover:bg-panel-surface">
-												<TableCell
-													colSpan={visibleColumnCount}
-													className="p-3 pt-1 whitespace-normal sm:p-4 sm:pt-1"
-												>
-													<div
-														className="sticky start-0 max-w-full"
-														style={
-															containerWidth > 0
-																? {
-																		maxWidth: `${Math.max(containerWidth - 32, 260)}px`,
-																	}
-																: undefined
-														}
-													>
-														{renderExpandedRow(user, hiddenDesktopColumnIds)}
-													</div>
-												</TableCell>
-											</TableRow>
-										)}
-									</Fragment>
+									<UsersDesktopRow
+										key={row.id}
+										row={row}
+										user={user}
+										isSelected={row.getIsSelected()}
+										isExpanded={expandedUsername === user.username}
+										tableColumns={tableColumns}
+										activeBreakpoint={activeBreakpoint}
+										visibleColumnCount={visibleColumnCount}
+										containerWidth={containerWidth}
+										hiddenDesktopColumnIds={hiddenDesktopColumnIds}
+										onToggleExpand={onToggleExpand}
+										onContextMenu={handleContextMenu}
+										renderExpandedRow={renderExpandedRow}
+									/>
 								);
 							})}
 				</TableBody>

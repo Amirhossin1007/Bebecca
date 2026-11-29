@@ -16,7 +16,7 @@ import {
 	QrCode,
 	Trash2,
 } from "lucide-react";
-import { type FC, useEffect, useState } from "react";
+import { type FC, memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
@@ -35,11 +35,14 @@ type UserMobileCardProps = {
 	expanded: boolean;
 	canViewTraffic: boolean;
 	linkTemplates?: Record<string, string[]>;
-	rowActions: DataTableRowAction<UserListItem>[];
-	onSelectChange: (checked: boolean) => void;
-	onToggleExpand: () => void;
-	onEdit?: () => void;
-	onDelete?: () => Promise<void>;
+	rowActions?: DataTableRowAction<UserListItem>[];
+	getRowActions?: (user: UserListItem) => DataTableRowAction<UserListItem>[];
+	canEdit?: boolean;
+	canDelete?: boolean;
+	onSelectChange: (username: string, checked: boolean) => void;
+	onToggleExpand: (username: string) => void;
+	onEdit?: (user: UserListItem) => void;
+	onDelete?: (user: UserListItem) => Promise<void>;
 	onOpenQr: (links: string[], subLink: string, username: string) => void;
 };
 
@@ -48,7 +51,7 @@ const formatLink = (link?: string | null) => {
 	return link.startsWith("/") ? window.location.origin + link : link;
 };
 
-export const UserMobileCard: FC<UserMobileCardProps> = ({
+const UserMobileCardInner: FC<UserMobileCardProps> = ({
 	user,
 	columns,
 	selected,
@@ -56,6 +59,9 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 	canViewTraffic,
 	linkTemplates,
 	rowActions,
+	getRowActions,
+	canEdit,
+	canDelete,
 	onSelectChange,
 	onToggleExpand,
 	onEdit,
@@ -71,11 +77,16 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 		return () => window.clearTimeout(timer);
 	}, [copiedSub]);
 
-	const menuActions = toMenuItems(rowActions, user);
-	const detailColumns = columns.filter(
-		(column) => column.id !== "username" && column.mobileVisible !== false,
+	const detailColumns = useMemo(
+		() =>
+			columns.filter(
+				(column) => column.id !== "username" && column.mobileVisible !== false,
+			),
+		[columns],
 	);
 	const subscriptionLink = formatLink(user.subscription_url);
+	const canTriggerEdit = Boolean(onEdit && (canEdit ?? true));
+	const canTriggerDelete = Boolean(onDelete && (canDelete ?? true));
 
 	return (
 		<article
@@ -95,7 +106,9 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 				<label className="flex size-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[12px]">
 					<Checkbox
 						checked={selected}
-						onCheckedChange={(checked) => onSelectChange(checked === true)}
+						onCheckedChange={(checked) =>
+							onSelectChange(user.username, checked === true)
+						}
 						aria-label={t("selectRow")}
 					/>
 				</label>
@@ -103,7 +116,7 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 				<button
 					type="button"
 					aria-expanded={expanded}
-					onClick={onToggleExpand}
+					onClick={() => onToggleExpand(user.username)}
 					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-[12px] px-1.5 py-2 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
 				>
 					<div className="flex min-w-0 flex-1 flex-col items-start gap-1">
@@ -148,7 +161,18 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 				</button>
 
 				<div className="shrink-0">
-					<RowActionsMenu actions={menuActions} label={t("actions")} />
+					<RowActionsMenu
+						actions={() =>
+							toMenuItems(
+								getRowActions ? getRowActions(user) : (rowActions ?? []),
+								user,
+							)
+						}
+						hasActions={
+							getRowActions ? true : Boolean(rowActions && rowActions.length > 0)
+						}
+						label={t("actions")}
+					/>
 				</div>
 			</div>
 
@@ -221,11 +245,11 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 							<QrCode aria-hidden="true" className="size-4" />
 						</Button>
 
-						{onEdit && (
+						{canTriggerEdit && (
 							<Button
 								variant="outline"
 								size="sm"
-								onClick={onEdit}
+								onClick={() => onEdit?.(user)}
 								className="min-h-11 rounded-[12px] px-3"
 								aria-label={t("userDialog.editUser")}
 							>
@@ -233,12 +257,12 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 							</Button>
 						)}
 
-						{onDelete && (
+						{canTriggerDelete && (
 							<DeleteConfirmDialog
 								description={t("deleteUser.prompt", {
 									username: user.username,
 								})}
-								onConfirm={onDelete}
+								onConfirm={() => onDelete?.(user) ?? Promise.resolve()}
 							>
 								<Button
 									variant="outline"
@@ -256,3 +280,5 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 		</article>
 	);
 };
+
+export const UserMobileCard = memo(UserMobileCardInner);

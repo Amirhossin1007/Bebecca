@@ -1,5 +1,5 @@
 import { cn } from "lib/cn";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatBytes } from "utils/formatByte";
 import type {
@@ -78,7 +78,7 @@ const OverviewTileButton = ({
 	</button>
 );
 
-export function UsersOverviewBand({
+export const UsersOverviewBand = memo(function UsersOverviewBand({
 	total,
 	usersLimit,
 	active,
@@ -331,4 +331,4 @@ export function UsersOverviewBand({
 			</div>
 		</section>
 	);
-}
+});

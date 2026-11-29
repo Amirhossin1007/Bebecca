@@ -4,17 +4,30 @@ const NUM_NODES_PER_PAGE_LOCAL_STORAGE_KEY = "rebecca-num-nodes-per-page";
 const NUM_RECENT_ACTIONS_PER_PAGE_LOCAL_STORAGE_KEY =
 	"rebecca-num-recent-actions-per-page";
 const NUM_NODES_PER_PAGE_COOKIE_KEY = "rebecca-num-nodes-per-page";
+const USERS_AUTO_REFRESH_INTERVAL_LOCAL_STORAGE_KEY =
+	"rebecca-users-auto-refresh-interval";
 const NUM_PER_PAGE_DEFAULT = 10;
 const NUM_NODES_PER_PAGE_DEFAULT = 12;
+const USERS_AUTO_REFRESH_INTERVAL_DEFAULT = 5_000;
 const NODE_PAGE_SIZE_OPTIONS = new Set([12, 24, 48, 96, 100]);
+const USERS_AUTO_REFRESH_INTERVAL_OPTIONS = new Set([
+	0, 3_000, 5_000, 10_000, 30_000,
+]);
 
 const readPerPage = (key: string) => {
-	const value = localStorage.getItem(key) || NUM_PER_PAGE_DEFAULT.toString(); // catches `null`
-	return parseInt(value, 10) || NUM_PER_PAGE_DEFAULT; // catches NaN
+	if (typeof localStorage === "undefined") {
+		return NUM_PER_PAGE_DEFAULT;
+	}
+	const value = localStorage.getItem(key) || NUM_PER_PAGE_DEFAULT.toString();
+	return parseInt(value, 10) || NUM_PER_PAGE_DEFAULT;
 };
 
-const writePerPage = (key: string, value: string) =>
+const writePerPage = (key: string, value: string) => {
+	if (typeof localStorage === "undefined") {
+		return;
+	}
 	localStorage.setItem(key, value);
+};
 
 const readCookie = (key: string) => {
 	if (typeof document === "undefined") {
@@ -55,9 +68,13 @@ export const setRecentActionsPerPageLimitSize = (value: string) =>
 	writePerPage(NUM_RECENT_ACTIONS_PER_PAGE_LOCAL_STORAGE_KEY, value);
 
 export const getNodesPerPageLimitSize = () => {
+	const raw =
+		typeof localStorage === "undefined"
+			? ""
+			: localStorage.getItem(NUM_NODES_PER_PAGE_LOCAL_STORAGE_KEY) || "";
 	const value =
 		parseInt(
-			localStorage.getItem(NUM_NODES_PER_PAGE_LOCAL_STORAGE_KEY) ||
+			raw ||
 				readCookie(NUM_NODES_PER_PAGE_COOKIE_KEY) ||
 				NUM_NODES_PER_PAGE_DEFAULT.toString(),
 			10,
@@ -68,4 +85,33 @@ export const getNodesPerPageLimitSize = () => {
 export const setNodesPerPageLimitSize = (value: string) => {
 	writePerPage(NUM_NODES_PER_PAGE_LOCAL_STORAGE_KEY, value);
 	writeCookie(NUM_NODES_PER_PAGE_COOKIE_KEY, value);
+};
+
+export const getUsersAutoRefreshInterval = () => {
+	if (typeof localStorage === "undefined") {
+		return USERS_AUTO_REFRESH_INTERVAL_DEFAULT;
+	}
+	const raw = localStorage.getItem(
+		USERS_AUTO_REFRESH_INTERVAL_LOCAL_STORAGE_KEY,
+	);
+	if (raw === null) {
+		return USERS_AUTO_REFRESH_INTERVAL_DEFAULT;
+	}
+	const parsed = Number.parseInt(raw, 10);
+	return USERS_AUTO_REFRESH_INTERVAL_OPTIONS.has(parsed)
+		? parsed
+		: USERS_AUTO_REFRESH_INTERVAL_DEFAULT;
+};
+
+export const setUsersAutoRefreshInterval = (interval: number) => {
+	if (typeof localStorage === "undefined") {
+		return;
+	}
+	const normalized = USERS_AUTO_REFRESH_INTERVAL_OPTIONS.has(interval)
+		? interval
+		: USERS_AUTO_REFRESH_INTERVAL_DEFAULT;
+	localStorage.setItem(
+		USERS_AUTO_REFRESH_INTERVAL_LOCAL_STORAGE_KEY,
+		String(normalized),
+	);
 };

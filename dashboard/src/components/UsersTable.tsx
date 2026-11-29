@@ -33,6 +33,7 @@ import {
 } from "utils/adminTraffic";
 import {
 	nextUsersFiltersForOverview,
+	type UsersOverviewTarget,
 	usersOverviewSelection,
 } from "utils/usersOverview";
 import { UserExpandedRow } from "./users/table/UserExpandedRow";
@@ -159,9 +160,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 	);
 
 	useEffect(() => {
-		setSelectedUsernames((prev) =>
-			prev.filter((username) => visibleUsernameSet.has(username)),
-		);
+		setSelectedUsernames((prev) => {
+			if (prev.length === 0) return prev;
+			const next = prev.filter((username) => visibleUsernameSet.has(username));
+			return next.length === prev.length ? prev : next;
+		});
 	}, [visibleUsernameSet]);
 
 	const statusBreakdown = useMemo(() => {
@@ -260,6 +263,107 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[canDeleteUserActions, userData],
 	);
 
+	const overviewSelection = useMemo(
+		() => usersOverviewSelection(filters),
+		[filters],
+	);
+
+	const handleOverviewSelect = useCallback(
+		(target: UsersOverviewTarget) => {
+			onFilterChange(nextUsersFiltersForOverview(filters, target));
+		},
+		[filters, onFilterChange],
+	);
+
+	const handleToggleExpand = useCallback((username: string) => {
+		setExpandedUsername((current) =>
+			current === username ? null : username,
+		);
+	}, []);
+
+	const handleClearSelection = useCallback(() => {
+		setSelectedUsernames([]);
+	}, []);
+
+	const handleEditUser = useCallback(
+		(user: UserListItem) => {
+			onEditingUser(user);
+		},
+		[onEditingUser],
+	);
+
+	const handleOpenQr = useCallback(
+		(links: string[], subLink: string, username: string) => {
+			setQRCode(links, username);
+			setSubLink(subLink);
+		},
+		[setQRCode, setSubLink],
+	);
+
+	const buildMenuActions = useCallback(
+		(user: UserListItem) => toMenuItems(getUserRowActions(user), user),
+		[getUserRowActions],
+	);
+
+	const renderRowActions = useCallback(
+		(user: UserListItem, compact: boolean) => (
+			<UserRowActionButtons
+				user={user}
+				isRTL={isRTL}
+				menuOnly={compact}
+				buildMenuActions={buildMenuActions}
+				hasMenuActions
+				onEditUser={canEditRow(user) ? handleEditUser : undefined}
+				onDeleteUser={canDeleteRow(user) ? handleDeleteUser : undefined}
+			/>
+		),
+		[
+			buildMenuActions,
+			canDeleteRow,
+			canEditRow,
+			handleDeleteUser,
+			handleEditUser,
+			isRTL,
+		],
+	);
+
+	const renderExpandedRow = useCallback(
+		(user: UserListItem, hiddenColumnIds: Set<string>) => (
+			<UserExpandedRow
+				user={user}
+				columns={userColumns}
+				hiddenColumnIds={hiddenColumnIds}
+				rowActions={getUserRowActions(user)}
+				isRTL={isRTL}
+				onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}
+				onDelete={
+					canDeleteRow(user) ? () => handleDeleteUser(user) : undefined
+				}
+			/>
+		),
+		[
+			canDeleteRow,
+			canEditRow,
+			getUserRowActions,
+			handleDeleteUser,
+			isRTL,
+			onEditingUser,
+			userColumns,
+		],
+	);
+
+	const emptyStateNode = useMemo(
+		() => (
+			<UsersEmptyState
+				isFiltered={isFiltered}
+				isCreateDisabled={
+					isAdminDisabled || !canCreateUsers || userManagementLocked
+				}
+			/>
+		),
+		[canCreateUsers, isAdminDisabled, isFiltered, userManagementLocked],
+	);
+
 	const filteredUsageTotal = usersResponse.usage_total ?? null;
 	const activeUsersCount =
 		statusBreakdown.active !== undefined && statusBreakdown.active > 0
@@ -292,10 +396,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 			<div className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface">
 				<UsersOverviewBand
 					bare
-					selection={usersOverviewSelection(filters)}
-					onSelect={(target) =>
-						onFilterChange(nextUsersFiltersForOverview(filters, target))
-					}
+					selection={overviewSelection}
+					onSelect={handleOverviewSelect}
 					total={usersResponse.total}
 					usersLimit={usersResponse.users_limit ?? null}
 					active={activeUsersCount}
@@ -364,58 +466,21 @@ export const UsersTable: FC<UsersTableProps> = ({
 						selectedUsernames={selectedUsernames}
 						onSelectionChange={setSelectedUsernames}
 						expandedUsername={expandedUsername}
-						onToggleExpand={(username) =>
-							setExpandedUsername((current) =>
-								current === username ? null : username,
-							)
-						}
+						onToggleExpand={handleToggleExpand}
 						sorting={userSorting}
 						onSortingChange={handleTableSortingChange}
 						getUserRowActions={getUserRowActions}
-						renderRowActions={(user, compact) => (
-							<UserRowActionButtons
-								user={user}
-								isRTL={isRTL}
-								menuOnly={compact}
-								menuActions={toMenuItems(getUserRowActions(user), user)}
-								onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}
-								onDelete={
-									canDeleteRow(user) ? () => handleDeleteUser(user) : undefined
-								}
-							/>
-						)}
-						renderExpandedRow={(user, hiddenColumnIds) => (
-							<UserExpandedRow
-								user={user}
-								columns={userColumns}
-								hiddenColumnIds={hiddenColumnIds}
-								rowActions={getUserRowActions(user)}
-								isRTL={isRTL}
-								onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}
-								onDelete={
-									canDeleteRow(user) ? () => handleDeleteUser(user) : undefined
-								}
-							/>
-						)}
+						renderRowActions={renderRowActions}
+						renderExpandedRow={renderExpandedRow}
 						canEditUser={canEditRow}
 						canDeleteUser={canDeleteRow}
-						onEditUser={(user) => onEditingUser(user)}
+						onEditUser={handleEditUser}
 						onDeleteUser={handleDeleteUser}
-						onOpenQr={(links, subLink, username) => {
-							setQRCode(links, username);
-							setSubLink(subLink);
-						}}
+						onOpenQr={handleOpenQr}
 						linkTemplates={linkTemplates}
 						canViewTraffic={canViewTraffic}
 						onUnavailableColumnsChange={handleUnavailableColumnsChange}
-						emptyState={
-							<UsersEmptyState
-								isFiltered={isFiltered}
-								isCreateDisabled={
-									isAdminDisabled || !canCreateUsers || userManagementLocked
-								}
-							/>
-						}
+						emptyState={emptyStateNode}
 						isRTL={isRTL}
 					/>
 				</div>
@@ -439,7 +504,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 
 			<BulkActionBar
 				selectedCount={selectedUsers.length}
-				onClear={() => setSelectedUsernames([])}
+				onClear={handleClearSelection}
 				selectedLabel={t("usersTable.selectedCount", {
 					count: selectedUsers.length,
 				})}

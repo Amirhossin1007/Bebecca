@@ -84,4 +84,53 @@ describe("onEditingUser", () => {
 
 		expect(useDashboard.getState().loading).toBe(true);
 	});
+
+	it("performs silent refreshes without flipping loading or losing users on failure", async () => {
+		useDashboard.setState({
+			loading: false,
+			users: {
+				users: [
+					{
+						username: "alice",
+						used_traffic: 100,
+						status: "active",
+					},
+				],
+				total: 1,
+				active_total: 1,
+				status_breakdown: { active: 1 },
+				usage_total: 100,
+				online_total: 0,
+				users_limit: null,
+			} as never,
+		});
+		const initialUsersRef = useDashboard.getState().users;
+
+		vi.mocked(apiFetch).mockResolvedValueOnce({
+			users: [
+				{
+					username: "alice",
+					used_traffic: 100,
+					status: "active",
+				},
+			],
+			total: 1,
+			active_total: 1,
+			status_breakdown: { active: 1 },
+			usage_total: 100,
+			online_total: 0,
+			users_limit: null,
+		} as never);
+
+		await useDashboard.getState().refetchUsers(true, { silent: true });
+
+		expect(useDashboard.getState().loading).toBe(false);
+		expect(useDashboard.getState().users).toBe(initialUsersRef);
+
+		vi.mocked(apiFetch).mockRejectedValueOnce(new Error("network blip"));
+		await useDashboard.getState().refetchUsers(true, { silent: true });
+
+		expect(useDashboard.getState().users.users).toHaveLength(1);
+		expect(useDashboard.getState().users.users[0]?.username).toBe("alice");
+	});
 });

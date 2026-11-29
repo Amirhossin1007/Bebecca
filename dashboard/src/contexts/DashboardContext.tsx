@@ -238,7 +238,10 @@ type DashboardStateType = {
 		initialTab?: number,
 	) => void;
 	onResetAllUsage: (isResetingAllUsage: boolean) => void;
-	refetchUsers: (force?: boolean) => void;
+	refetchUsers: (
+		force?: boolean,
+		options?: { silent?: boolean },
+	) => Promise<UsersListResponse>;
 	resetAllUsage: () => Promise<void>;
 	onFilterChange: (filters: Partial<FilterType>) => void;
 	deleteUser: (user: UserListItem) => Promise<void>;
@@ -263,9 +266,40 @@ let inboundsFetchSequence = 0;
 let inboundsAbortController: AbortController | null = null;
 let editingUserFetchSequence = 0;
 
+const areValuesEqual = (left: unknown, right: unknown): boolean => {
+	if (Object.is(left, right)) return true;
+	if (
+		typeof left !== "object" ||
+		typeof right !== "object" ||
+		left === null ||
+		right === null
+	) {
+		return false;
+	}
+	if (Array.isArray(left) || Array.isArray(right)) {
+		if (!Array.isArray(left) || !Array.isArray(right)) return false;
+		if (left.length !== right.length) return false;
+		return left.every((item, index) => areValuesEqual(item, right[index]));
+	}
+	const leftRecord = left as Record<string, unknown>;
+	const rightRecord = right as Record<string, unknown>;
+	const leftKeys = Object.keys(leftRecord).filter(
+		(key) => leftRecord[key] !== undefined,
+	);
+	const rightKeys = Object.keys(rightRecord).filter(
+		(key) => rightRecord[key] !== undefined,
+	);
+	if (leftKeys.length !== rightKeys.length) return false;
+	return leftKeys.every(
+		(key) =>
+			Object.hasOwn(rightRecord, key) &&
+			areValuesEqual(leftRecord[key], rightRecord[key]),
+	);
+};
+
 const fetchUsers = (
 	query: FilterType,
-	options: { force?: boolean } = {},
+	options: { force?: boolean; silent?: boolean } = {},
 ): Promise<UsersListResponse> => {
 	const sanitizedQuery = sanitizeFilterQuery(query);
 	const cacheKey = buildUsersCacheKey(sanitizedQuery);
@@ -288,7 +322,9 @@ const fetchUsers = (
 	usersAbortController?.abort();
 	const abortController = new AbortController();
 	usersAbortController = abortController;
-	useDashboard.setState({ loading: true });
+	if (!options.silent) {
+		useDashboard.setState({ loading: true });
+	}
 	const requestQuery: Record<string, unknown> = {
 		...sanitizedQuery,
 	};
@@ -334,18 +370,31 @@ const fetchUsers = (
 				usersResponse,
 				sanitizedQuery,
 			);
+			const previousState = useDashboard.getState();
 			const previousUsers = new Map(
-				useDashboard
-					.getState()
-					.users.users.map((user) => [user.username, user]),
+				previousState.users.users.map((user) => [user.username, user]),
 			);
-			normalizedResponse.users = normalizedResponse.users.map((user) => {
+			let allRowsUnchanged =
+				normalizedResponse.users.length === previousState.users.users.length;
+			normalizedResponse.users = normalizedResponse.users.map((user, index) => {
 				const previous = previousUsers.get(user.username);
-				return {
-					...user,
-					upload_speed: user.upload_speed ?? previous?.upload_speed,
-					download_speed: user.download_speed ?? previous?.download_speed,
-				};
+				const uploadSpeed = user.upload_speed ?? previous?.upload_speed;
+				const downloadSpeed = user.download_speed ?? previous?.download_speed;
+				const mergedUser: UserListItem = { ...user };
+				if (uploadSpeed !== undefined) {
+					mergedUser.upload_speed = uploadSpeed;
+				}
+				if (downloadSpeed !== undefined) {
+					mergedUser.download_speed = downloadSpeed;
+				}
+				if (previous && areValuesEqual(previous, mergedUser)) {
+					if (previousState.users.users[index] !== previous) {
+						allRowsUnchanged = false;
+					}
+					return previous;
+				}
+				allRowsUnchanged = false;
+				return mergedUser;
 			});
 			const limit = normalizedResponse.users_limit ?? null;
 			const activeTotal = normalizedResponse.active_total ?? null;
@@ -356,15 +405,44 @@ const fetchUsers = (
 				activeTotal !== null
 					? activeTotal >= limit
 					: false;
+			const isResponseUnchanged =
+				allRowsUnchanged &&
+				normalizedResponse.total === previousState.users.total &&
+				normalizedResponse.active_total === previousState.users.active_total &&
+				normalizedResponse.online_total === previousState.users.online_total &&
+				normalizedResponse.usage_total === previousState.users.usage_total &&
+				normalizedResponse.users_limit === previousState.users.users_limit &&
+				areValuesEqual(
+					normalizedResponse.status_breakdown,
+					previousState.users.status_breakdown,
+				) &&
+				areValuesEqual(
+					normalizedResponse.link_templates,
+					previousState.linkTemplates,
+				);
+			const nextUsersResponse = isResponseUnchanged
+				? previousState.users
+				: normalizedResponse;
+			if (
+				isResponseUnchanged &&
+				previousState.isUserLimitReached === isUserLimitReached &&
+				previousState.usersCacheKey === cacheKey
+			) {
+				useDashboard.setState({
+					lastUsersFetchAt: Date.now(),
+					usersCacheAuthToken: currentAuthToken,
+				});
+				return previousState.users;
+			}
 			useDashboard.setState({
-				users: normalizedResponse,
-				linkTemplates: normalizedResponse.link_templates, // Store link_templates separately for easy access
+				users: nextUsersResponse,
+				linkTemplates: nextUsersResponse.link_templates,
 				isUserLimitReached,
 				lastUsersFetchAt: Date.now(),
 				usersCacheKey: cacheKey,
 				usersCacheAuthToken: currentAuthToken,
 			});
-			return normalizedResponse;
+			return nextUsersResponse;
 		})
 		.catch((error) => {
 			if (
@@ -375,6 +453,9 @@ const fetchUsers = (
 				return useDashboard.getState().users;
 			}
 			console.error("Failed to fetch users:", error);
+			if (options.silent) {
+				return useDashboard.getState().users;
+			}
 			const emptyResponse = createEmptyUsersResponse();
 			useDashboard.setState({
 				users: emptyResponse,
@@ -391,7 +472,9 @@ const fetchUsers = (
 				if (usersAbortController === abortController) {
 					usersAbortController = null;
 				}
-				useDashboard.setState({ loading: false });
+				if (!options.silent || useDashboard.getState().loading) {
+					useDashboard.setState({ loading: false });
+				}
 			}
 		});
 };
@@ -487,9 +570,8 @@ export const useDashboard = create(
 		filters: createDefaultFilters(),
 		inbounds: new Map(),
 		isEditingCore: false,
-		refetchUsers: (force = false) => {
-			fetchUsers(get().filters, { force });
-		},
+		refetchUsers: (force = false, options) =>
+			fetchUsers(get().filters, { force, silent: options?.silent }),
 		resetAllUsage: () => {
 			return fetch(`/users/reset`, { method: "POST" }).then(() => {
 				get().onResetAllUsage(false);

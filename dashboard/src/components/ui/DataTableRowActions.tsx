@@ -34,7 +34,8 @@ export type RowActionItem = {
 };
 
 type RowActionsMenuProps = {
-	actions: RowActionItem[];
+	actions: RowActionItem[] | (() => RowActionItem[]);
+	hasActions?: boolean;
 	label?: string;
 };
 
@@ -62,13 +63,17 @@ export const orderRowActions = <TAction extends RowActionItem>(
 
 export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	actions,
+	hasActions,
 	label = "Actions",
 }) => {
 	const { i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const [open, setOpen] = useState(false);
-	if (actions.length === 0) return null;
-	const orderedActions = orderRowActions(actions);
+	const isLazy = typeof actions === "function";
+	if (isLazy ? hasActions === false : actions.length === 0) return null;
+	const resolvedActions = isLazy ? (open ? actions() : []) : actions;
+	if (!isLazy && resolvedActions.length === 0) return null;
+	const orderedActions = open ? orderRowActions(resolvedActions) : [];
 
 	return (
 		<DropdownMenu dir={isRTL ? "rtl" : "ltr"} open={open} onOpenChange={setOpen}>

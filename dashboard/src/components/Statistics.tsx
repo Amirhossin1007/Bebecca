@@ -1437,7 +1437,7 @@ const SpeedItem: FC<{
 );
 
 export const Statistics: FC<ComponentPropsWithoutRef<"div">> = (props) => {
-	const { version } = useDashboard();
+	const version = useDashboard((state) => state.version);
 	const { userData } = useGetUser();
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
@@ -1472,6 +1472,8 @@ export const Statistics: FC<ComponentPropsWithoutRef<"div">> = (props) => {
 		enabled: Boolean(userData.username),
 		staleTime: 10_000,
 		refetchInterval: 15_000,
+		refetchIntervalInBackground: false,
+		refetchOnWindowFocus: false,
 	});
 
 	const systemData = useMemo(

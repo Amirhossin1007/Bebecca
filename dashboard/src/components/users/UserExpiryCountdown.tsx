@@ -1,5 +1,5 @@
 import { cn } from "lib/cn";
-import { type FC, useEffect, useState } from "react";
+import { type FC, memo, useCallback, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { Status } from "types/User";
 
@@ -11,6 +11,105 @@ const EXPIRY_UNITS = [
 	["D", DAY_SECONDS],
 	["H", 3600],
 ] as const;
+
+type ExpiryTickerTier = "none" | "coarse" | "live";
+
+const liveListeners = new Set<() => void>();
+const coarseListeners = new Set<() => void>();
+let liveTimerId: ReturnType<typeof globalThis.setInterval> | null = null;
+let coarseTimerId: ReturnType<typeof globalThis.setInterval> | null = null;
+let cachedNowSeconds = Math.floor(Date.now() / 1000);
+let visibilityBound = false;
+
+const emitExpiryTick = (listeners: Set<() => void>) => {
+	cachedNowSeconds = Math.floor(Date.now() / 1000);
+	for (const listener of listeners) {
+		listener();
+	}
+};
+
+const handleVisibilitySync = () => {
+	if (typeof document !== "undefined" && document.visibilityState === "visible") {
+		cachedNowSeconds = Math.floor(Date.now() / 1000);
+		for (const listener of liveListeners) listener();
+		for (const listener of coarseListeners) listener();
+	}
+};
+
+const ensureVisibilityListener = () => {
+	if (visibilityBound || typeof document === "undefined") return;
+	document.addEventListener("visibilitychange", handleVisibilitySync);
+	visibilityBound = true;
+};
+
+const cleanupVisibilityListenerIfIdle = () => {
+	if (
+		!visibilityBound ||
+		typeof document === "undefined" ||
+		liveListeners.size > 0 ||
+		coarseListeners.size > 0
+	) {
+		return;
+	}
+	document.removeEventListener("visibilitychange", handleVisibilitySync);
+	visibilityBound = false;
+};
+
+export const subscribeExpiryTick = (
+	tier: ExpiryTickerTier,
+	listener: () => void,
+) => {
+	if (tier === "none") {
+		return () => {};
+	}
+	const latestSeconds = Math.floor(Date.now() / 1000);
+	if (latestSeconds !== cachedNowSeconds) {
+		cachedNowSeconds = latestSeconds;
+		queueMicrotask(listener);
+	}
+	ensureVisibilityListener();
+	if (tier === "live") {
+		liveListeners.add(listener);
+		if (liveTimerId === null) {
+			liveTimerId = globalThis.setInterval(() => {
+				emitExpiryTick(liveListeners);
+			}, 1000);
+		}
+		return () => {
+			liveListeners.delete(listener);
+			if (liveListeners.size === 0 && liveTimerId !== null) {
+				globalThis.clearInterval(liveTimerId);
+				liveTimerId = null;
+			}
+			cleanupVisibilityListenerIfIdle();
+		};
+	}
+
+	coarseListeners.add(listener);
+	if (coarseTimerId === null) {
+		coarseTimerId = globalThis.setInterval(() => {
+			emitExpiryTick(coarseListeners);
+		}, 30_000);
+	}
+	return () => {
+		coarseListeners.delete(listener);
+		if (coarseListeners.size === 0 && coarseTimerId !== null) {
+			globalThis.clearInterval(coarseTimerId);
+			coarseTimerId = null;
+		}
+		cleanupVisibilityListenerIfIdle();
+	};
+};
+
+export const getExpiryTickerState = () => ({
+	liveCount: liveListeners.size,
+	coarseCount: coarseListeners.size,
+	hasLiveTimer: liveTimerId !== null,
+	hasCoarseTimer: coarseTimerId !== null,
+});
+
+const getNowSecondsSnapshot = () => cachedNowSeconds;
+const noopSubscribe = () => () => {};
 
 type UserExpiryCountdownProps = {
 	expire?: number | null;
@@ -57,26 +156,38 @@ const URGENCY_TEXT_CLASSES: Record<Urgency, string> = {
 	expired: "text-red-700 dark:text-red-400",
 };
 
-export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
+const UserExpiryCountdownInner: FC<UserExpiryCountdownProps> = ({
 	expire,
 	status,
 }) => {
 	const { t } = useTranslation();
-	const [nowSeconds, setNowSeconds] = useState(() =>
-		Math.floor(Date.now() / 1000),
+	const currentRemaining = expire ? expire - cachedNowSeconds : null;
+	const tickerTier: ExpiryTickerTier =
+		!expire || status === "on_hold" || status === "expired"
+			? "none"
+			: currentRemaining !== null && currentRemaining <= 0
+				? "none"
+				: currentRemaining !== null &&
+						currentRemaining < URGENT_WINDOW_SECONDS
+					? "live"
+					: "coarse";
+
+	const subscribe = useCallback(
+		(onStoreChange: () => void) =>
+			tickerTier === "none"
+				? noopSubscribe()
+				: subscribeExpiryTick(tickerTier, onStoreChange),
+		[tickerTier],
+	);
+
+	const nowSeconds = useSyncExternalStore(
+		subscribe,
+		getNowSecondsSnapshot,
+		getNowSecondsSnapshot,
 	);
 	const remaining = expire ? expire - nowSeconds : null;
 	const isLiveCountdown =
 		remaining !== null && remaining > 0 && remaining < URGENT_WINDOW_SECONDS;
-
-	useEffect(() => {
-		if (!expire) return;
-		const interval = window.setInterval(
-			() => setNowSeconds(Math.floor(Date.now() / 1000)),
-			isLiveCountdown ? 1000 : 30000,
-		);
-		return () => window.clearInterval(interval);
-	}, [expire, isLiveCountdown]);
 
 	if (status === "on_hold" || !expire || remaining === null) {
 		return (
@@ -122,3 +233,5 @@ export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
 		</p>
 	);
 };
+
+export const UserExpiryCountdown = memo(UserExpiryCountdownInner);
