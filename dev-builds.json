@@ -1,9 +1,29 @@
 {
   "schema_version": 1,
   "project": "Rebecca",
-  "latest": "dev-f945dad",
-  "updated_at": "2026-11-29T21:23:57Z",
+  "latest": "dev-a65736e",
+  "updated_at": "2026-11-29T21:44:20Z",
   "builds": [
+    {
+      "tag": "dev-a65736e",
+      "sha": "a65736edbbac962fc66b16548f10be3c853bde02",
+      "branch": "dev",
+      "workflow": "Binary Build",
+      "run_id": "46313563819",
+      "run_number": "571",
+      "created_at": "2026-11-29T21:44:20Z",
+      "release_tag": "dev-builds",
+      "assets": {
+        "linux-arm64": {
+          "name": "rebecca-linux-arm64-dev-a65736e.tar.gz",
+          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-arm64-dev-a65736e.tar.gz"
+        },
+        "linux-amd64": {
+          "name": "rebecca-linux-amd64-dev-a65736e.tar.gz",
+          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-amd64-dev-a65736e.tar.gz"
+        }
+      }
+    },
     {
       "tag": "dev-f945dad",
       "sha": "f945dad395211a7d7535eccc33975b7f94a8f752",
@@ -985,26 +1005,6 @@
         "linux-amd64": {
           "name": "rebecca-linux-amd64-dev-5786501.tar.gz",
           "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-amd64-dev-5786501.tar.gz"
-        }
-      }
-    },
-    {
-      "tag": "dev-5094856",
-      "sha": "509485622feed930d7b2aa5d296a34077ec415a3",
-      "branch": "dev",
-      "workflow": "Binary Build",
-      "run_id": "43073947934",
-      "run_number": "513",
-      "created_at": "2026-11-11T18:04:52Z",
-      "release_tag": "dev-builds",
-      "assets": {
-        "linux-amd64": {
-          "name": "rebecca-linux-amd64-dev-5094856.tar.gz",
-          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-amd64-dev-5094856.tar.gz"
-        },
-        "linux-arm64": {
-          "name": "rebecca-linux-arm64-dev-5094856.tar.gz",
-          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-arm64-dev-5094856.tar.gz"
         }
       }
     }
