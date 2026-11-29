@@ -1,10 +1,25 @@
-import { type FC, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode, useState } from "react";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "components/ui/dropdown-menu";
+import { cn } from "lib/cn";
 import { Ellipsis } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "components/ui/dropdown-menu";
+import {
+	type FC,
+	type MouseEvent as ReactMouseEvent,
+	type ReactElement,
+	type ReactNode,
+	useState,
+} from "react";
+import { useTranslation } from "react-i18next";
 import { RowActionButton } from "./row-actions";
 
-// Chakra colour token ("red.400") to a text class. The palette is safelisted in tailwind.css.
-const toneClass = (color?: string) => (color ? `text-${color.replace(".", "-")}` : undefined);
+const toneClass = (color?: string, isDanger?: boolean) => {
+	if (isDanger) return "text-red-700 dark:text-red-400";
+	return color ? `text-${color.replace(".", "-")}` : undefined;
+};
 
 export type RowActionItem = {
 	id: string;
@@ -36,47 +51,62 @@ const getActionPriority = (action: RowActionItem) => {
 	return 50;
 };
 
-export const orderRowActions = <TAction extends RowActionItem>(actions: TAction[]) =>
+export const orderRowActions = <TAction extends RowActionItem>(
+	actions: TAction[],
+) =>
 	[...actions].sort((first, second) => {
 		const priorityDelta = getActionPriority(first) - getActionPriority(second);
 		if (priorityDelta !== 0) return priorityDelta;
 		return 0;
 	});
 
-export const RowActionsMenu: FC<RowActionsMenuProps> = ({ actions, label = "Actions" }) => {
+export const RowActionsMenu: FC<RowActionsMenuProps> = ({
+	actions,
+	label = "Actions",
+}) => {
+	const { i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const [open, setOpen] = useState(false);
 	if (actions.length === 0) return null;
 	const orderedActions = orderRowActions(actions);
-	const isRtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
 
 	return (
-		<DropdownMenu open={open} onOpenChange={setOpen}>
+		<DropdownMenu dir={isRTL ? "rtl" : "ltr"} open={open} onOpenChange={setOpen}>
 			<DropdownMenuTrigger asChild>
 				<RowActionButton
 					label={label}
-					icon={<Ellipsis />}
-					onClick={(event: ReactMouseEvent<HTMLButtonElement>) => event.stopPropagation()}
+					icon={<Ellipsis aria-hidden="true" />}
+					className="focus:outline-none! focus-visible:border-transparent! focus-visible:ring-0!"
+					onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
+						event.stopPropagation()
+					}
 				/>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
-				align={isRtl ? "start" : "end"}
-				collisionPadding={8}
+				align="end"
+				collisionPadding={12}
 				sideOffset={6}
+				onCloseAutoFocus={(event) => event.preventDefault()}
 				onClick={(event) => event.stopPropagation()}
-				className="min-w-[200px]! max-w-[calc(100vw_-_16px)] max-h-[min(50vh,_360px)] overflow-y-auto overflow-x-hidden overscroll-contain z-[2500] rounded-lg shadow-2xl"
+				className="z-[2500] max-h-[min(50dvh,360px)] min-w-[208px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border-panel-border bg-panel-surface p-1.5 shadow-2xl"
 			>
 				{orderedActions.map((action) => (
 					<DropdownMenuItem
 						key={action.id}
 						disabled={action.disabled}
-						className={toneClass(action.color ?? (action.isDanger ? "red.400" : undefined))}
+						className={cn(
+							"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-2 max-md:min-h-11",
+							toneClass(action.color, action.isDanger),
+							action.isDanger &&
+								"focus:bg-panel-danger/12 focus:text-red-700 dark:focus:text-red-400",
+						)}
 						onSelect={() => {
 							setOpen(false);
 							action.onClick?.();
 						}}
 					>
 						{action.icon}
-						{action.label}
+						<span>{action.label}</span>
 					</DropdownMenuItem>
 				))}
 			</DropdownMenuContent>

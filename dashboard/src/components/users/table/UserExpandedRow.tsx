@@ -1,10 +1,5 @@
 import type { DataTableColumn, DataTableRowAction } from "components/ui";
-import { Button } from "components/ui/button";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "components/ui/tooltip";
+import { RowActionButton } from "components/ui/row-actions";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
@@ -43,23 +38,28 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 	});
 
 	return (
-		<div className="rb-resource-expanded">
-			<div data-density="compact" className="rb-resource-details">
-				<div className="rb-resource-meta">
-					<span className="text-panel-text-muted">{t("username")}</span>
+		<div
+			data-slot="user-expanded-row"
+			className="flex flex-col gap-3 rounded-[14px] border border-panel-border bg-panel-elevated/35 p-4 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-[-4px] starting:opacity-0 motion-reduce:transition-none"
+		>
+			<div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+				<div className="flex min-w-0 flex-col gap-1">
+					<span className="text-xs font-medium text-panel-text-muted">
+						{t("username")}
+					</span>
 					<p
 						dir="ltr"
-						className="min-w-0 font-mono text-panel-text [unicode-bidi:isolate] rb-resource-meta-value"
+						className="min-w-0 truncate font-mono text-sm font-semibold text-panel-text [unicode-bidi:isolate]"
 					>
 						{user.username}
 					</p>
 				</div>
 				{detailColumns.map((column) => (
-					<div key={column.id} className="rb-resource-meta">
-						<span className="text-panel-text-muted">
+					<div key={column.id} className="flex min-w-0 flex-col gap-1">
+						<span className="truncate text-xs font-medium text-panel-text-muted">
 							{column.mobileMetaLabel ?? column.mobileLabel ?? column.header}
 						</span>
-						<div className="min-w-0 text-panel-text rb-resource-meta-value">
+						<div className="min-w-0 text-sm text-panel-text">
 							{column.mobileDetailCell?.(user) ?? column.cell?.(user)}
 						</div>
 					</div>
@@ -68,27 +68,17 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 			<fieldset
 				onClick={(event) => event.stopPropagation()}
 				onKeyDown={(event) => event.stopPropagation()}
-				className="m-0 flex flex-wrap items-center justify-end gap-1 border-0 p-0 rb-resource-expanded-actions"
+				className="m-0 flex flex-wrap items-center justify-between gap-2 border-0 border-t border-panel-border p-0 pt-3"
 			>
-				<div className="flex flex-row items-center gap-1 rb-expanded-user-actions">
+				<div className="flex flex-row flex-wrap items-center gap-1">
 					{expandedActions.map((action) => (
-						<Tooltip key={action.id}>
-							<TooltipTrigger asChild>
-								<span>
-									<Button
-										aria-label={String(action.label)}
-										disabled={action.disabled}
-										onClick={() => action.onClick?.()}
-										variant="ghost"
-										size="sm"
-										className="h-[30px] min-w-[30px] rounded-[10px] p-0 max-md:size-11"
-									>
-										{action.icon}
-									</Button>
-								</span>
-							</TooltipTrigger>
-							<TooltipContent>{action.label}</TooltipContent>
-						</Tooltip>
+						<RowActionButton
+							key={action.id}
+							label={String(action.label)}
+							icon={action.icon}
+							disabled={action.disabled}
+							onClick={() => action.onClick?.()}
+						/>
 					))}
 				</div>
 				<UserRowActionButtons

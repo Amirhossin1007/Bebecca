@@ -9,7 +9,7 @@ import { useAdminsStore } from "contexts/AdminsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
 import { cn } from "lib/cn";
-import { ChevronDown, MoveLeft, MoveRight } from "lucide-react";
+import { Check, ChevronDown, MoveLeft, MoveRight } from "lucide-react";
 import { type FC, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -152,21 +152,29 @@ export const Pagination: FC<PaginationProps> = ({
 	);
 
 	return (
-		<div className="mt-4 flex w-full max-w-full flex-col items-center justify-between gap-2 gap-y-4 md:flex-row md:gap-x-0 md:gap-y-0 lg:gap-x-4 rb-data-table-pagination">
+		<nav
+			aria-label={t("pagination", "Pagination")}
+			className="rb-data-table-pagination mt-2 flex w-full max-w-full flex-col items-center justify-between gap-4 md:flex-row md:gap-4"
+		>
 			<div className="order-2 w-full md:order-1 md:w-auto">
 				<div className="flex min-w-0 flex-row items-center justify-center gap-2 md:justify-start">
-					<DropdownMenu>
+					<DropdownMenu dir={isRTL ? "rtl" : "ltr"}>
 						<DropdownMenuTrigger asChild>
 							<Button
 								size="sm"
 								variant="outline"
-								className="min-w-[104px] max-w-[120px] justify-between rounded-[12px] px-3 font-mono tabular-nums max-md:min-h-11"
+								className="min-w-[104px] max-w-[120px] justify-between rounded-[12px] border-panel-border bg-panel-surface px-3 font-mono tabular-nums max-md:min-h-11"
 							>
-								{perPageNum}
-								<ChevronDown className="size-4" />
+								<span>{perPageNum}</span>
+								<ChevronDown aria-hidden="true" className="size-4" />
 							</Button>
 						</DropdownMenuTrigger>
-						<DropdownMenuContent className="z-[1800] min-w-[104px] max-w-[120px] overflow-hidden rounded-xl border-panel-border bg-panel-surface py-1 shadow-2xl">
+						<DropdownMenuContent
+							align="start"
+							collisionPadding={12}
+							onCloseAutoFocus={(event) => event.preventDefault()}
+							className="z-[1800] min-w-[112px] max-w-[calc(100vw-24px)] overflow-hidden rounded-[16px] border-panel-border bg-panel-surface p-1.5 shadow-xl"
+						>
 							{PAGE_SIZE_OPTIONS.map((option) => {
 								const isSelected = option === perPageNum;
 								return (
@@ -174,13 +182,16 @@ export const Pagination: FC<PaginationProps> = ({
 										key={option}
 										onSelect={() => handlePageSizeSelect(option)}
 										className={cn(
-											"text-sm font-mono tabular-nums",
+											"justify-between rounded-[10px] px-2.5 py-2 font-mono text-sm tabular-nums",
 											isSelected
-												? "bg-panel-accent font-bold text-white min-[769px]:hover:bg-panel-accent-hover focus:bg-panel-accent-hover focus:text-white"
+												? "bg-panel-accent font-semibold text-white min-[769px]:hover:bg-panel-accent-hover focus:bg-panel-accent-hover focus:text-white"
 												: "bg-transparent font-medium text-panel-text min-[769px]:hover:bg-panel-elevated focus:bg-panel-elevated",
 										)}
 									>
-										{option}
+										<span>{option}</span>
+										{isSelected ? (
+											<Check aria-hidden="true" className="size-3.5" />
+										) : null}
 									</DropdownMenuItem>
 								);
 							})}
@@ -193,20 +204,20 @@ export const Pagination: FC<PaginationProps> = ({
 			</div>
 
 			{noPages > 1 && (
-				<div className="order-1 inline-flex w-full max-w-full items-center gap-1 md:order-2 md:w-auto">
+				<div className="order-1 inline-flex w-full max-w-full items-center gap-1.5 md:order-2 md:w-auto">
 					<Button
 						variant="outline"
 						size="sm"
 						onClick={() => changePage(page - 1)}
 						disabled={!canPrev}
-						className="flex-[1_1_0] rounded-[12px] px-2 md:flex-[0_0_auto] md:px-3 max-md:min-h-11"
+						className="flex-[1_1_0] rounded-[12px] border-panel-border bg-panel-surface px-2.5 md:flex-[0_0_auto] md:px-3 max-md:min-h-11"
 					>
 						{isRTL ? (
-							<MoveRight className="size-4" />
+							<MoveRight aria-hidden="true" className="size-4" />
 						) : (
-							<MoveLeft className="size-4" />
+							<MoveLeft aria-hidden="true" className="size-4" />
 						)}
-						{t("previous")}
+						<span>{t("previous")}</span>
 					</Button>
 
 					{isCompactPagination ? (
@@ -214,9 +225,11 @@ export const Pagination: FC<PaginationProps> = ({
 							variant="outline"
 							size="sm"
 							disabled
-							className="flex-[0_0_auto] rounded-[12px] px-3 font-mono tabular-nums max-md:min-h-11"
+							className="flex-[0_0_auto] rounded-[12px] border-panel-border bg-panel-surface px-3 font-mono tabular-nums max-md:min-h-11"
 						>
-							{page + 1} / {noPages}
+							<span dir="ltr" className="[unicode-bidi:isolate]">
+								{page + 1} / {noPages}
+							</span>
 						</Button>
 					) : (
 						pages.map((pageIndex) =>
@@ -225,7 +238,7 @@ export const Pagination: FC<PaginationProps> = ({
 									variant="outline"
 									size="sm"
 									key={pageIndex}
-									className="rounded-[12px]"
+									className="rounded-[12px] border-panel-border bg-panel-surface"
 									disabled
 								>
 									…
@@ -235,11 +248,13 @@ export const Pagination: FC<PaginationProps> = ({
 									size="sm"
 									key={pageIndex}
 									variant={pageIndex === page ? "default" : "outline"}
+									aria-current={pageIndex === page ? "page" : undefined}
 									onClick={() => changePage(pageIndex)}
 									className={cn(
-										"rounded-[12px] font-mono tabular-nums",
-										pageIndex === page &&
-											"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+										"min-w-8 rounded-[12px] font-mono tabular-nums",
+										pageIndex === page
+											? "bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover"
+											: "border-panel-border bg-panel-surface",
 									)}
 								>
 									{pageIndex + 1}
@@ -253,17 +268,17 @@ export const Pagination: FC<PaginationProps> = ({
 						size="sm"
 						onClick={() => changePage(page + 1)}
 						disabled={!canNext}
-						className="flex-[1_1_0] rounded-[12px] px-2 md:flex-[0_0_auto] md:px-3 max-md:min-h-11"
+						className="flex-[1_1_0] rounded-[12px] border-panel-border bg-panel-surface px-2.5 md:flex-[0_0_auto] md:px-3 max-md:min-h-11"
 					>
-						{t("next")}
+						<span>{t("next")}</span>
 						{isRTL ? (
-							<MoveLeft className="size-4" />
+							<MoveLeft aria-hidden="true" className="size-4" />
 						) : (
-							<MoveRight className="size-4" />
+							<MoveRight aria-hidden="true" className="size-4" />
 						)}
 					</Button>
 				</div>
 			)}
-		</div>
+		</nav>
 	);
 };

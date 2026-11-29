@@ -39,6 +39,7 @@ type UserRowActionButtonsProps = {
 	onEdit?: () => void;
 	isRTL?: boolean;
 	menuActions?: RowActionItem[];
+	menuOnly?: boolean;
 };
 
 const formatLink = (link?: string | null) => {
@@ -52,6 +53,7 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 	onEdit,
 	isRTL,
 	menuActions,
+	menuOnly = false,
 }) => {
 	const { t } = useTranslation();
 	const setQRCode = useDashboard((state) => state.setQRCode);
@@ -68,13 +70,13 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 
 	useEffect(() => {
 		if (!copied) return undefined;
-		const timer = window.setTimeout(() => setCopied(false), 1000);
+		const timer = window.setTimeout(() => setCopied(false), 1200);
 		return () => window.clearTimeout(timer);
 	}, [copied]);
 
 	useEffect(() => {
 		if (!copiedConfigs) return undefined;
-		const timer = window.setTimeout(() => setCopiedConfigs(false), 1000);
+		const timer = window.setTimeout(() => setCopiedConfigs(false), 1200);
 		return () => window.clearTimeout(timer);
 	}, [copiedConfigs]);
 
@@ -89,57 +91,78 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 				event.stopPropagation();
 			}}
 			className={cn(
-				"m-0 flex flex-row flex-nowrap items-center gap-1 border-0 p-0",
-				isRTL ? "justify-start" : "justify-end",
+				"m-0 flex flex-row flex-nowrap items-center justify-end gap-1 border-0 p-0",
 			)}
 		>
-			<RowActionButton
-				label={copied ? t("copied") : t("usersTable.copyLink")}
-				icon={copied ? <Check /> : <Link2 />}
-				disabled={!subscriptionLink}
-				onClick={() => {
-					void copyTextToClipboard(subscriptionLink)
-						.then(() => setCopied(true))
-						.catch(() => undefined);
-				}}
-			/>
-			<RowActionButton
-				label={copiedConfigs ? t("copied") : t("usersTable.copyConfigs")}
-				icon={copiedConfigs ? <Check /> : <Copy />}
-				disabled={!hasConfigLinks}
-				onClick={() => {
-					void copyTextToClipboard(configLinksText)
-						.then(() => setCopiedConfigs(true))
-						.catch(() => undefined);
-				}}
-			/>
-			<RowActionButton
-				label={t("usersTable.qrCode")}
-				icon={<QrCode />}
-				onClick={() => {
-					const links = generateUserLinks(user, linkTemplates);
-					setQRCode(links, user.username);
-					setSubLink(subscriptionLink);
-				}}
-			/>
-			{onEdit && (
-				<RowActionButton
-					label={t("userDialog.editUser")}
-					icon={<Pencil />}
-					onClick={onEdit}
-				/>
-			)}
-			{onDelete && (
-				<DeleteConfirmDialog
-					description={t("deleteUser.prompt", { username: user.username })}
-					onConfirm={onDelete}
-				>
+			{!menuOnly && (
+				<>
 					<RowActionButton
-						label={t("deleteUser.title")}
-						icon={<Trash2 />}
-						danger
+						label={copied ? t("copied") : t("usersTable.copyLink")}
+						icon={
+							copied ? (
+								<Check
+									aria-hidden="true"
+									className="text-emerald-700 dark:text-emerald-400"
+								/>
+							) : (
+								<Link2 aria-hidden="true" />
+							)
+						}
+						disabled={!subscriptionLink}
+						onClick={() => {
+							void copyTextToClipboard(subscriptionLink)
+								.then(() => setCopied(true))
+								.catch(() => undefined);
+						}}
 					/>
-				</DeleteConfirmDialog>
+					<RowActionButton
+						label={copiedConfigs ? t("copied") : t("usersTable.copyConfigs")}
+						icon={
+							copiedConfigs ? (
+								<Check
+									aria-hidden="true"
+									className="text-emerald-700 dark:text-emerald-400"
+								/>
+							) : (
+								<Copy aria-hidden="true" />
+							)
+						}
+						disabled={!hasConfigLinks}
+						onClick={() => {
+							void copyTextToClipboard(configLinksText)
+								.then(() => setCopiedConfigs(true))
+								.catch(() => undefined);
+						}}
+					/>
+					<RowActionButton
+						label={t("usersTable.qrCode")}
+						icon={<QrCode aria-hidden="true" />}
+						onClick={() => {
+							const links = generateUserLinks(user, linkTemplates);
+							setQRCode(links, user.username);
+							setSubLink(subscriptionLink);
+						}}
+					/>
+					{onEdit && (
+						<RowActionButton
+							label={t("userDialog.editUser")}
+							icon={<Pencil aria-hidden="true" />}
+							onClick={onEdit}
+						/>
+					)}
+					{onDelete && (
+						<DeleteConfirmDialog
+							description={t("deleteUser.prompt", { username: user.username })}
+							onConfirm={onDelete}
+						>
+							<RowActionButton
+								label={t("deleteUser.title")}
+								icon={<Trash2 aria-hidden="true" />}
+								danger
+							/>
+						</DeleteConfirmDialog>
+					)}
+				</>
 			)}
 			{menuActions && menuActions.length > 0 && (
 				<RowActionsMenu actions={menuActions} label={t("actions")} />

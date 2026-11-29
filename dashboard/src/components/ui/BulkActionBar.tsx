@@ -1,9 +1,13 @@
 import { Button } from "components/ui/button";
-import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
-
-import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "lib/cn";
-import { type FC, type PropsWithChildren, type ReactNode, useEffect, useState } from "react";
+import {
+	type ComponentPropsWithoutRef,
+	type FC,
+	type PropsWithChildren,
+	type ReactNode,
+	useEffect,
+	useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 type BulkActionBarProps = PropsWithChildren<
@@ -16,7 +20,9 @@ type BulkActionBarProps = PropsWithChildren<
 
 const isModalOpen = () =>
 	Array.from(
-		document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]'),
+		document.querySelectorAll<HTMLElement>(
+			'[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+		),
 	).some((element) => !element.closest("[data-radix-popper-content-wrapper]"));
 
 const useModalOpen = () => {
@@ -25,7 +31,12 @@ const useModalOpen = () => {
 		const update = () => setIsOpen(isModalOpen());
 		update();
 		const observer = new MutationObserver(update);
-		observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-state"] });
+		observer.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ["data-state"],
+		});
 		return () => observer.disconnect();
 	}, []);
 	return isOpen;
@@ -36,6 +47,7 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 	onClear,
 	selectedLabel,
 	children,
+	className,
 	...props
 }) => {
 	const { t, i18n } = useTranslation();
@@ -44,22 +56,42 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 	const isVisible = selectedCount > 0 && !isModalOpenNow;
 
 	return (
-		<div data-visible={isVisible ? "true" : undefined} aria-hidden={!isVisible} {...props} className={cn(isRTL ? "end-[12px] md:end-[calc(var(--rb-sidebar-offset,_0px)_+_16px)] start-4" : "start-[12px] md:start-[calc(var(--rb-sidebar-offset,_0px)_+_16px)] end-4", "fixed bottom-[84px] md:bottom-[16px] z-40 bg-panel-surface border border-panel-border-strong! shadow-[0_-12px_30px_rgba(0,_0,_0,_0.28)] rounded-[6px] px-4 md:px-6 py-4 [transition:opacity_140ms_ease,_transform_140ms_ease,_border-color_140ms_ease,_background-color_140ms_ease]", isVisible ? "opacity-100" : "opacity-0", isVisible ? "[transform:translateY(0)]" : "[transform:translateY(10px)]", isVisible ? "pointer-events-auto" : "pointer-events-none", "rb-bulk-action-bar")}>
-			<div className="flex items-center justify-between gap-4 flex-wrap">
-				<div className="flex flex-row items-center gap-4">
-					<p className="font-extrabold tracking-[0] uppercase">
+		<div
+			data-slot="bulk-action-bar"
+			data-visible={isVisible ? "true" : undefined}
+			aria-hidden={!isVisible}
+			{...props}
+			className={cn(
+				isRTL
+					? "start-4 end-3 md:end-[calc(var(--rb-sidebar-offset,_0px)_+_16px)]"
+					: "start-3 end-4 md:start-[calc(var(--rb-sidebar-offset,_0px)_+_16px)]",
+				"fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] z-40 max-w-[calc(100vw-24px)] overflow-hidden rounded-[20px] border border-panel-border-strong bg-panel-surface px-4 py-3 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.38)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] md:bottom-[calc(env(safe-area-inset-bottom,0px)+16px)] md:px-5 md:py-3.5",
+				isVisible
+					? "pointer-events-auto translate-y-0 opacity-100"
+					: "pointer-events-none translate-y-3 opacity-0",
+				className,
+			)}
+		>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="flex flex-row items-center gap-3">
+					<p className="text-sm font-semibold text-panel-text tabular-nums">
 						{selectedLabel ??
-								t("usersTable.selectedCount", {
-									count: selectedCount,
-								})}
+							t("usersTable.selectedCount", {
+								count: selectedCount,
+							})}
 					</p>
 					{onClear && (
-						<Button onClick={onClear} variant="link" size="xs" className="text-panel-text-muted">
+						<Button
+							onClick={onClear}
+							variant="ghost"
+							size="xs"
+							className="rounded-[12px] text-panel-text-secondary min-[769px]:hover:text-panel-text max-md:min-h-11"
+						>
 							{t("clear")}
 						</Button>
 					)}
 				</div>
-				<div className="flex flex-row items-center gap-2 md:gap-4 flex-wrap justify-end">
+				<div className="flex flex-row flex-wrap items-center justify-end gap-2">
 					{children}
 				</div>
 			</div>

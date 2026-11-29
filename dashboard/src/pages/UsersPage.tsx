@@ -80,7 +80,7 @@ export const UsersPage: FC = () => {
 	return (
 		<div
 			dir={isRTL ? "rtl" : "ltr"}
-			className="flex flex-col items-stretch gap-4 rb-users-section"
+			className="flex flex-col items-stretch gap-4"
 		>
 			<PageHeader
 				title={t("users")}

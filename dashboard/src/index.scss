@@ -1837,163 +1837,41 @@ img.apple-emoji {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg transform='rotate(-18 20 20)'%3E%3Cpath d='M20 4l-4 6h8l-4-6z' fill='%23fff' stroke='%23c62828' stroke-width='1.6'/%3E%3Cpath d='M20 8l-5 7h10l-5-7z' fill='%23e8f5e9' stroke='%232e7d32' stroke-width='1.6'/%3E%3Cpath d='M20 12l-6 8h12l-6-8z' fill='%23c8e6c9' stroke='%232e7d32' stroke-width='1.6'/%3E%3Cpath d='M20 17l-7 9h14l-7-9z' fill='%23a5d6a7' stroke='%232e7d32' stroke-width='1.6'/%3E%3Crect x='17' y='26' width='6' height='7' rx='1.2' fill='%238d6e63'/%3E%3Ccircle cx='20' cy='10' r='1.4' fill='%23c62828'/%3E%3Ccircle cx='18' cy='15' r='1.4' fill='%23fbc02d'/%3E%3Ccircle cx='22' cy='17' r='1.4' fill='%2300acc1'/%3E%3Ccircle cx='16.5' cy='20' r='1.4' fill='%23ef6c00'/%3E%3Ccircle cx='23.5' cy='22' r='1.4' fill='%238e24aa'/%3E%3C/g%3E%3C/svg%3E") 10 4, auto;
 }
 
-/* ============================================================
-   Users section
-   Everything below is scoped to the Users page: either under the
-   .rb-users-section wrapper (overrides of shared rb-* pieces) or
-   via rb-user-* / rb-users-* classes that only the Users
-   components render. Other pages are intentionally unaffected.
-   ============================================================ */
-
-.rb-users-section {
-  container: rb-users / inline-size;
-}
-
-@container rb-users (max-width: 1280px) {
-  .rb-data-table [data-col="status"] {
-    display: none;
-  }
-}
-
-@container rb-users (max-width: 1180px) {
-  .rb-data-table [data-col="lifetime_used_traffic"] {
-    display: none;
-  }
-}
-
-@container rb-users (max-width: 1100px) {
-  .rb-data-table [data-col="remaining_traffic"] {
-    display: none;
-  }
-}
-
-@container rb-users (max-width: 980px) {
-  .rb-data-table [data-col="service"] {
-    display: none;
-  }
-}
-
-@container rb-users (max-width: 820px) {
-  .rb-data-table [data-col="speed"] {
-    display: none;
-  }
-
-  .rb-data-table-root {
-    --rb-actions-column-width: 44px !important;
-  }
-
-  .rb-actions-cell .rb-inline-actions > .chakra-stack > :not(:last-child) {
-    display: none;
-  }
-}
-
-@container rb-users (max-width: 650px) {
-  .rb-data-table [data-col="online"],
-  .rb-data-table [data-col="expire"] {
-    display: none;
-  }
-
-  .rb-data-table [data-col="status"],
-  .rb-data-table [data-col="used_traffic"] {
-    display: table-cell;
-  }
-
-  .rb-data-table [data-col="username"] {
-    width: 105px !important;
-    min-width: 105px !important;
-    max-width: 105px !important;
-  }
-
-  .rb-data-table [data-col="status"] {
-    width: 55px !important;
-    min-width: 55px !important;
-    max-width: 55px !important;
-  }
-
-  .rb-data-table [data-col="used_traffic"] {
-    width: 130px !important;
-    min-width: 130px !important;
-    max-width: 130px !important;
-  }
-
-  .rb-data-table th[data-col="used_traffic"] .chakra-stack {
-    justify-content: center;
-  }
-
-  .rb-data-table th[data-col="used_traffic"] .chakra-text {
-    width: auto;
-  }
-
-}
-
-@container rb-users (max-width: 360px) {
-  .rb-data-table [data-col="username"] {
-    width: 78px !important;
-    min-width: 78px !important;
-    max-width: 78px !important;
-  }
-
-  .rb-data-table [data-col="status"] {
-    width: 50px !important;
-    min-width: 50px !important;
-    max-width: 50px !important;
-  }
-
-  .rb-data-table [data-col="used_traffic"] {
-    width: 92px !important;
-    min-width: 92px !important;
-    max-width: 92px !important;
-  }
-}
-
-/* summary count tags read as colorful pills */
-.rb-users-section .chakra-tag {
-  border-radius: 999px;
-  font-weight: 700;
-}
-
-/* Data-usage summary cell (mobile card row + its column header): the
-   shared component sizes this box to fit its own content ("auto" basis),
-   which let the progress bar render at a different width on every row
-   depending on the usage/lifetime text length. Pin it to a fixed basis
-   instead so every row's bar is identical, while staying responsive.
-   Sized smaller than the shared default so it doesn't crowd out the
-   username column on narrow phones. */
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-mobile-head-summary,
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-summary {
+:is(.rb-admins-section, .rb-nodes-section) .rb-resource-mobile-head-summary,
+:is(.rb-admins-section, .rb-nodes-section) .rb-resource-summary {
   flex-grow: 0;
   flex-basis: min(30vw, 8rem);
 }
 
 /* softer corners on desktop rows */
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row > td:first-child {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row > td:first-child {
   border-start-start-radius: 10px;
   border-end-start-radius: 10px;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row > td:last-child {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row > td:last-child {
   border-start-end-radius: 10px;
   border-end-end-radius: 10px;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row[data-expanded="true"] > td {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row[data-expanded="true"] > td {
   border-bottom-color: transparent !important;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row[data-expanded="true"] > td:first-child {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row[data-expanded="true"] > td:first-child {
   border-end-start-radius: 0;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row[data-expanded="true"] > td:last-child {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row[data-expanded="true"] > td:last-child {
   border-end-end-radius: 0;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail {
   position: relative;
   transform: translateY(-6px);
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail > td {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail > td {
   height: auto;
   padding: 0 !important;
   background: var(--rb-panel-surface) !important;
@@ -2004,48 +1882,27 @@ img.apple-emoji {
   border-end-end-radius: 10px;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail .rb-data-table-expanded-content {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail .rb-data-table-expanded-content {
   padding: 0 !important;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail .rb-resource-expanded {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail .rb-resource-expanded {
   margin-top: 0;
   padding: 0.35rem 0.75rem 0.45rem;
   border-top: 1px solid var(--rb-panel-border);
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail .rb-resource-expanded-actions {
+:is(.rb-admins-section, .rb-nodes-section) .rb-data-table-row-detail .rb-resource-expanded-actions {
   margin-top: 0.25rem;
   padding-top: 0.25rem;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-expanded-user-actions .chakra-button {
+:is(.rb-admins-section, .rb-nodes-section) .rb-expanded-user-actions .chakra-button {
   border-radius: 8px;
 }
 
-.rb-users-section .rb-data-table [data-col="speed"] {
-  padding-inline-start: 12px !important;
-}
-
-/* mobile cards: rounder, and glowing accent while expanded */
-.rb-users-section .rb-resource-card {
-  border-radius: 14px;
-  padding: 0.85rem;
-}
-
-.rb-users-section .rb-resource-card[data-expanded="true"] {
-  border-color: color-mix(in srgb, var(--rb-panel-accent) 45%, var(--rb-panel-border));
-  box-shadow: 0 12px 30px rgb(0 0 0 / 24%);
-}
-
-.rb-theme-light .rb-users-section .rb-resource-card[data-expanded="true"],
-.chakra-ui-light .rb-users-section .rb-resource-card[data-expanded="true"] {
-  box-shadow: 0 12px 26px rgb(15 23 42 / 12%);
-}
-
-/* crisp scale-in when a card expands */
 @media (prefers-reduced-motion: no-preference) {
-  :is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-expanded {
+  :is(.rb-admins-section, .rb-nodes-section) .rb-resource-expanded {
     animation: rb-users-expand-in var(--rb-duration-ui) var(--rb-ease-out);
     transform-origin: top center;
   }
@@ -2063,78 +1920,38 @@ img.apple-emoji {
   }
 }
 
-/* Lighter detail rows: drop the per-row divider lines in favour of plain
-   spacing. Scoped to the Users page so other resource cards keep dividers. */
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-details .rb-resource-meta {
+:is(.rb-admins-section, .rb-nodes-section) .rb-resource-details .rb-resource-meta {
   border-bottom: 0;
   padding-top: 0.35rem;
   padding-bottom: 0.35rem;
 }
 
-/* Expanded-card actions: the full inline action strip, kept flat (ghost
-   line icons, no filled circles) and tightly grouped in a wrapping row. */
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-expanded-actions .rb-inline-actions {
+:is(.rb-admins-section, .rb-nodes-section) .rb-resource-expanded-actions .rb-inline-actions {
   gap: 0.25rem;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-expanded-actions .rb-inline-actions .chakra-button {
+:is(.rb-admins-section, .rb-nodes-section) .rb-resource-expanded-actions .rb-inline-actions .chakra-button {
   width: 36px;
   height: 36px;
   min-width: 36px;
   border-radius: 8px;
 }
 
-:is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-expanded-actions .rb-inline-actions .chakra-button:active {
+:is(.rb-admins-section, .rb-nodes-section) .rb-resource-expanded-actions .rb-inline-actions .chakra-button:active {
   transform: scale(0.92);
 }
 
-/* floating bulk action bar: fast slide up, accent tint */
-.rb-users-section .rb-bulk-action-bar {
-  border-radius: 14px;
-  border-color: color-mix(in srgb, var(--rb-panel-accent) 35%, var(--rb-panel-border-strong));
-  background: color-mix(in srgb, var(--rb-panel-surface) 94%, var(--rb-panel-accent));
-}
-
-.rb-users-section .rb-bulk-action-bar .chakra-button {
-  border-radius: 999px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .rb-users-section .rb-bulk-action-bar[data-visible="true"] {
-    animation: rb-users-bulk-in 220ms var(--rb-ease-out);
-  }
-}
-
-@keyframes rb-users-bulk-in {
-  from {
-    opacity: 0;
-    transform: translateY(28px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  :is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-expanded,
-  .rb-users-section .rb-bulk-action-bar[data-visible="true"],
+  :is(.rb-admins-section, .rb-nodes-section) .rb-resource-expanded,
   .rb-snow-layer,
   .rb-snow-layer::after {
     animation: none !important;
     transition-duration: 1ms !important;
   }
 
-  :is(.rb-users-section, .rb-admins-section, .rb-nodes-section) .rb-resource-expanded,
-  .rb-users-section .rb-bulk-action-bar[data-visible="true"] {
+  :is(.rb-admins-section, .rb-nodes-section) .rb-resource-expanded {
     transform: none !important;
   }
-}
-
-/* skeleton loading rows: match the rounded look */
-.rb-users-section .chakra-skeleton {
-  border-radius: 8px;
 }
 
 /* Admin and node expansions: keep the attached panel inside the visible part of
