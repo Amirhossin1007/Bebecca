@@ -1,10 +1,16 @@
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "components/ui/tooltip";
 import { Button } from "components/ui/button";
 import { Checkbox } from "components/ui/checkbox";
-import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuTrigger,
+} from "components/ui/dropdown-menu";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "components/ui/tooltip";
 import { SlidersHorizontal } from "lucide-react";
-
 import { useTranslation } from "react-i18next";
 import type { DataTableColumn } from "./DataTable.types";
 
@@ -14,19 +20,13 @@ type DataTableColumnMenuProps<TData> = {
 	onChange: (next: Record<string, boolean>) => void;
 };
 
-/**
- * Column chooser for the dashboard tables. Mirrors the "Columns" control of the
- * rebuilt dashboard, but keeps the panel's own menu styling so the table still
- * looks like the rest of the panel.
- */
 export function DataTableColumnMenu<TData>({
 	columns,
 	visibility,
 	onChange,
 }: DataTableColumnMenuProps<TData>) {
-	const { t } = useTranslation();
-	// Structural columns (selection, actions) are not offered: hiding them would
-	// leave the row without its controls.
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const choosable = columns.filter(
 		(column) => !column.id.startsWith("__") && column.menuLabel !== undefined,
 	);
@@ -38,38 +38,61 @@ export function DataTableColumnMenu<TData>({
 	).length;
 
 	return (
-		<DropdownMenu>
+		<DropdownMenu dir={isRTL ? "rtl" : "ltr"}>
 			<Tooltip>
-<TooltipTrigger asChild>
-				<DropdownMenuTrigger asChild>
-					<Button aria-label={t("next.table.toggleColumns")} size="sm" variant="outline" className="h-9 w-9 rounded-full">
-						<SlidersHorizontal className="w-[16px]" />
-					</Button>
-				</DropdownMenuTrigger>
-			</TooltipTrigger>
-<TooltipContent>{t("next.table.toggleColumns")}</TooltipContent>
-</Tooltip>
-			
-				<DropdownMenuContent className="z-[1800] min-w-[220px]! bg-panel-surface border-panel-border!">
-					<div className="flex flex-col gap-2 px-3 py-2">
-						<p className="text-[0.75rem] text-panel-text-muted uppercase tracking-[0.08em]">
-							{t("next.table.toggleColumns")} · {visibleCount}/{choosable.length}
-						</p>
-						{choosable.map((column) => {
-							const id = `column-${column.id}`;
-							const checked = visibility[column.id] !== false;
-							return (
-								<label key={column.id} className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox id={id} checked={checked} onCheckedChange={(checked: boolean) => onChange({
+				<TooltipTrigger asChild>
+					<DropdownMenuTrigger asChild>
+						<Button
+							aria-label={t("next.table.toggleColumns")}
+							size="icon"
+							variant="outline"
+							className="size-9 rounded-[12px] border-panel-border bg-panel-elevated p-0 text-panel-text-secondary focus:outline-none! focus-visible:border-transparent! focus-visible:ring-0! min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
+						>
+							<SlidersHorizontal aria-hidden="true" className="size-4" />
+						</Button>
+					</DropdownMenuTrigger>
+				</TooltipTrigger>
+				<TooltipContent>{t("next.table.toggleColumns")}</TooltipContent>
+			</Tooltip>
+
+			<DropdownMenuContent
+				align="end"
+				collisionPadding={12}
+				onCloseAutoFocus={(event) => event.preventDefault()}
+				className="z-[1800] min-w-[220px] max-w-[calc(100vw-24px)] rounded-[20px] border border-panel-border bg-panel-surface p-0"
+			>
+				<div className="border-b border-panel-border px-4 py-3 text-xs font-semibold text-panel-text-secondary">
+					<span>{t("next.table.toggleColumns")}</span>
+					<span className="ms-1.5 font-mono tabular-nums text-panel-text-muted">
+						({visibleCount}/{choosable.length})
+					</span>
+				</div>
+				<div className="flex max-h-[min(60dvh,320px)] flex-col gap-1 overflow-y-auto overscroll-contain p-2">
+					{choosable.map((column) => {
+						const id = `column-${column.id}`;
+						const checked = visibility[column.id] !== false;
+						return (
+							<label
+								key={column.id}
+								htmlFor={id}
+								className="flex min-h-9 max-md:min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-2 text-sm text-panel-text transition-colors min-[769px]:hover:bg-panel-elevated"
+							>
+								<Checkbox
+									id={id}
+									checked={checked}
+									onCheckedChange={(nextChecked) =>
+										onChange({
 											...visibility,
-											[column.id]: checked,
-										})} /><span><span className="text-[0.875rem]">
-										{column.menuLabel}
-									</span></span></label>
-							);
-						})}
-					</div>
-				</DropdownMenuContent>
-			
+											[column.id]: nextChecked === true,
+										})
+									}
+								/>
+								<span className="truncate">{column.menuLabel}</span>
+							</label>
+						);
+					})}
+				</div>
+			</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }

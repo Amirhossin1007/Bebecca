@@ -46,11 +46,13 @@ import { useUsersBulkActions } from "./users/table/useUsersBulkActions";
 
 type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 	toolbar?: ReactNode;
+	renderToolbar?: (endActions: ReactNode) => ReactNode;
 	headerActions?: ReactNode;
 };
 
 export const UsersTable: FC<UsersTableProps> = ({
 	toolbar,
+	renderToolbar,
 	headerActions,
 	...props
 }) => {
@@ -244,7 +246,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				}
 			/>
 
-			<div className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface rb-users-header-card">
+			<div className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface">
 				<UsersOverviewBand
 					bare
 					selection={usersOverviewSelection(filters)}
@@ -272,20 +274,30 @@ export const UsersTable: FC<UsersTableProps> = ({
 					locale={locale}
 				/>
 
-				<div className="border-t border-panel-border p-3 rb-users-toolbar">
-					<div className="flex flex-wrap items-center gap-2">
-						<div className="min-w-0 max-sm:contents sm:flex-[1_1_240px]">
-							{toolbar}
-						</div>
-						<div className="flex shrink-0 flex-row items-center gap-1">
+				<div className="border-t border-panel-border p-3 sm:p-4">
+					{renderToolbar ? (
+						renderToolbar(
 							<DataTableColumnMenu
 								columns={userColumns}
 								visibility={columnVisibility}
 								onChange={setColumnVisibility}
-							/>
-							{headerActions}
+							/>,
+						)
+					) : (
+						<div className="flex flex-wrap items-center gap-2">
+							<div className="min-w-0 max-sm:contents sm:flex-[1_1_240px]">
+								{toolbar}
+							</div>
+							<div className="flex shrink-0 flex-row items-center gap-1">
+								<DataTableColumnMenu
+									columns={userColumns}
+									visibility={columnVisibility}
+									onChange={setColumnVisibility}
+								/>
+								{headerActions}
+							</div>
 						</div>
-					</div>
+					)}
 				</div>
 			</div>
 

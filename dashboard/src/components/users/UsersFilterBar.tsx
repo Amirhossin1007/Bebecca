@@ -1,56 +1,59 @@
 import type { SortingState } from "@tanstack/react-table";
 import { SearchInput } from "components/common/SearchInput";
-import {
-	LabelFilter,
-	type LabelFilterValue,
-	labelFilterCount,
-} from "components/labels/LabelFilter";
-import { Badge } from "components/ui/badge";
+import { type LabelFilterValue, labelFilterCount } from "components/labels/LabelFilter";
 import { Button } from "components/ui/button";
-import { Checkbox } from "components/ui/checkbox";
 import {
 	DataTableSortMenu,
 	type SortOption,
 } from "components/ui/DataTableSortMenu";
 import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
 import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectItemText,
-	SelectTrigger,
-	SelectValue,
-} from "components/ui/select";
+	Sheet,
+	SheetContent,
+	SheetFooter,
+	SheetHeader,
+	SheetTitle,
+	SheetTrigger,
+} from "components/ui/sheet";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
 } from "components/ui/tooltip";
-import { ADVANCED_FILTER_OPTIONS } from "constants/advancedFilters";
 import { useAdminsStore } from "contexts/AdminsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { useServicesStore } from "contexts/ServicesContext";
+import { useBreakpointValue } from "hooks/useBreakpointValue";
 import useGetUser from "hooks/useGetUser";
+import { cn } from "lib/cn";
 import debounce from "lodash.debounce";
 import { CircleHelp, Filter, Plus } from "lucide-react";
 import type React from "react";
-import { type FC, useEffect, useMemo, useState } from "react";
+import { type FC, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminRole, AdminStatus, UserPermissionToggle } from "types/Admin";
 import { canViewUserTraffic, isUserManagementLocked } from "utils/adminTraffic";
-
-const ALL_SELECT_VALUE = "__all__";
+import { UsersActiveFilters } from "./UsersActiveFilters";
+import { ALL_SELECT_VALUE, UsersFilterFields } from "./UsersFilterFields";
 
 const formatChipCount = (value: number, locale: string) =>
 	new Intl.NumberFormat(locale || "en").format(value);
 
-export const UsersFilterBar: FC = () => {
+type UsersFilterBarProps = {
+	endActions?: ReactNode;
+};
+
+export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 	const loading = useDashboard((state) => state.loading);
 	const filters = useDashboard((state) => state.filters);
 	const onFilterChange = useDashboard((state) => state.onFilterChange);
 	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const locale = i18n.language || "en";
+	const isDesktop = useBreakpointValue({ base: false, md: true }) ?? false;
 	const [search, setSearch] = useState("");
+	const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+
 	const { userData } = useGetUser();
 	const hasPrivilegedRole =
 		userData.role === AdminRole.Sudo || userData.role === AdminRole.FullAccess;
@@ -155,13 +158,6 @@ export const UsersFilterBar: FC = () => {
 		setSearch(filters.search ?? "");
 	}, [filters.search]);
 
-	const getFilterLabel = (filterKey: string) => {
-		const option = ADVANCED_FILTER_OPTIONS.find(
-			(item) => item.key === filterKey,
-		);
-		return option ? t(option.labelKey, option.fallback) : filterKey;
-	};
-
 	const toggleAdvancedFilter = (filterKey: string) => {
 		const nextFilters = activeFilters.includes(filterKey)
 			? activeFilters.filter((item) => item !== filterKey)
@@ -182,6 +178,22 @@ export const UsersFilterBar: FC = () => {
 			return;
 		}
 		onFilterChange({
+			advancedFilters: [],
+			serviceId: undefined,
+			owner: undefined,
+			groups: [],
+			tags: [],
+			tagMatchAll: false,
+			offset: 0,
+		});
+	};
+
+	const clearAllFilters = () => {
+		debouncedSearchChange.cancel();
+		setSearch("");
+		onFilterChange({
+			search: "",
+			status: undefined,
 			advancedFilters: [],
 			serviceId: undefined,
 			owner: undefined,
@@ -228,11 +240,64 @@ export const UsersFilterBar: FC = () => {
 		labelFilterCount(labelFilter);
 	const hasClearableFilters = activeFilterTotal > 0;
 
+	const filterTriggerButton = (
+		<Button
+			aria-label={t("filters.advancedButton")}
+			variant="outline"
+			size="sm"
+			className={cn(
+				"h-9 gap-2 rounded-[12px] border-panel-border bg-panel-elevated px-3 text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:min-h-11",
+				hasClearableFilters &&
+					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
+			)}
+		>
+			<Filter aria-hidden="true" className="size-4" />
+			<span className="max-sm:hidden">{t("filters.advancedButton")}</span>
+			{hasClearableFilters ? (
+				<span
+					dir="ltr"
+					className="inline-flex min-w-5 items-center justify-center rounded-full bg-panel-accent px-1.5 py-0.5 font-mono text-xs font-semibold leading-none text-white tabular-nums [unicode-bidi:isolate]"
+				>
+					{formatChipCount(activeFilterTotal, locale)}
+				</span>
+			) : null}
+		</Button>
+	);
+
+	const filterFieldsContent = (
+		<UsersFilterFields
+			isRTL={isRTL}
+			canViewTraffic={canViewTraffic}
+			hasPrivilegedRole={hasPrivilegedRole}
+			currentUsername={userData.username}
+			activeFilters={activeFilters}
+			onToggleAdvancedFilter={toggleAdvancedFilter}
+			serviceId={serviceId}
+			serviceOptions={serviceOptions}
+			onServiceChange={handleServiceChange}
+			ownerFilter={ownerFilter}
+			adminOptions={safeAdminOptions}
+			onAdminChange={handleAdminChange}
+			labelFilter={labelFilter}
+			onLabelFilterChange={(next) =>
+				onFilterChange({
+					groups: next.groups,
+					tags: next.tags,
+					tagMatchAll: next.tagMatchAll,
+					offset: 0,
+				})
+			}
+		/>
+	);
+
 	return (
-		<div className="max-sm:contents sm:flex items-center gap-2 w-full min-w-0">
-			<div className="flex min-w-0 items-center gap-2 max-sm:basis-full sm:flex-[1_1_auto] sm:max-w-[440px]">
+		<div className="flex w-full flex-col">
+			<div className="flex flex-wrap items-center gap-2">
 				<SearchInput
-					containerProps={{ className: "min-w-0 flex-1" }}
+					containerProps={{
+						className:
+							"min-w-0 flex-[1_1_220px] max-sm:basis-full sm:max-w-[440px]",
+					}}
 					placeholder={t("search")}
 					value={search}
 					onChange={onSearchChange}
@@ -249,150 +314,103 @@ export const UsersFilterBar: FC = () => {
 					rightElement={
 						<Tooltip>
 							<TooltipTrigger asChild>
-								<div className="inline-flex items-center px-1 text-panel-text-muted">
-									<CircleHelp className="size-4" />
-								</div>
+								<button
+									type="button"
+									aria-label={t("users.searchHelpLabel")}
+									className="inline-flex size-7 items-center justify-center rounded-[8px] text-panel-text-muted transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
+								>
+									<CircleHelp aria-hidden="true" className="size-4" />
+								</button>
 							</TooltipTrigger>
 							<TooltipContent>{t("users.searchHelp")}</TooltipContent>
 						</Tooltip>
 					}
-					className="rounded-full border-panel-border bg-panel-elevated focus-visible:border-panel-accent focus-visible:bg-panel-surface rb-users-search-input"
+					className="h-9 rounded-[12px] border-panel-border bg-panel-elevated focus-visible:border-panel-accent focus-visible:bg-panel-surface max-md:h-11"
 				/>
-				<DataTableSortMenu
-					options={userSortOptions}
-					sorting={userSorting}
-					onSortingChange={handleUserSortChange}
-				/>
+
+				<div className="ms-auto flex shrink-0 items-center gap-1.5">
+					<DataTableSortMenu
+						options={userSortOptions}
+						sorting={userSorting}
+						onSortingChange={handleUserSortChange}
+					/>
+
+					{isDesktop ? (
+						<Popover>
+							<PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>
+							<PopoverContent
+								dir={isRTL ? "rtl" : "ltr"}
+								align="end"
+								collisionPadding={12}
+								onCloseAutoFocus={(event) => event.preventDefault()}
+								className="w-[340px] max-w-[calc(100vw-24px)] rounded-[20px] border border-panel-border bg-panel-surface p-0"
+							>
+								<div className="flex items-center justify-between border-b border-panel-border px-4 py-3">
+									<span className="text-sm font-semibold text-panel-text">
+										{t("filters.advancedTitle")}
+									</span>
+									{hasClearableFilters ? (
+										<Button
+											onClick={clearAdvancedFilters}
+											variant="ghost"
+											size="xs"
+											className="rounded-[10px] text-panel-text-secondary"
+										>
+											{t("filters.advancedClear")}
+										</Button>
+									) : null}
+								</div>
+								<div className="max-h-[min(65dvh,480px)] overflow-y-auto overscroll-contain p-4">
+									{filterFieldsContent}
+								</div>
+							</PopoverContent>
+						</Popover>
+					) : (
+						<Sheet open={mobileSheetOpen} onOpenChange={setMobileSheetOpen}>
+							<SheetTrigger asChild>{filterTriggerButton}</SheetTrigger>
+							<SheetContent
+								side="bottom"
+								dir={isRTL ? "rtl" : "ltr"}
+								className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden rounded-t-[20px] border-t border-panel-border bg-panel-surface p-0 pb-[env(safe-area-inset-bottom,0px)]"
+							>
+								<SheetHeader className="border-b border-panel-border px-5 py-4 pe-12 text-start">
+									<SheetTitle>{t("filters.advancedTitle")}</SheetTitle>
+								</SheetHeader>
+								<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+									{filterFieldsContent}
+								</div>
+								<SheetFooter className="flex-row gap-2 border-t border-panel-border px-5 py-3">
+									<Button
+										onClick={clearAdvancedFilters}
+										disabled={!hasClearableFilters}
+										variant="outline"
+										className="min-h-11 flex-1 rounded-[12px]"
+									>
+										{t("filters.advancedClear")}
+									</Button>
+									<Button
+										onClick={() => setMobileSheetOpen(false)}
+										className="min-h-11 flex-1 rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover"
+									>
+										{t("close")}
+									</Button>
+								</SheetFooter>
+							</SheetContent>
+						</Sheet>
+					)}
+
+					{endActions}
+				</div>
 			</div>
 
-			<Popover>
-				<PopoverTrigger asChild>
-					<div className="relative shrink-0">
-						<Button
-							aria-label={t("filters.advancedButton")}
-							variant="outline"
-							size="icon"
-							className="size-9 rounded-full p-0 max-md:size-11"
-						>
-							<Filter className="size-4" />
-						</Button>
-						{hasClearableFilters && (
-							<Badge className="pointer-events-none absolute -end-1 -top-1 rounded-full px-1.5 text-[10px] font-mono tabular-nums rb-users-filter-badge">
-								{formatChipCount(activeFilterTotal, locale)}
-							</Badge>
-						)}
-					</div>
-				</PopoverTrigger>
-				<PopoverContent
-					collisionPadding={12}
-					className="min-w-65 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-[20px] border border-panel-border bg-panel-surface p-0"
-				>
-					<div className="border-b border-panel-border px-4 py-3 text-sm font-semibold text-panel-text">
-						{t("filters.advancedTitle")}
-					</div>
-					<div className="p-4">
-						<div className="flex flex-col gap-2.5">
-							{ADVANCED_FILTER_OPTIONS.filter(
-								(option) => option.key !== "top_speed" || canViewTraffic,
-							).map((option) => (
-								<label
-									key={option.key}
-									className="flex cursor-pointer items-center gap-2 text-sm text-panel-text"
-								>
-									<Checkbox
-										checked={activeFilters.includes(option.key)}
-										onCheckedChange={() => toggleAdvancedFilter(option.key)}
-									/>
-									<span>{getFilterLabel(option.key)}</span>
-								</label>
-							))}
-						</div>
-						<div className="mt-4 flex flex-col gap-3">
-							<div>
-								<p className="mb-1.5 text-sm font-semibold text-panel-text">
-									{t("filters.advanced.serviceLabel")}
-								</p>
-								<Select
-									value={serviceId ? String(serviceId) : ALL_SELECT_VALUE}
-									onValueChange={handleServiceChange}
-								>
-									<SelectTrigger className="h-9 rounded-[12px] border-panel-border bg-panel-elevated">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value={ALL_SELECT_VALUE}>
-											<SelectItemText>
-												{t("filters.advanced.serviceAll")}
-											</SelectItemText>
-										</SelectItem>
-										{serviceOptions.map((service) => (
-											<SelectItem key={service.id} value={String(service.id)}>
-												<SelectItemText>{service.name}</SelectItemText>
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
-							{hasPrivilegedRole && (
-								<div>
-									<p className="mb-1.5 text-sm font-semibold text-panel-text">
-										{t("filters.advanced.adminLabel")}
-									</p>
-									<Select
-										value={ownerFilter || ALL_SELECT_VALUE}
-										onValueChange={handleAdminChange}
-									>
-										<SelectTrigger className="h-9 rounded-[12px] border-panel-border bg-panel-elevated">
-											<SelectValue />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value={ALL_SELECT_VALUE}>
-												<SelectItemText>
-													{t("filters.advanced.adminAll")}
-												</SelectItemText>
-											</SelectItem>
-											<SelectItem value={userData.username}>
-												<SelectItemText>
-													{t("filters.advanced.adminMyUsers")}
-												</SelectItemText>
-											</SelectItem>
-											{safeAdminOptions.map((record) => (
-												<SelectItem
-													key={record.username}
-													value={record.username}
-												>
-													<SelectItemText>{record.username}</SelectItemText>
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
-								</div>
-							)}
-							<LabelFilter
-								type="user"
-								value={labelFilter}
-								onChange={(next) =>
-									onFilterChange({
-										groups: next.groups,
-										tags: next.tags,
-										tagMatchAll: next.tagMatchAll,
-										offset: 0,
-									})
-								}
-							/>
-						</div>
-						<Button
-							onClick={clearAdvancedFilters}
-							disabled={!hasClearableFilters}
-							variant="ghost"
-							size="sm"
-							className="mt-4 w-full rounded-[12px] max-md:min-h-11"
-						>
-							{t("filters.advancedClear")}
-						</Button>
-					</div>
-				</PopoverContent>
-			</Popover>
+			<UsersActiveFilters
+				filters={filters}
+				currentUsername={userData.username}
+				serviceOptions={serviceOptions}
+				onFilterChange={onFilterChange}
+				onClearSearch={clearSearch}
+				onClearAll={clearAllFilters}
+			/>
 		</div>
 	);
 };
@@ -419,10 +437,10 @@ export const UsersCreateButton: FC = () => {
 		<Button
 			aria-label={t("createUser")}
 			onClick={() => onCreateUser(true)}
-			className="shrink-0 gap-2 rounded-[12px] bg-panel-accent px-4 font-semibold text-white shadow-xs whitespace-nowrap min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11 rb-users-create-btn"
+			className="h-9 shrink-0 gap-2 rounded-[12px] bg-panel-accent px-4 font-semibold text-white shadow-xs whitespace-nowrap min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
 		>
-			<Plus className="size-4" />
-			{t("createUser")}
+			<Plus aria-hidden="true" className="size-4" />
+			<span>{t("createUser")}</span>
 		</Button>
 	);
 };

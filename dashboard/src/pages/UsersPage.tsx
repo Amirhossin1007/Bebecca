@@ -64,7 +64,7 @@ export const UsersPage: FC = () => {
 			>
 				<PageHeader title={t("users")} />
 				<div className="flex min-h-[420px] flex-col items-center justify-center rounded-[20px] border border-panel-border bg-panel-surface px-6 py-10 text-center">
-					<Lock className="mb-5 size-12 text-destructive" />
+					<Lock aria-hidden="true" className="mb-5 size-12 text-destructive" />
 					<p className="mb-2 text-xl font-bold text-panel-text">
 						{t("usersTable.adminDisabledTitle")}
 					</p>
@@ -82,10 +82,10 @@ export const UsersPage: FC = () => {
 			dir={isRTL ? "rtl" : "ltr"}
 			className="flex flex-col items-stretch gap-4 rb-users-section"
 		>
-			<UsersTable
-				toolbar={<UsersFilterBar />}
-				headerActions={
-					<>
+			<PageHeader
+				title={t("users")}
+				actions={
+					<div className="flex flex-wrap items-center gap-2">
 						<RefreshSplitButton
 							onRefresh={() => {
 								refetchUsers(true);
@@ -96,8 +96,13 @@ export const UsersPage: FC = () => {
 							onIntervalChange={setAutoRefreshInterval}
 						/>
 						<UsersCreateButton />
-					</>
+					</div>
 				}
+			/>
+			<UsersTable
+				renderToolbar={(columnMenu) => (
+					<UsersFilterBar endActions={columnMenu} />
+				)}
 			/>
 			<Pagination />
 			{isUserDialogOpen && (

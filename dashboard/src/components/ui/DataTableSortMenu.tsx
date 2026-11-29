@@ -73,7 +73,8 @@ export const DataTableSortMenu = ({
 	sorting,
 	onSortingChange,
 }: DataTableSortMenuProps) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const activeSort = sorting[0];
 
 	const directionLabels = (type: DataTableSortType): [string, string] => {
@@ -105,28 +106,37 @@ export const DataTableSortMenu = ({
 						aria-label={t("dataTable.sortOptions", "Sort options")}
 						variant="outline"
 						size="icon"
-						className="size-9 rounded-full p-0 max-md:size-11"
+						className="size-9 rounded-[12px] border-panel-border bg-panel-elevated p-0 text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
 					>
-						<ArrowUpDown className="size-4" />
+						<ArrowUpDown aria-hidden="true" className="size-4" />
 					</Button>
 					{activeSort ? (
-						<div className="pointer-events-none absolute -end-0.5 -top-0.5 size-2 rounded-full bg-panel-accent" />
+						<span
+							aria-hidden="true"
+							className="pointer-events-none absolute end-1 top-1 size-2 rounded-full bg-panel-accent ring-2 ring-panel-surface"
+						/>
 					) : null}
 				</div>
 			</PopoverTrigger>
-			<PopoverContent className="z-[2000] w-[300px] rounded-[20px] border-panel-border bg-panel-surface">
-				<div className="p-2">
-					<p className="px-1 pb-1.5 text-xs font-semibold text-panel-text-muted">
-						{t("sort.title", "Sort by")}
-					</p>
-					<div className="flex flex-col gap-0.5">
+			<PopoverContent
+				dir={isRTL ? "rtl" : "ltr"}
+				align="end"
+				collisionPadding={12}
+				onCloseAutoFocus={(event) => event.preventDefault()}
+				className="z-[2000] w-[300px] max-w-[calc(100vw-24px)] rounded-[20px] border-panel-border bg-panel-surface p-0"
+			>
+				<div className="border-b border-panel-border px-4 py-3 text-xs font-semibold text-panel-text-secondary">
+					{t("sort.title", "Sort by")}
+				</div>
+				<div className="max-h-[min(60dvh,360px)] overflow-y-auto overscroll-contain p-2">
+					<div className="flex flex-col gap-1">
 						{options.map((option) => {
 							const [ascLabel, descLabel] = directionLabels(option.type);
 							const isActive = activeSort?.id === option.id;
 							return (
 								<div
 									key={option.id}
-									className="flex flex-row items-center justify-between gap-2 rounded-lg px-1.5 py-1 min-[769px]:hover:bg-panel-elevated"
+									className="flex flex-row items-center justify-between gap-2 rounded-[10px] px-2 py-1.5 min-[769px]:hover:bg-panel-elevated"
 								>
 									<p
 										className={cn(
@@ -146,7 +156,7 @@ export const DataTableSortMenu = ({
 													onClick={() => applySort(option.id, desc)}
 													size="xs"
 													className={cn(
-														"h-[22px] rounded-full px-2 text-xs font-medium",
+														"h-7 rounded-[10px] px-2 text-xs font-medium",
 														selected &&
 															"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
 													)}
@@ -154,6 +164,7 @@ export const DataTableSortMenu = ({
 												>
 													{createElement(desc ? ArrowDown : ArrowUp, {
 														className: "size-3",
+														"aria-hidden": true,
 													})}
 													{desc ? descLabel : ascLabel}
 												</Button>
@@ -168,10 +179,10 @@ export const DataTableSortMenu = ({
 						<Button
 							onClick={() => onSortingChange([])}
 							variant="ghost"
-							size="xs"
-							className="mt-2 w-full rounded-[10px]"
+							size="sm"
+							className="mt-2 w-full rounded-[12px] max-md:min-h-11"
 						>
-							<X className="size-3.5" />
+							<X aria-hidden="true" className="size-3.5" />
 							{t("sort.clear", "Clear sort")}
 						</Button>
 					) : null}

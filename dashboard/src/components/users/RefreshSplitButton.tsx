@@ -8,7 +8,7 @@ import {
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
 import { cn } from "lib/cn";
-import { ChevronDown, LoaderCircle, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, RefreshCw } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -28,6 +28,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 	onIntervalChange,
 }) => {
 	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 
 	const active = interval > 0;
 	const intervalLabel = active
@@ -35,7 +36,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 		: t("usersTable.autoRefreshOff");
 
 	return (
-		<div className="inline-flex h-9 items-stretch overflow-hidden rounded-full border border-panel-border bg-panel-elevated shadow-xs max-md:h-11">
+		<div className="inline-flex h-9 items-stretch overflow-hidden rounded-[12px] border border-panel-border bg-panel-elevated shadow-xs max-md:h-11">
 			<Button
 				variant="ghost"
 				size="icon"
@@ -48,21 +49,21 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 				{isLoading ? (
 					<LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
 				) : (
-					<RefreshCw className="size-4" />
+					<RefreshCw aria-hidden="true" className="size-4" />
 				)}
 			</Button>
 			<span aria-hidden="true" className="my-2 w-px bg-panel-border" />
 
-			<DropdownMenu>
+			<DropdownMenu dir={isRTL ? "rtl" : "ltr"}>
 				<DropdownMenuTrigger asChild>
 					<Button
 						variant="ghost"
 						size="icon"
 						aria-label={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
 						title={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
-						className="relative rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
+						className="relative rounded-none text-panel-text-secondary focus:outline-none! focus-visible:border-transparent! focus-visible:ring-0! min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
 					>
-						<ChevronDown className="size-4" />
+						<ChevronDown aria-hidden="true" className="size-4" />
 						{active ? (
 							<span
 								aria-hidden="true"
@@ -72,30 +73,46 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
-					className={cn(
-						i18n.dir() === "rtl" ? "items-start" : "items-end",
-						"min-w-52 rounded-xl",
-					)}
+					align="end"
+					collisionPadding={12}
+					onCloseAutoFocus={(event) => event.preventDefault()}
+					className="min-w-52 max-w-[calc(100vw-24px)] rounded-[16px] border-panel-border bg-panel-surface p-1.5"
 				>
-					<DropdownMenuLabel>{t("usersTable.autoRefresh")}</DropdownMenuLabel>
+					<DropdownMenuLabel className="px-2.5 py-1.5 text-xs font-semibold text-panel-text-secondary">
+						{t("usersTable.autoRefresh")}
+					</DropdownMenuLabel>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem
 						onSelect={() => onIntervalChange(0)}
-						className={cn(!active && "font-semibold")}
+						className={cn(
+							"justify-between rounded-[10px] px-2.5 py-2",
+							!active && "bg-panel-accent/10 font-semibold text-panel-accent",
+						)}
 					>
-						{t("usersTable.autoRefreshOff")}
+						<span>{t("usersTable.autoRefreshOff")}</span>
+						{!active ? <Check aria-hidden="true" className="size-4" /> : null}
 					</DropdownMenuItem>
-					{AUTO_REFRESH_INTERVALS.map((value) => (
-						<DropdownMenuItem
-							key={value}
-							onSelect={() => onIntervalChange(value)}
-							className={cn(
-								interval === value && "font-semibold text-panel-text",
-							)}
-						>
-							{t("usersTable.autoRefreshEvery", { seconds: value / 1000 })}
-						</DropdownMenuItem>
-					))}
+					{AUTO_REFRESH_INTERVALS.map((value) => {
+						const selected = interval === value;
+						return (
+							<DropdownMenuItem
+								key={value}
+								onSelect={() => onIntervalChange(value)}
+								className={cn(
+									"justify-between rounded-[10px] px-2.5 py-2",
+									selected &&
+										"bg-panel-accent/10 font-semibold text-panel-accent",
+								)}
+							>
+								<span>
+									{t("usersTable.autoRefreshEvery", { seconds: value / 1000 })}
+								</span>
+								{selected ? (
+									<Check aria-hidden="true" className="size-4" />
+								) : null}
+							</DropdownMenuItem>
+						);
+					})}
 				</DropdownMenuContent>
 			</DropdownMenu>
 		</div>

@@ -6,6 +6,7 @@ import type {
 	UsersOverviewSelection,
 	UsersOverviewTarget,
 } from "utils/usersOverview";
+import { USER_STATUS_TONES } from "./userColors";
 
 const count = (value: number | null | undefined, locale: string) =>
 	value === null || value === undefined
@@ -44,15 +45,7 @@ const STATUS_ORDER: OverviewStatusKey[] = [
 	"disabled",
 ];
 
-const STATUS_TONE: Record<OverviewStatusKey, string> = {
-	active: "bg-panel-success",
-	expired: "bg-panel-danger",
-	limited: "bg-panel-warning",
-	on_hold: "bg-panel-info",
-	disabled: "bg-panel-text-muted/60",
-};
-
-type OverviewLinkProps = {
+type OverviewTileButtonProps = {
 	label: string;
 	active?: boolean;
 	onSelect: () => void;
@@ -60,13 +53,13 @@ type OverviewLinkProps = {
 	children: ReactNode;
 };
 
-const OverviewLink = ({
+const OverviewTileButton = ({
 	label,
 	active = false,
 	onSelect,
 	className,
 	children,
-}: OverviewLinkProps) => (
+}: OverviewTileButtonProps) => (
 	<button
 		type="button"
 		aria-label={label}
@@ -74,8 +67,9 @@ const OverviewLink = ({
 		title={label}
 		onClick={onSelect}
 		className={cn(
-			"cursor-pointer rounded-sm text-start underline decoration-panel-text-muted/60 underline-offset-4 transition-colors min-[769px]:hover:text-panel-accent min-[769px]:hover:decoration-panel-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
-			active && "text-panel-accent decoration-panel-accent",
+			"cursor-pointer touch-manipulation rounded-[12px] text-start transition-[background-color,box-shadow,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] min-[769px]:hover:bg-panel-elevated/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
+			active &&
+				"bg-panel-accent/10 text-panel-accent ring-1 ring-inset ring-panel-accent/40 min-[769px]:hover:bg-panel-accent/15",
 			className,
 		)}
 	>
@@ -109,165 +103,212 @@ export function UsersOverviewBand({
 
 	return (
 		<section
-			className={
-				bare
-					? "grid grid-cols-2 gap-x-4 gap-y-4 p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,13rem)] md:gap-0"
-					: "grid grid-cols-2 gap-x-4 gap-y-4 rounded-[20px] border border-panel-border bg-panel-surface p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,13rem)] md:gap-0"
-			}
+			data-slot="users-overview-band"
+			className={cn(
+				"grid grid-cols-2 gap-x-4 gap-y-4 p-4 sm:p-5 md:grid-cols-[minmax(0,14rem)_minmax(0,0.9fr)_minmax(0,1.25fr)_minmax(0,13rem)] md:gap-0",
+				!bare && "rounded-[20px] border border-panel-border bg-panel-surface",
+			)}
 			aria-label={t("usersStatusBreakdown")}
 		>
 			<div className="order-1 col-span-1 flex flex-col justify-between gap-2 md:pe-6">
-				<span className="text-[11px] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
+				<span className="text-xs font-medium text-panel-text-secondary">
 					{t("usersTable.total")}
 				</span>
-				<div>
-					<div className="flex items-baseline gap-2">
-						<OverviewLink
-							label={t("usersTable.total")}
-							onSelect={() => onSelect({ kind: "all" })}
-							className="font-mono tabular-nums text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text"
+				<div className="flex flex-col gap-2">
+					<OverviewTileButton
+						label={t("usersTable.total")}
+						onSelect={() => onSelect({ kind: "all" })}
+						className="-m-1.5 inline-flex w-fit items-baseline gap-2 p-1.5"
+					>
+						<span
+							dir="ltr"
+							className="font-mono text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text tabular-nums [unicode-bidi:isolate]"
 						>
 							{count(total, locale)}
-						</OverviewLink>
+						</span>
 						{usersLimit ? (
-							<span className="font-mono tabular-nums text-xs text-panel-text-muted">
+							<span
+								dir="ltr"
+								className="font-mono text-xs text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+							>
 								/ {count(usersLimit, locale)}
 							</span>
 						) : null}
-					</div>
+					</OverviewTileButton>
 					{limitPercent !== null ? (
-						<div className="mt-2 space-y-1">
-							<div className="h-1 overflow-hidden rounded-full bg-panel-border">
+						<div className="space-y-1.5">
+							<div className="h-1.5 overflow-hidden rounded-full bg-panel-elevated">
 								<div
-									className="h-full rounded-full bg-panel-accent transition-[width] duration-500"
+									className="h-full rounded-full bg-panel-accent transition-[width] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)]"
 									style={{ width: `${limitPercent}%` }}
 								/>
 							</div>
-							<p className="flex items-baseline gap-1 font-mono tabular-nums text-[10px] text-panel-text-muted">
+							<p
+								dir="ltr"
+								className="flex items-baseline gap-1 font-mono text-xs text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+							>
 								<span>{percent(limitPercent, locale)}%</span>
 								<span>/</span>
 								<span>{count(usersLimit, locale)}</span>
 							</p>
 						</div>
 					) : (
-						<p className="mt-2 text-[10px] text-panel-text-muted">
-							{t("users")}
-						</p>
+						<p className="text-xs text-panel-text-muted">{t("users")}</p>
 					)}
 				</div>
 			</div>
 
-			<div className="order-3 col-span-2 grid grid-cols-2 content-start gap-x-4 gap-y-3 border-t border-panel-border pt-4 md:order-2 md:col-span-1 md:flex md:flex-col md:justify-between md:gap-3 md:border-s md:border-t-0 md:px-6 md:pt-0">
+			<div className="order-3 col-span-2 grid grid-cols-2 content-start gap-2 border-t border-panel-border pt-4 md:order-2 md:col-span-1 md:flex md:flex-col md:justify-between md:gap-2 md:border-s md:border-t-0 md:px-5 md:pt-0">
 				{[
 					{
 						key: "online",
 						label: t("onlineStatus.online"),
 						value: online,
-						tone: "bg-panel-accent",
+						dotClass: "bg-panel-accent",
+						isSelected: selection.online,
+						target: { kind: "online" } as const,
 					},
 					{
 						key: "active",
 						label: t("status.active"),
 						value: active,
-						tone: "bg-panel-success",
+						dotClass: USER_STATUS_TONES.active.dot,
+						isSelected: selection.status === "active",
+						target: { kind: "status", status: "active" } as const,
 					},
 				].map((row) => (
-					<OverviewLink
+					<OverviewTileButton
 						key={row.key}
 						label={row.label}
-						active={
-							row.key === "online"
-								? selection.online
-								: selection.status === "active"
-						}
-						onSelect={() =>
-							onSelect(
-								row.key === "online"
-									? { kind: "online" }
-									: { kind: "status", status: "active" },
-							)
-						}
-						className="block w-full"
+						active={row.isSelected}
+						onSelect={() => onSelect(row.target)}
+						className="flex w-full flex-col gap-1.5 px-2.5 py-2"
 					>
 						<div className="flex items-center gap-1.5">
-							<span className={`size-1.5 rounded-full ${row.tone}`} />
-							<span className="text-[11px] font-medium uppercase tracking-[0.08em] text-panel-text-muted">
+							<span
+								aria-hidden="true"
+								className={cn("size-2 shrink-0 rounded-full", row.dotClass)}
+							/>
+							<span
+								className={cn(
+									"truncate text-xs font-medium",
+									row.isSelected
+										? "text-panel-accent"
+										: "text-panel-text-secondary",
+								)}
+							>
 								{row.label}
 							</span>
 						</div>
-						<div className="mt-1 flex items-baseline gap-2">
-							<span className="font-mono tabular-nums text-lg font-semibold leading-none text-panel-text">
+						<div className="flex items-baseline gap-2">
+							<span
+								dir="ltr"
+								className="font-mono text-lg font-semibold leading-none text-panel-text tabular-nums [unicode-bidi:isolate]"
+							>
 								{count(row.value, locale)}
 							</span>
-							<span className="flex items-baseline gap-1 font-mono tabular-nums text-[10px] text-panel-text-muted">
-								<span>
-									{percent(share(row.value, totals || total || 1), locale)}%
-								</span>
-								<span>{t("users")}</span>
+							<span
+								dir="ltr"
+								className="font-mono text-xs text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+							>
+								{percent(share(row.value, totals || total || 1), locale)}%
 							</span>
 						</div>
-					</OverviewLink>
+					</OverviewTileButton>
 				))}
 			</div>
 
-			<div className="order-4 col-span-2 flex flex-col justify-center gap-2 border-t border-panel-border pt-4 md:order-3 md:col-span-1 md:border-s md:border-t-0 md:px-6 md:pt-0">
-				<div className="flex items-center justify-between">
-					<span className="text-[11px] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
+			<div className="order-4 col-span-2 flex flex-col justify-center gap-2.5 border-t border-panel-border pt-4 md:order-3 md:col-span-1 md:border-s md:border-t-0 md:px-5 md:pt-0">
+				<div className="flex items-center justify-between gap-2">
+					<span className="text-xs font-medium text-panel-text-secondary">
 						{t("usersStatusBreakdown")}
 					</span>
-					<span className="font-mono tabular-nums text-[11px] text-panel-text-muted">
+					<span
+						dir="ltr"
+						className="font-mono text-xs font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+					>
 						{count(totals, locale)}
 					</span>
 				</div>
-				<div className="flex h-1.5 w-full gap-px overflow-hidden rounded-full bg-panel-border">
+				<div className="flex h-2 w-full gap-px overflow-hidden rounded-full bg-panel-elevated">
 					{STATUS_ORDER.map((key) => {
 						const value = breakdown[key] ?? 0;
 						if (!value) return null;
 						return (
 							<span
 								key={key}
-								className={`h-full first:rounded-s-full last:rounded-e-full ${STATUS_TONE[key]}`}
+								className={cn(
+									"h-full first:rounded-s-full last:rounded-e-full",
+									USER_STATUS_TONES[key].dot,
+								)}
 								style={{ width: `${share(value, totals || 1)}%` }}
 								title={`${t(`status.${key}`)}: ${value}`}
 							/>
 						);
 					})}
 				</div>
-				<div className="grid grid-cols-2 gap-x-4 gap-y-1">
-					{STATUS_ORDER.map((key) => (
-						<OverviewLink
-							key={key}
-							label={t(`status.${key}`)}
-							active={selection.status === key}
-							onSelect={() => onSelect({ kind: "status", status: key })}
-							className="flex items-center gap-1.5 text-[11px] text-panel-text-secondary"
-						>
-							<span className={`size-1.5 rounded-full ${STATUS_TONE[key]}`} />
-							{t(`status.${key}`)}
-							<span className="ms-auto font-mono tabular-nums font-medium text-panel-text">
-								{count(breakdown[key] ?? 0, locale)}
-							</span>
-						</OverviewLink>
-					))}
+				<div className="grid grid-cols-2 gap-1">
+					{STATUS_ORDER.map((key) => {
+						const isSelected = selection.status === key;
+						return (
+							<OverviewTileButton
+								key={key}
+								label={t(`status.${key}`)}
+								active={isSelected}
+								onSelect={() => onSelect({ kind: "status", status: key })}
+								className="flex min-h-8 items-center gap-1.5 px-2 py-1 text-xs max-md:min-h-10"
+							>
+								<span
+									aria-hidden="true"
+									className={cn(
+										"size-2 shrink-0 rounded-full",
+										USER_STATUS_TONES[key].dot,
+									)}
+								/>
+								<span
+									className={cn(
+										"min-w-0 truncate font-medium",
+										isSelected
+											? "text-panel-accent"
+											: "text-panel-text-secondary",
+									)}
+								>
+									{t(`status.${key}`)}
+								</span>
+								<span
+									dir="ltr"
+									className="ms-auto shrink-0 font-mono font-semibold text-panel-text tabular-nums [unicode-bidi:isolate]"
+								>
+									{count(breakdown[key] ?? 0, locale)}
+								</span>
+							</OverviewTileButton>
+						);
+					})}
 				</div>
 			</div>
 
 			<div className="order-2 col-span-1 flex flex-col justify-between gap-2 md:order-4 md:col-span-1 md:border-s md:border-panel-border md:ps-6">
-				<span className="text-[11px] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
+				<span className="text-xs font-medium text-panel-text-secondary">
 					{usageLabel ?? t("usersTable.listUsage")}
 				</span>
-				<div>
-					<OverviewLink
+				<div className="flex flex-col gap-1.5">
+					<OverviewTileButton
 						label={usageLabel ?? t("usersTable.listUsage")}
 						active={selection.usage}
 						onSelect={() => onSelect({ kind: "usage" })}
-						className="block w-full font-mono tabular-nums text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text"
+						className="-m-1.5 inline-flex w-fit p-1.5"
 					>
-						<span dir="ltr" className="[unicode-bidi:isolate]">
+						<span
+							dir="ltr"
+							className={cn(
+								"font-mono text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums [unicode-bidi:isolate]",
+								selection.usage ? "text-panel-accent" : "text-panel-text",
+							)}
+						>
 							{usage === null ? "—" : formatBytes(usage)}
 						</span>
-					</OverviewLink>
-					<p className="mt-2 flex items-baseline gap-1 text-[10px] text-panel-text-muted">
+					</OverviewTileButton>
+					<p className="flex items-baseline gap-1 text-xs text-panel-text-muted">
 						{usage === null || total === 0 ? (
 							<span>&nbsp;</span>
 						) : (
