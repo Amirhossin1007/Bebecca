@@ -1,5 +1,4 @@
 import type { SortingState } from "@tanstack/react-table";
-import { PanelSelect as Select } from "components/common/PanelSelect";
 import { SearchInput } from "components/common/SearchInput";
 import {
 	LabelFilter,
@@ -7,13 +6,21 @@ import {
 	labelFilterCount,
 } from "components/labels/LabelFilter";
 import { Badge } from "components/ui/badge";
-import { Button, buttonVariants } from "components/ui/button";
+import { Button } from "components/ui/button";
 import { Checkbox } from "components/ui/checkbox";
 import {
 	DataTableSortMenu,
 	type SortOption,
 } from "components/ui/DataTableSortMenu";
 import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectItemText,
+	SelectTrigger,
+	SelectValue,
+} from "components/ui/select";
 import {
 	Tooltip,
 	TooltipContent,
@@ -24,7 +31,6 @@ import { useAdminsStore } from "contexts/AdminsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { useServicesStore } from "contexts/ServicesContext";
 import useGetUser from "hooks/useGetUser";
-import { cn } from "lib/cn";
 import debounce from "lodash.debounce";
 import { CircleHelp, Filter, Plus } from "lucide-react";
 import type React from "react";
@@ -32,6 +38,8 @@ import { type FC, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminRole, AdminStatus, UserPermissionToggle } from "types/Admin";
 import { canViewUserTraffic, isUserManagementLocked } from "utils/adminTraffic";
+
+const ALL_SELECT_VALUE = "__all__";
 
 const formatChipCount = (value: number, locale: string) =>
 	new Intl.NumberFormat(locale || "en").format(value);
@@ -186,14 +194,14 @@ export const UsersFilterBar: FC = () => {
 
 	const handleServiceChange = (value: string) => {
 		onFilterChange({
-			serviceId: value ? Number(value) : undefined,
+			serviceId: value === ALL_SELECT_VALUE ? undefined : Number(value),
 			offset: 0,
 		});
 	};
 
 	const handleAdminChange = (value: string) => {
 		onFilterChange({
-			owner: value || undefined,
+			owner: value === ALL_SELECT_VALUE ? undefined : value,
 			offset: 0,
 		});
 	};
@@ -221,7 +229,7 @@ export const UsersFilterBar: FC = () => {
 	const hasClearableFilters = activeFilterTotal > 0;
 
 	return (
-		<div className="max-sm:contents sm:flex items-center gap-2 w-full min-w-0!">
+		<div className="max-sm:contents sm:flex items-center gap-2 w-full min-w-0">
 			<div className="flex min-w-0 items-center gap-2 max-sm:basis-full sm:flex-[1_1_auto] sm:max-w-[440px]">
 				<SearchInput
 					containerProps={{ className: "min-w-0 flex-1" }}
@@ -241,14 +249,14 @@ export const UsersFilterBar: FC = () => {
 					rightElement={
 						<Tooltip>
 							<TooltipTrigger asChild>
-								<div className="inline-flex items-center text-panel-text-muted px-1">
-									<CircleHelp className="w-4 h-4" />
+								<div className="inline-flex items-center px-1 text-panel-text-muted">
+									<CircleHelp className="size-4" />
 								</div>
 							</TooltipTrigger>
 							<TooltipContent>{t("users.searchHelp")}</TooltipContent>
 						</Tooltip>
 					}
-					className="rounded-full border-panel-border! bg-panel-elevated focus-visible:border-primary-400! focus-visible:bg-panel-surface rb-users-search-input"
+					className="rounded-full border-panel-border bg-panel-elevated focus-visible:border-panel-accent focus-visible:bg-panel-surface rb-users-search-input"
 				/>
 				<DataTableSortMenu
 					options={userSortOptions}
@@ -263,12 +271,13 @@ export const UsersFilterBar: FC = () => {
 						<Button
 							aria-label={t("filters.advancedButton")}
 							variant="outline"
-							className="size-9 p-0 rounded-full w-9 h-9"
+							size="icon"
+							className="size-9 rounded-full p-0 max-md:size-11"
 						>
-							<Filter className="w-4 h-4" />
+							<Filter className="size-4" />
 						</Button>
 						{hasClearableFilters && (
-							<Badge className="top-[-4px] rounded-full absolute end-[-4px] text-[0.6rem] px-1.5 pointer-events-none rb-users-filter-badge">
+							<Badge className="pointer-events-none absolute -end-1 -top-1 rounded-full px-1.5 text-[10px] font-mono tabular-nums rb-users-filter-badge">
 								{formatChipCount(activeFilterTotal, locale)}
 							</Badge>
 						)}
@@ -276,17 +285,19 @@ export const UsersFilterBar: FC = () => {
 				</PopoverTrigger>
 				<PopoverContent
 					collisionPadding={12}
-					className="border-light-border! min-w-[260px]! max-h-[var(--radix-popover-content-available-height)] overflow-y-auto"
+					className="min-w-65 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-[20px] border border-panel-border bg-panel-surface p-0"
 				>
-					<div className="p-3 font-semibold">{t("filters.advancedTitle")}</div>
-					<div className="p-3">
-						<div className="flex flex-col gap-2">
+					<div className="border-b border-panel-border px-4 py-3 text-sm font-semibold text-panel-text">
+						{t("filters.advancedTitle")}
+					</div>
+					<div className="p-4">
+						<div className="flex flex-col gap-2.5">
 							{ADVANCED_FILTER_OPTIONS.filter(
 								(option) => option.key !== "top_speed" || canViewTraffic,
 							).map((option) => (
 								<label
 									key={option.key}
-									className="flex cursor-pointer items-center gap-2 text-sm"
+									className="flex cursor-pointer items-center gap-2 text-sm text-panel-text"
 								>
 									<Checkbox
 										checked={activeFilters.includes(option.key)}
@@ -296,45 +307,64 @@ export const UsersFilterBar: FC = () => {
 								</label>
 							))}
 						</div>
-						<div className="flex flex-col gap-3 mt-3">
+						<div className="mt-4 flex flex-col gap-3">
 							<div>
-								<p className="text-[0.875rem] font-semibold mb-1">
+								<p className="mb-1.5 text-sm font-semibold text-panel-text">
 									{t("filters.advanced.serviceLabel")}
 								</p>
 								<Select
-									value={serviceId ? String(serviceId) : ""}
-									onChange={(event) => handleServiceChange(event.target.value)}
-									portalled={false}
-									size="sm"
+									value={serviceId ? String(serviceId) : ALL_SELECT_VALUE}
+									onValueChange={handleServiceChange}
 								>
-									<option value="">{t("filters.advanced.serviceAll")}</option>
-									{serviceOptions.map((service) => (
-										<option key={service.id} value={String(service.id)}>
-											{service.name}
-										</option>
-									))}
+									<SelectTrigger className="h-9 rounded-[12px] border-panel-border bg-panel-elevated">
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value={ALL_SELECT_VALUE}>
+											<SelectItemText>
+												{t("filters.advanced.serviceAll")}
+											</SelectItemText>
+										</SelectItem>
+										{serviceOptions.map((service) => (
+											<SelectItem key={service.id} value={String(service.id)}>
+												<SelectItemText>{service.name}</SelectItemText>
+											</SelectItem>
+										))}
+									</SelectContent>
 								</Select>
 							</div>
 							{hasPrivilegedRole && (
 								<div>
-									<p className="text-[0.875rem] font-semibold mb-1">
+									<p className="mb-1.5 text-sm font-semibold text-panel-text">
 										{t("filters.advanced.adminLabel")}
 									</p>
 									<Select
-										value={ownerFilter ?? ""}
-										onChange={(event) => handleAdminChange(event.target.value)}
-										portalled={false}
-										size="sm"
+										value={ownerFilter || ALL_SELECT_VALUE}
+										onValueChange={handleAdminChange}
 									>
-										<option value="">{t("filters.advanced.adminAll")}</option>
-										<option value={userData.username}>
-											{t("filters.advanced.adminMyUsers")}
-										</option>
-										{safeAdminOptions.map((record) => (
-											<option key={record.username} value={record.username}>
-												{record.username}
-											</option>
-										))}
+										<SelectTrigger className="h-9 rounded-[12px] border-panel-border bg-panel-elevated">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											<SelectItem value={ALL_SELECT_VALUE}>
+												<SelectItemText>
+													{t("filters.advanced.adminAll")}
+												</SelectItemText>
+											</SelectItem>
+											<SelectItem value={userData.username}>
+												<SelectItemText>
+													{t("filters.advanced.adminMyUsers")}
+												</SelectItemText>
+											</SelectItem>
+											{safeAdminOptions.map((record) => (
+												<SelectItem
+													key={record.username}
+													value={record.username}
+												>
+													<SelectItemText>{record.username}</SelectItemText>
+												</SelectItem>
+											))}
+										</SelectContent>
 									</Select>
 								</div>
 							)}
@@ -356,7 +386,7 @@ export const UsersFilterBar: FC = () => {
 							disabled={!hasClearableFilters}
 							variant="ghost"
 							size="sm"
-							className="mt-3 w-full"
+							className="mt-4 w-full rounded-[12px] max-md:min-h-11"
 						>
 							{t("filters.advancedClear")}
 						</Button>
@@ -386,17 +416,13 @@ export const UsersCreateButton: FC = () => {
 	if (!showCreateButton) return null;
 
 	return (
-		<button
-			type="button"
+		<Button
 			aria-label={t("createUser")}
 			onClick={() => onCreateUser(true)}
-			className={cn(
-				buttonVariants({ size: "default" }),
-				"shrink-0 gap-2 bg-panel-accent px-4 font-semibold text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover whitespace-nowrap rb-users-create-btn",
-			)}
+			className="shrink-0 gap-2 rounded-[12px] bg-panel-accent px-4 font-semibold text-white shadow-xs whitespace-nowrap min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11 rb-users-create-btn"
 		>
 			<Plus className="size-4" />
 			{t("createUser")}
-		</button>
+		</Button>
 	);
 };

@@ -1,13 +1,6 @@
-import { GroupSelect } from "components/labels/GroupSelect";
-import { TagsSelect } from "components/labels/TagsSelect";
 import { Alert, AlertDescription } from "components/ui/alert";
 import { Badge } from "components/ui/badge";
-import { buttonVariants } from "components/ui/button";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "components/ui/collapsible";
+import { Button } from "components/ui/button";
 import { DataSizeField } from "components/ui/data-size-field";
 import { DateTimeField } from "components/ui/date-time-field";
 import { FormField } from "components/ui/form-field";
@@ -23,11 +16,10 @@ import {
 	SelectValue,
 } from "components/ui/select";
 import { Switch } from "components/ui/switch";
-import { Textarea } from "components/ui/textarea";
 import { resetStrategy } from "constants/UserSettings";
 import dayjs from "dayjs";
 import { cn } from "lib/cn";
-import { ChevronDown, LoaderCircle, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { LoaderCircle, Sparkles } from "lucide-react";
 import type { Dispatch, FC, SetStateAction } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -35,16 +27,10 @@ import type { ServiceSummary } from "types/Service";
 import type { Status } from "types/User";
 import { addQuickExpiry } from "utils/expiry";
 import { UnitInput } from "./UnitInput";
-import {
-	deriveDaysFromSeconds,
-	isDecimalDraft,
-	ON_HOLD_QUICK_DAYS,
-} from "./userDialog.helpers";
-import type {
-	AutoRenewRule,
-	FormType,
-	RuleDraft,
-} from "./userDialog.types";
+import { UserAutoRenewSection } from "./UserAutoRenewSection";
+import { UserOtherInfoSection } from "./UserOtherInfoSection";
+import { isDecimalDraft, ON_HOLD_QUICK_DAYS } from "./userDialog.helpers";
+import type { AutoRenewRule, FormType, RuleDraft } from "./userDialog.types";
 
 type QuickExpiryOption = {
 	label: string;
@@ -146,7 +132,6 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 	const { t } = useTranslation();
 	const { errors } = form.formState;
 	const hasServices = services.length > 0;
-	const dataUnit = "GB";
 	const speedUnit = "Mbps";
 	const daysUnit = t("userDialog.days");
 
@@ -198,30 +183,28 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 						{...form.register("username")}
 					/>
 					{!isEditing ? (
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="icon-sm"
 							aria-label={t("userDialog.generateUsername")}
 							title={t("userDialog.generateUsername")}
 							disabled={disabled || randomUsernameLoading}
 							onClick={onGenerateUsername}
-							className={cn(
-								buttonVariants({ variant: "ghost", size: "icon-sm" }),
-								"absolute inset-y-0.5 end-0.5",
-							)}
+							className="absolute inset-y-0.5 end-0.5 rounded-[10px]"
 						>
 							{randomUsernameLoading ? (
 								<LoaderCircle className="size-4 animate-spin" />
 							) : (
 								<Sparkles className="size-4" />
 							)}
-						</button>
+						</Button>
 					) : null}
 				</div>
 			</FormField>
 
 			{isEditing ? (
 				<FormField label={t("status")}>
-					<div className="flex h-9 items-center justify-between rounded-md border px-3">
+					<div className="flex h-9 items-center justify-between rounded-md border border-panel-border px-3">
 						<Badge variant="outline">{t(`status.${userStatus}`)}</Badge>
 						<Controller
 							name="status"
@@ -414,7 +397,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 												}))}
 											/>
 											{expireHelperText ? (
-												<p className="mt-1 text-xs text-muted-foreground">
+												<p className="mt-1 text-xs text-panel-text-muted">
 													{expireHelperText}
 												</p>
 											) : null}
@@ -429,23 +412,26 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 							/>
 						)}
 					</div>
-					<button
-						type="button"
+					<Button
+						variant={isOnHold ? "default" : "outline"}
 						disabled={disabled}
 						onClick={onToggleOnHold}
-						className={buttonVariants({
-							variant: isOnHold ? "default" : "outline",
-						})}
+						className={cn(
+							"rounded-[12px] max-md:min-h-11",
+							isOnHold &&
+								"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+						)}
 					>
 						{t("onHold.button")}
-					</button>
+					</Button>
 				</div>
 				{isOnHold ? (
 					<div className="grid grid-cols-6 gap-1 [&>button]:w-full [&>button]:px-0">
 						{ON_HOLD_QUICK_DAYS.map((days) => (
-							<button
+							<Button
 								key={days}
-								type="button"
+								variant="outline"
+								size="sm"
 								disabled={disabled}
 								onClick={() => {
 									form.setValue("expire", null);
@@ -454,10 +440,10 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 										shouldValidate: true,
 									});
 								}}
-								className={buttonVariants({ variant: "outline", size: "sm" })}
+								className="rounded-[10px] font-mono tabular-nums max-md:min-h-11"
 							>
 								{days}D
-							</button>
+							</Button>
 						))}
 					</div>
 				) : null}
@@ -511,11 +497,11 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 									>
 										<SelectItemText>{service.name}</SelectItemText>
 										{service.description ? (
-											<span className="line-clamp-2 text-xs text-muted-foreground">
+											<span className="line-clamp-2 text-xs text-panel-text-muted">
 												{service.description}
 											</span>
 										) : null}
-										<span className="text-xs text-muted-foreground">
+										<span className="text-xs text-panel-text-muted">
 											{t("userDialog.serviceSummary", {
 												hosts: service.host_count,
 												users: service.user_count,
@@ -568,7 +554,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 						name="manual_key_entry"
 						control={form.control}
 						render={({ field }) => (
-							<label className="flex items-center justify-between gap-3 text-sm">
+							<label className="flex items-center justify-between gap-3 text-sm text-panel-text">
 								<span>{t("userDialog.allowManualKeyEntry")}</span>
 								<Switch
 									checked={field.value}
@@ -592,6 +578,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 										placeholder="35e4e39c7d5c4f4b8b71558e4f37ff53"
 										maxLength={32}
 										dir="ltr"
+										className="font-mono"
 										value={field.value ?? ""}
 										disabled={disabled}
 										onChange={(event) => field.onChange(event.target.value)}
@@ -603,248 +590,24 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 				</div>
 			) : null}
 
-			<Collapsible
+			<UserAutoRenewSection
 				open={autoRenewOpen}
 				onOpenChange={onAutoRenewOpenChange}
-				className="flex flex-col gap-3 sm:col-span-2"
-			>
-				<CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium">
-					{t("autoRenew.title")}
-					{autoRenewRules.length > 0 ? (
-						<Badge variant="secondary">{autoRenewRules.length}</Badge>
-					) : null}
-					<ChevronDown
-						className={cn(
-							"size-4 transition-transform",
-							autoRenewOpen && "rotate-180",
-						)}
-					/>
-				</CollapsibleTrigger>
-				<CollapsibleContent className="flex flex-col gap-3">
-					{autoRenewRules.length === 0 && !ruleDraft ? (
-						<p className="text-sm text-muted-foreground">
-							{t("autoRenew.empty")}
-						</p>
-					) : null}
-					{autoRenewRules.map((rule, idx) => {
-						const dayText = deriveDaysFromSeconds(rule.expire);
-						return (
-							<div key={rule.id} className="flex flex-col gap-1">
-								<div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-									<span>
-										{rule.dataLimit !== null && rule.dataLimit !== undefined
-											? `${rule.dataLimit} ${dataUnit}`
-											: t("userDialog.autoRenewUnlimited")}{" "}
-										·{" "}
-										{dayText !== null
-											? `${dayText} ${daysUnit}`
-											: t("userDialog.autoRenewUnlimited")}
-									</span>
-									<div className="flex items-center">
-										<button
-											type="button"
-											aria-label={t("edit")}
-											disabled={disabled}
-											onClick={() => onStartRuleDraft(idx)}
-											className={buttonVariants({
-												variant: "ghost",
-												size: "icon-sm",
-											})}
-										>
-											<Pencil />
-										</button>
-										<button
-											type="button"
-											aria-label={t("delete")}
-											disabled={disabled}
-											onClick={() => onDeleteRule(idx)}
-											className={cn(
-												buttonVariants({ variant: "ghost", size: "icon-sm" }),
-												"text-destructive",
-											)}
-										>
-											<Trash2 />
-										</button>
-									</div>
-								</div>
-								{idx > 0 ? (
-									<p className="text-xs text-muted-foreground">
-										{t("autoRenew.queuedNote")}
-									</p>
-								) : null}
-							</div>
-						);
-					})}
+				disabled={disabled}
+				rules={autoRenewRules}
+				ruleDraft={ruleDraft}
+				setRuleDraft={setRuleDraft}
+				onStartRuleDraft={onStartRuleDraft}
+				onSaveRuleDraft={onSaveRuleDraft}
+				onDeleteRule={onDeleteRule}
+			/>
 
-					{ruleDraft ? (
-						<div className="grid grid-cols-1 gap-3 rounded-md border p-3 sm:grid-cols-2">
-							<FormField label={t("userDialog.autoRenewDataLimit")}>
-								<UnitInput
-									value={ruleDraft.data}
-									unit={dataUnit}
-									disabled={disabled}
-									onChange={(raw) => {
-										if (raw === "" || isDecimalDraft(raw)) {
-											setRuleDraft((draft) => draft && { ...draft, data: raw });
-										}
-									}}
-								/>
-							</FormField>
-							<FormField label={t("userDialog.autoRenewTimeLimit")}>
-								<UnitInput
-									value={ruleDraft.days}
-									unit={daysUnit}
-									integer
-									disabled={disabled}
-									onChange={(raw) => {
-										if (raw === "" || isDecimalDraft(raw)) {
-											setRuleDraft((draft) => draft && { ...draft, days: raw });
-										}
-									}}
-								/>
-							</FormField>
-							<div className="flex flex-wrap gap-2 sm:col-span-2">
-								<button
-									type="button"
-									disabled={disabled}
-									onClick={() =>
-										setRuleDraft(
-											(draft) =>
-												draft && {
-													...draft,
-													addRemaining: !draft.addRemaining,
-												},
-										)
-									}
-									className={buttonVariants({
-										variant: ruleDraft.addRemaining ? "default" : "outline",
-										size: "sm",
-									})}
-								>
-									{ruleDraft.addRemaining
-										? t("userDialog.nextPlanAddRemainingTraffic")
-										: t("userDialog.autoRenewResetUsage")}
-								</button>
-								<button
-									type="button"
-									disabled={disabled}
-									onClick={() =>
-										setRuleDraft(
-											(draft) =>
-												draft && {
-													...draft,
-													fireOnEither: !draft.fireOnEither,
-												},
-										)
-									}
-									className={buttonVariants({
-										variant: ruleDraft.fireOnEither ? "default" : "outline",
-										size: "sm",
-									})}
-								>
-									{t("userDialog.nextPlanFireOnEither")}
-								</button>
-							</div>
-							<div className="flex justify-end gap-2 sm:col-span-2">
-								<button
-									type="button"
-									onClick={() => setRuleDraft(null)}
-									className={buttonVariants({
-										variant: "outline",
-										size: "sm",
-									})}
-								>
-									{t("cancel")}
-								</button>
-								<button
-									type="button"
-									disabled={disabled}
-									onClick={onSaveRuleDraft}
-									className={buttonVariants({ size: "sm" })}
-								>
-									{ruleDraft.index !== null ? t("save") : t("add")}
-								</button>
-							</div>
-						</div>
-					) : (
-						<button
-							type="button"
-							disabled={disabled}
-							onClick={() => onStartRuleDraft(null)}
-							className={cn(
-								buttonVariants({ variant: "outline", size: "sm" }),
-								"self-start",
-							)}
-						>
-							<Plus />
-							{t("add")}
-						</button>
-					)}
-				</CollapsibleContent>
-			</Collapsible>
-
-			<Collapsible
+			<UserOtherInfoSection
 				open={otherInfoOpen}
 				onOpenChange={onOtherInfoOpenChange}
-				className="flex flex-col gap-3 sm:col-span-2"
-			>
-				<CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium">
-					{t("otherInfo.title")}
-					<ChevronDown
-						className={cn(
-							"size-4 transition-transform",
-							otherInfoOpen && "rotate-180",
-						)}
-					/>
-				</CollapsibleTrigger>
-				<CollapsibleContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<FormField label={t("groups.group")}>
-						<Controller
-							control={form.control}
-							name="group_id"
-							render={({ field }) => (
-								<GroupSelect
-									type="user"
-									value={field.value ?? null}
-									onChange={field.onChange}
-								/>
-							)}
-						/>
-					</FormField>
-					<FormField label={t("tags.title")}>
-						<Controller
-							control={form.control}
-							name="tags"
-							render={({ field }) => (
-								<TagsSelect
-									value={field.value ?? []}
-									onChange={field.onChange}
-									options={knownUserTags}
-								/>
-							)}
-						/>
-					</FormField>
-					<FormField
-						label={t("fields.note")}
-						className="sm:col-span-2"
-						error={errors.note?.message}
-					>
-						<Textarea {...form.register("note")} />
-					</FormField>
-					<FormField
-						label={t("fields.telegramId")}
-						error={errors.telegram_id?.message}
-					>
-						<Input dir="ltr" {...form.register("telegram_id")} />
-					</FormField>
-					<FormField
-						label={t("fields.contactNumber")}
-						error={errors.contact_number?.message}
-					>
-						<Input dir="ltr" {...form.register("contact_number")} />
-					</FormField>
-				</CollapsibleContent>
-			</Collapsible>
+				form={form}
+				knownUserTags={knownUserTags}
+			/>
 
 			{error ? (
 				<Alert variant="destructive" className="sm:col-span-2">

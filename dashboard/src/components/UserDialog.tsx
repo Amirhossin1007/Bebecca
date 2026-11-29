@@ -1,7 +1,7 @@
 import { DeleteConfirmDialog } from "components/dialogs/ConfirmDialog";
 import { userEntityPage } from "components/entityPage/EntityOverviews";
 import { Alert, AlertDescription } from "components/ui/alert";
-import { buttonVariants } from "components/ui/button";
+import { Button } from "components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -11,7 +11,6 @@ import {
 	DialogTitle,
 } from "components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "components/ui/tabs";
-import { cn } from "lib/cn";
 import { Ban, Check, Pencil, RotateCcw, Trash2, UserPlus } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
@@ -42,14 +41,14 @@ export const UserDialog: FC<UserDialogProps> = () => {
 		>
 			<DialogContent
 				dir={dialog.isRTL ? "rtl" : "ltr"}
-				className="flex max-h-[min(640px,calc(100dvh-10rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl max-md:inset-x-3 max-md:w-auto max-md:top-[4.5rem] max-md:bottom-24 max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0"
+				className="flex max-h-[min(640px,calc(100dvh-10rem))] flex-col gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-xl max-md:inset-x-3 max-md:top-[4.5rem] max-md:bottom-24 max-md:w-auto max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0"
 			>
 				<form
 					onSubmit={dialog.form.handleSubmit(dialog.submit)}
 					className="flex min-h-0 flex-1 flex-col"
 				>
-					<DialogHeader className="flex-row items-center gap-3 border-b px-5 py-3.5 pe-12 text-start sm:text-start">
-						<div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+					<DialogHeader className="flex-row items-center gap-3 border-b border-panel-border px-5 py-3.5 pe-12 text-start sm:text-start">
+						<div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-panel-accent text-white">
 							{dialog.isEditing ? (
 								<Pencil className="size-4" />
 							) : (
@@ -77,7 +76,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 						className="flex min-h-0 flex-1 flex-col"
 					>
 						{dialog.isEditing ? (
-							<div className="border-b px-5 pt-2.5 pb-2.5">
+							<div className="border-b border-panel-border px-5 pt-2.5 pb-2.5">
 								<TabsList className="w-full">
 									<TabsTrigger value="details">{t("details")}</TabsTrigger>
 									{dialog.canViewTraffic ? (
@@ -200,7 +199,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 						</div>
 					</Tabs>
 
-					<DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t px-5 py-3">
+					<DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border px-5 py-3">
 						<div className="flex flex-wrap items-center gap-1.5">
 							{dialog.isEditing && dialog.canDeleteUsersVisible ? (
 								<DeleteConfirmDialog
@@ -210,59 +209,59 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									loading={dialog.deleteLoading}
 									onConfirm={dialog.handleDeleteUser}
 								>
-									<button
-										type="button"
+									<Button
+										variant="ghost"
+										size="icon-sm"
 										aria-label={t("delete")}
 										disabled={dialog.disabled}
-										className={buttonVariants({
-											variant: "ghost",
-											size: "icon-sm",
-										})}
+										className="rounded-[10px] max-md:size-11"
 									>
 										<Trash2 className="text-destructive" />
-									</button>
+									</Button>
 								</DeleteConfirmDialog>
 							) : null}
 							{dialog.isEditing && dialog.canResetUsageVisible ? (
-								<button
-									type="button"
+								<Button
+									variant="ghost"
+									size="sm"
 									onClick={dialog.handleResetUsage}
-									className={buttonVariants({ variant: "ghost", size: "sm" })}
+									className="rounded-[10px] max-md:min-h-11"
 								>
 									<RotateCcw />
 									{t("userDialog.resetUsage")}
-								</button>
+								</Button>
 							) : null}
 							{dialog.isEditing && dialog.canRevokeSubscriptionVisible ? (
-								<button
-									type="button"
+								<Button
+									variant="ghost"
+									size="sm"
 									onClick={dialog.handleRevokeSubscription}
-									className={buttonVariants({ variant: "ghost", size: "sm" })}
+									className="rounded-[10px] max-md:min-h-11"
 								>
 									<Ban />
 									{t("userDialog.revokeSubscription")}
-								</button>
+								</Button>
 							) : null}
 						</div>
 
-						<button
+						<Button
 							type="submit"
+							size="sm"
 							disabled={dialog.submitDisabled}
-							className={cn(buttonVariants({ size: "sm" }), "ms-auto")}
+							loading={dialog.loading}
+							className="ms-auto rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
 						>
 							{dialog.submitStatus === "success" ? (
 								<>
 									<Check />
 									{t("userDialog.submitSuccess")}
 								</>
-							) : dialog.loading ? (
-								t("loading")
 							) : dialog.isEditing ? (
 								t("userDialog.editUser")
 							) : (
 								t("createUser")
 							)}
-						</button>
+						</Button>
 					</DialogFooter>
 				</form>
 			</DialogContent>

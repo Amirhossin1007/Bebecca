@@ -1,5 +1,5 @@
 import { Badge } from "components/ui/badge";
-import { buttonVariants } from "components/ui/button";
+import { Button } from "components/ui/button";
 import { Check, Copy, QrCode } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,46 +31,54 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-col gap-2">
-				<span className="text-sm font-medium">
+				<span className="text-sm font-medium text-panel-text">
 					{t("userDialog.links.subscription")}
 				</span>
 				{subscriptionLinks.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
+					<p className="text-sm text-panel-text-muted">
 						{t("userDialog.links.noSubscription")}
 					</p>
 				) : (
 					subscriptionLinks.map((item) => (
 						<div
 							key={item.key}
-							className="flex items-center justify-between gap-2 rounded-md border px-3 py-2"
+							className="flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-elevated/40 px-3 py-2"
 						>
 							<div className="flex min-w-0 items-center gap-2">
-								<span className="truncate text-sm">{item.label}</span>
+								<span className="truncate text-sm text-panel-text">
+									{item.label}
+								</span>
 								{item.key === "key" ? (
 									<Badge variant="secondary">
 										{t("userDialog.links.recommended")}
 									</Badge>
 								) : null}
 							</div>
-							<div className="flex shrink-0 items-center">
-								<button
-									type="button"
+							<div className="flex shrink-0 items-center gap-0.5">
+								<Button
+									variant="ghost"
+									size="icon-sm"
 									aria-label={t("a11y.copySubscriptionLink")}
 									title={copiedKey === item.key ? t("copied") : t("copy")}
 									onClick={() => onCopy(item.key, item.url)}
-									className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+									className="rounded-[10px] max-md:size-11"
 								>
-									{copiedKey === item.key ? <Check /> : <Copy />}
-								</button>
-								<button
-									type="button"
+									{copiedKey === item.key ? (
+										<Check className="text-emerald-500" />
+									) : (
+										<Copy />
+									)}
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon-sm"
 									aria-label={t("a11y.subscriptionQr")}
 									title={t("userDialog.links.qr")}
 									onClick={() => onOpenQr([], item.url)}
-									className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+									className="rounded-[10px] max-md:size-11"
 								>
 									<QrCode />
-								</button>
+								</Button>
 							</div>
 						</div>
 					))
@@ -79,59 +87,70 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 
 			<div className="flex flex-col gap-2">
 				<div className="flex items-center justify-between gap-2">
-					<span className="text-sm font-medium">
+					<span className="text-sm font-medium text-panel-text">
 						{t("userDialog.links.configs")}
 					</span>
 					{configItems.length > 0 ? (
-						<button
-							type="button"
+						<Button
+							variant="outline"
+							size="sm"
 							onClick={() => onCopy("all", configLinksText)}
-							className={buttonVariants({ variant: "outline", size: "sm" })}
+							className="rounded-[12px]"
 						>
-							{copiedKey === "all" ? <Check /> : <Copy />}
+							{copiedKey === "all" ? (
+								<Check className="text-emerald-500" />
+							) : (
+								<Copy />
+							)}
 							{copiedKey === "all"
 								? t("copied")
 								: t("userDialog.links.copyAllConfigs")}
-						</button>
+						</Button>
 					) : null}
 				</div>
 				{configItems.length === 0 ? (
-					<p className="text-sm text-muted-foreground">
+					<p className="text-sm text-panel-text-muted">
 						{t("userDialog.links.noConfigs")}
 					</p>
 				) : (
 					configItems.map((item, index) => (
 						<div
 							key={`${item.link}-${index}`}
-							className="flex items-center justify-between gap-2 rounded-md border px-3 py-2"
+							className="flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-elevated/40 px-3 py-2"
 						>
 							<span
 								dir="ltr"
-								className="min-w-0 flex-1 truncate text-start text-sm"
+								className="min-w-0 flex-1 truncate text-start text-sm text-panel-text [unicode-bidi:isolate]"
 							>
 								{item.label}
 							</span>
-							<div className="flex shrink-0 items-center">
-								<button
-									type="button"
+							<div className="flex shrink-0 items-center gap-0.5">
+								<Button
+									variant="ghost"
+									size="icon-sm"
 									aria-label={t("a11y.copyConfig")}
 									title={
 										copiedKey === `config-${index}` ? t("copied") : t("copy")
 									}
 									onClick={() => onCopy(`config-${index}`, item.link)}
-									className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+									className="rounded-[10px] max-md:size-11"
 								>
-									{copiedKey === `config-${index}` ? <Check /> : <Copy />}
-								</button>
-								<button
-									type="button"
+									{copiedKey === `config-${index}` ? (
+										<Check className="text-emerald-500" />
+									) : (
+										<Copy />
+									)}
+								</Button>
+								<Button
+									variant="ghost"
+									size="icon-sm"
 									aria-label={t("a11y.configQr")}
 									title={t("userDialog.links.qr")}
 									onClick={() => onOpenQr([item.link], null)}
-									className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+									className="rounded-[10px] max-md:size-11"
 								>
 									<QrCode />
-								</button>
+								</Button>
 							</div>
 						</div>
 					))

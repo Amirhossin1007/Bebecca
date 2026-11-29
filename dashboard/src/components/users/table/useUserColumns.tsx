@@ -69,8 +69,8 @@ export const useUserColumns = ({
 				mobilePriority: 0,
 				mobileMetaLabel: t("username"),
 				cell: (user) => (
-					<div className="flex flex-col gap-0.5 min-w-0! items-start">
-						<div className="flex flex-row items-center gap-1.5 min-w-0! max-w-full">
+					<div className="flex min-w-0 flex-col items-start gap-0.5">
+						<div className="flex max-w-full min-w-0 flex-row items-center gap-1.5">
 							<MobileUserOnlineDot user={user} />
 							<p
 								dir="ltr"
@@ -78,7 +78,7 @@ export const useUserColumns = ({
 									canOpenUserDialog
 										? "min-[769px]:hover:text-panel-accent"
 										: "",
-									"font-semibold truncate max-w-full min-w-0! text-panel-text [unicode-bidi:isolate]",
+									"max-w-full min-w-0 truncate font-semibold text-panel-text [unicode-bidi:isolate]",
 								)}
 							>
 								{formatUsernamePreview(user.username)}
@@ -91,7 +91,7 @@ export const useUserColumns = ({
 									USER_STATUS_TEXT_COLORS[user.status] ??
 									"var(--rb-panel-text)",
 							}}
-							className="text-[0.75rem] font-semibold capitalize rb-user-card-status"
+							className="text-xs font-semibold capitalize rb-user-card-status"
 						>
 							{t(`status.${user.status}`)}
 						</p>
@@ -110,7 +110,10 @@ export const useUserColumns = ({
 				cellAlign: "start",
 				mobileVisible: false,
 				cell: (user) => (
-					<p dir="ltr" className="text-[0.875rem] text-panel-text font-mono">
+					<p
+						dir="ltr"
+						className="font-mono text-sm tabular-nums text-panel-text [unicode-bidi:isolate]"
+					>
 						{user.id}
 					</p>
 				),
@@ -133,7 +136,7 @@ export const useUserColumns = ({
 							color:
 								USER_STATUS_TEXT_COLORS[user.status] ?? "var(--rb-panel-text)",
 						}}
-						className="text-[0.875rem] font-semibold capitalize"
+						className="text-sm font-semibold capitalize"
 					>
 						{t(`status.${user.status}`)}
 					</p>
@@ -156,7 +159,7 @@ export const useUserColumns = ({
 				cell: (user) => (
 					<p
 						className={cn(
-							"text-[0.875rem] truncate max-w-full",
+							"max-w-full truncate text-sm",
 							user.service_name ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
@@ -181,7 +184,7 @@ export const useUserColumns = ({
 				cell: (user) => (
 					<p
 						className={cn(
-							"text-[0.875rem] truncate max-w-full",
+							"max-w-full truncate text-sm",
 							user.group ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
@@ -267,10 +270,10 @@ export const useUserColumns = ({
 						<p
 							dir="ltr"
 							className={cn(
-								"leading-[1] font-mono tabular-nums [unicode-bidi:isolate] text-start",
+								"text-start font-mono leading-none tabular-nums [unicode-bidi:isolate]",
 								!user.data_limit
-									? "text-[1.25rem] font-semibold text-panel-text-muted"
-									: "text-[0.875rem] text-panel-text",
+									? "text-xl font-semibold text-panel-text-muted"
+									: "text-sm text-panel-text",
 							)}
 						>
 							{!user.data_limit ? (

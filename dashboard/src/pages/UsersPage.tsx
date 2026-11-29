@@ -60,15 +60,15 @@ export const UsersPage: FC = () => {
 		return (
 			<div
 				dir={isRTL ? "rtl" : "ltr"}
-				className="flex flex-col gap-5 items-stretch"
+				className="flex flex-col items-stretch gap-5"
 			>
 				<PageHeader title={t("users")} />
-				<div className="flex-col flex items-center border border-panel-border! rounded-[8px] justify-center min-h-[420px] px-6 py-10 text-center">
-					<Lock className="h-12 w-12 text-red-400 mb-5" />
-					<p className="text-[1.25rem] font-bold mb-2">
+				<div className="flex min-h-[420px] flex-col items-center justify-center rounded-[20px] border border-panel-border bg-panel-surface px-6 py-10 text-center">
+					<Lock className="mb-5 size-12 text-destructive" />
+					<p className="mb-2 text-xl font-bold text-panel-text">
 						{t("usersTable.adminDisabledTitle")}
 					</p>
-					<p className="text-panel-text-secondary max-w-[520px]">
+					<p className="max-w-[520px] text-panel-text-secondary">
 						{userData.disabled_reason ||
 							t("usersTable.adminDisabledDescription")}
 					</p>
@@ -80,7 +80,7 @@ export const UsersPage: FC = () => {
 	return (
 		<div
 			dir={isRTL ? "rtl" : "ltr"}
-			className="flex flex-col gap-4 items-stretch rb-users-section"
+			className="flex flex-col items-stretch gap-4 rb-users-section"
 		>
 			<UsersTable
 				toolbar={<UsersFilterBar />}

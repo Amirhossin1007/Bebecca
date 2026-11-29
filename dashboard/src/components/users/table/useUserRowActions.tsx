@@ -1,4 +1,5 @@
 import type { DataTableRowAction } from "components/ui";
+import { getApiErrorMessage } from "components/users/apiError";
 import { useDashboard } from "contexts/DashboardContext";
 import {
 	Ban,
@@ -27,7 +28,6 @@ import {
 } from "utils/adminTraffic";
 import { copyTextToClipboard } from "utils/clipboard";
 import { generateUserLinks } from "utils/userLinks";
-import { getApiErrorMessage } from "./UserTableCells";
 import {
 	deduplicateUserIPRecords,
 	formatUserIPRecords,
@@ -282,7 +282,7 @@ export const useUserRowActions = ({
 			{
 				id: "get-ips",
 				label: t("usersTable.getIps"),
-				icon: <Globe className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <Globe className="size-4 md:size-5" />,
 				disabled: contextAction === "ips",
 				onClick: () => handleGetIPs(user),
 			},
@@ -301,7 +301,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "usage-history",
 				label: t("usersTable.usageHistory"),
-				icon: <ChartColumn className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <ChartColumn className="size-4 md:size-5" />,
 				onClick: () => onEditingUser(user, 1),
 			});
 		}
@@ -314,7 +314,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "disable",
 				label: t("usersTable.disableUser"),
-				icon: <Ban className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <Ban className="size-4 md:size-5" />,
 				disabled: contextAction === "disable",
 				onClick: () => handleDisableUser(user),
 			});
@@ -328,7 +328,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "enable",
 				label: t("usersTable.enableUser"),
-				icon: <Check className="w-[16px]" />,
+				icon: <Check className="size-4" />,
 				disabled: contextAction === "enable",
 				onClick: () => handleEnableUser(user),
 			});
@@ -338,7 +338,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "reset",
 				label: t("usersTable.resetUsage"),
-				icon: <RefreshCw className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <RefreshCw className="size-4 md:size-5" />,
 				disabled: contextAction === "reset",
 				onClick: () => handleResetUsage(user),
 			});
@@ -348,7 +348,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "revoke",
 				label: t("usersTable.revokeSub"),
-				icon: <Unlink className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <Unlink className="size-4 md:size-5" />,
 				disabled: contextAction === "revoke",
 				onClick: () => handleRevokeSub(user),
 			});
@@ -358,7 +358,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "add-traffic",
 				label: t("services.userActions.traffic.add"),
-				icon: <CirclePlus className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <CirclePlus className="size-4 md:size-5" />,
 				onClick: () => setTrafficUser(user),
 			});
 		}
@@ -367,7 +367,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "set-data-limit",
 				label: t("usersTable.setDataLimit"),
-				icon: <Database className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <Database className="size-4 md:size-5" />,
 				onClick: () =>
 					useDashboard.setState({
 						quickEditUser: { user, field: "data_limit" },
@@ -384,7 +384,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "extend-expire",
 				label: t("usersTable.add30Days"),
-				icon: <Clock className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <Clock className="size-4 md:size-5" />,
 				disabled: contextAction === "expire",
 				onClick: () => handleExtendExpire(user, 30),
 			});
@@ -394,7 +394,7 @@ export const useUserRowActions = ({
 			actions.push({
 				id: "set-expiry",
 				label: t("usersTable.setExpiry"),
-				icon: <CalendarDays className="w-4 md:w-5 h-4 md:h-5" />,
+				icon: <CalendarDays className="size-4 md:size-5" />,
 				onClick: () =>
 					useDashboard.setState({
 						quickEditUser: { user, field: "expire" },

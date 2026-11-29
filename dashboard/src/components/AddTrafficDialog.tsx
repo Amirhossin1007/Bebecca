@@ -1,4 +1,4 @@
-import { buttonVariants } from "components/ui/button";
+import { Button } from "components/ui/button";
 import { DataSizeField } from "components/ui/data-size-field";
 import {
 	Dialog,
@@ -73,7 +73,7 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 				if (!open && !busy) finish();
 			}}
 		>
-			<DialogContent className="flex flex-col gap-4 p-5 sm:max-w-sm">
+			<DialogContent className="flex flex-col gap-4 rounded-[20px] p-5 sm:max-w-sm">
 				<DialogHeader className="text-start">
 					<DialogTitle>{t("services.userActions.traffic.add")}</DialogTitle>
 					<DialogDescription>{description}</DialogDescription>
@@ -82,24 +82,24 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 				{view === "presets" ? (
 					<div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
 						{TRAFFIC_PRESETS_GB.map((gb) => (
-							<button
+							<Button
 								key={gb}
-								type="button"
+								variant="outline"
 								disabled={busy}
 								onClick={() => void apply(gb * GB_IN_BYTES)}
-								className={buttonVariants({ variant: "outline" })}
+								className="rounded-[12px] font-mono tabular-nums max-md:min-h-11"
 							>
 								{PRESET_LABELS[gb]}
-							</button>
+							</Button>
 						))}
-						<button
-							type="button"
+						<Button
+							variant="outline"
 							disabled={busy}
 							onClick={() => setView("custom")}
-							className={buttonVariants({ variant: "outline" })}
+							className="rounded-[12px] max-md:min-h-11"
 						>
 							{t("addTraffic.custom")}
-						</button>
+						</Button>
 					</div>
 				) : (
 					<div className="flex flex-col gap-2">
@@ -111,24 +111,26 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 							disabled={busy}
 						/>
 						<DialogFooter className="flex-row items-center justify-between gap-2 pt-2">
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="sm"
 								disabled={busy}
 								onClick={() => setView("presets")}
-								className={buttonVariants({ variant: "ghost", size: "sm" })}
+								className="rounded-[12px] max-md:min-h-11"
 							>
 								{t("addTraffic.back")}
-							</button>
-							<button
-								type="button"
+							</Button>
+							<Button
+								size="sm"
 								disabled={busy || !(Number(amountGb) > 0)}
+								loading={busy}
 								onClick={() =>
 									void apply(Math.round(Number(amountGb) * GB_IN_BYTES))
 								}
-								className={buttonVariants({ size: "sm" })}
+								className="rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
 							>
 								{t("add")}
-							</button>
+							</Button>
 						</DialogFooter>
 					</div>
 				)}

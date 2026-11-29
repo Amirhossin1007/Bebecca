@@ -13,11 +13,7 @@ import {
 	AdminTrafficLimitMode,
 	UserPermissionToggle,
 } from "types/Admin";
-import type {
-	UserCreate,
-	UserCreateWithService,
-	UserListItem,
-} from "types/User";
+import type { UserListItem } from "types/User";
 import {
 	canDeleteUserByTrafficCap,
 	canViewUserTraffic,
@@ -30,11 +26,15 @@ import {
 	BYTES_PER_GB,
 	formatUserToForm,
 	getDefaultUserFormValues,
-	gigabytesToBytes,
 	parseDecimalInput,
 	SUCCESS_CLOSE_DELAY_MS,
 } from "./userDialog.helpers";
 import { buildUserDialogSchema } from "./userDialog.schema";
+import {
+	buildCreateUserPayload,
+	buildEditUserPayload,
+	validateUserDialogLimits,
+} from "./userDialog.submit";
 import type { FormType } from "./userDialog.types";
 import { useUserDialogAutoRenew } from "./useUserDialogAutoRenew";
 import { useUserDialogLinks } from "./useUserDialogLinks";
@@ -356,163 +356,23 @@ export const useUserDialogForm = () => {
 			return;
 		}
 
-		const {
-			service_id: _serviceId,
-			next_plan_enabled,
-			next_plan_data_limit,
-			next_plan_expire,
-			next_plan_add_remaining_traffic,
-			next_plan_fire_on_either,
-			flow: _flow,
-			status,
-			data_limit,
-			data_limit_reset_strategy,
-			on_hold_expire_duration,
-			ip_limit,
-			speed_limit,
-			credential_key,
-			manual_key_entry,
-			...rest
-		} = values;
-
-		const maxDataLimitPerUser =
-			userData?.permissions?.users?.max_data_limit_per_user;
-		const allowUnlimitedData =
-			hasFullAccess ||
-			Boolean(
-				userData?.permissions?.users?.[UserPermissionToggle.AllowUnlimitedData],
-			);
-		const dataLimitBytes = data_limit || 0;
-		const setDataLimitError = (message: string) => {
-			form.setError("data_limit", { type: "manual", message });
-			failSubmit(message);
-		};
-
-		if (isCreatedTrafficScope && dataLimitBytes <= 0) {
-			setDataLimitError(t("userDialog.createdTrafficUnlimitedNotAllowed"));
+		const limitFailure = validateUserDialogLimits({
+			values,
+			userData,
+			hasFullAccess,
+			isCreatedTrafficScope,
+			isEditing,
+			editingUser: editingUser ?? null,
+			t,
+		});
+		if (limitFailure) {
+			form.setError(limitFailure.field, {
+				type: "manual",
+				message: limitFailure.message,
+			});
+			failSubmit(limitFailure.message);
 			return;
 		}
-		if (isCreatedTrafficScope && isEditing && editingUser) {
-			const usedTraffic = Math.max(0, editingUser.used_traffic ?? 0);
-			if (dataLimitBytes > 0 && dataLimitBytes < usedTraffic) {
-				setDataLimitError(
-					t("userDialog.dataLimitBelowUsedTraffic", {
-						used: formatBytes(usedTraffic, 2),
-					}),
-				);
-				return;
-			}
-		}
-		if (maxDataLimitPerUser !== null && maxDataLimitPerUser !== undefined) {
-			if (dataLimitBytes === 0 && !allowUnlimitedData) {
-				setDataLimitError(
-					t("userDialog.unlimitedNotAllowed", {
-						max: (maxDataLimitPerUser / BYTES_PER_GB).toFixed(2),
-					}),
-				);
-				return;
-			}
-			if (dataLimitBytes > 0 && dataLimitBytes > maxDataLimitPerUser) {
-				setDataLimitError(
-					t("userDialog.dataLimitExceedsMax", {
-						original: (dataLimitBytes / BYTES_PER_GB).toFixed(2),
-						max: (maxDataLimitPerUser / BYTES_PER_GB).toFixed(2),
-					}),
-				);
-				return;
-			}
-		}
-
-		const minDataLimitPerUser =
-			userData?.permissions?.users?.min_data_limit_per_user;
-		const dataLimitUnchanged =
-			isEditing && (editingUser?.data_limit ?? 0) === dataLimitBytes;
-		if (
-			minDataLimitPerUser &&
-			dataLimitBytes > 0 &&
-			dataLimitBytes < minDataLimitPerUser &&
-			!dataLimitUnchanged
-		) {
-			setDataLimitError(
-				t("userDialog.dataLimitBelowMin", {
-					min: (minDataLimitPerUser / BYTES_PER_GB).toFixed(2),
-				}),
-			);
-			return;
-		}
-
-		const normalizedNextPlanDataLimit =
-			next_plan_enabled && next_plan_data_limit && next_plan_data_limit > 0
-				? gigabytesToBytes(Number(next_plan_data_limit))
-				: 0;
-		const setNextPlanError = (message: string) => {
-			form.setError("next_plan_data_limit", { type: "manual", message });
-			failSubmit(message);
-		};
-		if (maxDataLimitPerUser !== null && maxDataLimitPerUser !== undefined) {
-			if (
-				normalizedNextPlanDataLimit > 0 &&
-				normalizedNextPlanDataLimit > maxDataLimitPerUser
-			) {
-				setNextPlanError(
-					t("userDialog.nextPlanDataLimitExceedsMax", {
-						original: (normalizedNextPlanDataLimit / BYTES_PER_GB).toFixed(2),
-						max: (maxDataLimitPerUser / BYTES_PER_GB).toFixed(2),
-					}),
-				);
-				return;
-			}
-			if (
-				normalizedNextPlanDataLimit === 0 &&
-				next_plan_enabled &&
-				!allowUnlimitedData
-			) {
-				setNextPlanError(
-					t("userDialog.nextPlanUnlimitedNotAllowed", {
-						max: (maxDataLimitPerUser / BYTES_PER_GB).toFixed(2),
-					}),
-				);
-				return;
-			}
-		}
-
-		if (
-			minDataLimitPerUser &&
-			normalizedNextPlanDataLimit > 0 &&
-			normalizedNextPlanDataLimit < minDataLimitPerUser
-		) {
-			setNextPlanError(
-				t("userDialog.nextPlanDataLimitBelowMin", {
-					min: (minDataLimitPerUser / BYTES_PER_GB).toFixed(2),
-				}),
-			);
-			return;
-		}
-
-		const nextPlanPayload = next_plan_enabled
-			? {
-					data_limit: normalizedNextPlanDataLimit,
-					expire: next_plan_expire ?? 0,
-					add_remaining_traffic: next_plan_add_remaining_traffic,
-					fire_on_either: next_plan_fire_on_either,
-				}
-			: null;
-		const normalizedSpeedLimitKbps =
-			typeof speed_limit === "number" &&
-			Number.isFinite(speed_limit) &&
-			speed_limit > 0
-				? Math.round(speed_limit * 1000)
-				: 0;
-		const normalizedIpLimit =
-			typeof ip_limit === "number" &&
-			Number.isFinite(ip_limit) &&
-			ip_limit > 0
-				? Math.floor(ip_limit)
-				: 0;
-		const normalizedStatus =
-			status === "active" || status === "disabled" || status === "on_hold"
-				? status
-				: "active";
 
 		if (!isEditing) {
 			const createServiceId = hasPrivilegedRole
@@ -524,29 +384,11 @@ export const useUserDialogForm = () => {
 				return;
 			}
 
-			const serviceBody: UserCreateWithService = {
-				username: values.username,
-				service_id: createServiceId,
-				note: values.note,
-				telegram_id: values.telegram_id,
-				contact_number: values.contact_number,
-				group_id: values.group_id,
-				tags: values.tags,
-				status: normalizedStatus,
-				expire: values.expire,
-				data_limit: values.data_limit,
-				ip_limit: normalizedIpLimit,
-				speed_limit_kbps: normalizedSpeedLimitKbps,
-				data_limit_reset_strategy:
-					data_limit && data_limit > 0 ? data_limit_reset_strategy : "no_reset",
-				on_hold_expire_duration:
-					status === "on_hold" ? on_hold_expire_duration : null,
-			};
-			if (canSetCustomKey && manual_key_entry && credential_key) {
-				serviceBody.credential_key = credential_key;
-			}
-			if (nextPlanPayload) serviceBody.next_plans = [nextPlanPayload];
-
+			const serviceBody = buildCreateUserPayload(
+				values,
+				createServiceId,
+				canSetCustomKey,
+			);
 			createUserWithService(serviceBody)
 				.then(() => {
 					void invalidateLabels();
@@ -573,35 +415,15 @@ export const useUserDialogForm = () => {
 			return;
 		}
 
-		const body: Record<string, unknown> = {
-			...rest,
-			data_limit,
-			ip_limit: normalizedIpLimit,
-			speed_limit_kbps: normalizedSpeedLimitKbps,
-			status: normalizedStatus,
-			on_hold_expire_duration:
-				status === "on_hold" ? on_hold_expire_duration : null,
-		};
-		if (canConfigurePeriodicUsageReset) {
-			body.data_limit_reset_strategy =
-				data_limit && data_limit > 0 ? data_limit_reset_strategy : "no_reset";
-		}
-		if (canSetCustomKey && manual_key_entry && credential_key) {
-			body.credential_key = credential_key;
-		}
-		if (nextPlanPayload) {
-			body.next_plans = [nextPlanPayload];
-		} else if (!next_plan_enabled && (editingUser?.next_plans?.length ?? 0) > 0) {
-			body.next_plans = [];
-		}
-		if (
-			selectedServiceId !== editingUser?.service_id &&
-			(!requiresServiceScope || !editingUser?.service_id)
-		) {
-			body.service_id = selectedServiceId;
-		}
+		const body = buildEditUserPayload(values, {
+			selectedServiceId,
+			editingUser: editingUser ?? null,
+			canConfigurePeriodicUsageReset,
+			canSetCustomKey,
+			requiresServiceScope,
+		});
 
-		editUser(editingUser?.username, body as UserCreate)
+		editUser(editingUser?.username, body)
 			.then(() => {
 				void invalidateLabels();
 				setSubmitStatus("success");

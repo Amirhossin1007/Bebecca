@@ -1,4 +1,4 @@
-import { Button as KitButton } from "components/ui/button";
+import { Button } from "components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -152,21 +152,21 @@ export const Pagination: FC<PaginationProps> = ({
 	);
 
 	return (
-		<div className="items-center gap-2 justify-between mt-4 w-full max-w-full flex lg:gap-x-4 md:gap-x-0 md:gap-y-0 gap-y-4 md:flex-row flex-col rb-data-table-pagination">
-			<div className="order-2 md:order-1 w-full md:w-auto">
-				<div className="flex flex-row items-center gap-2 justify-center md:justify-start min-w-0!">
+		<div className="mt-4 flex w-full max-w-full flex-col items-center justify-between gap-2 gap-y-4 md:flex-row md:gap-x-0 md:gap-y-0 lg:gap-x-4 rb-data-table-pagination">
+			<div className="order-2 w-full md:order-1 md:w-auto">
+				<div className="flex min-w-0 flex-row items-center justify-center gap-2 md:justify-start">
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
-							<KitButton
+							<Button
 								size="sm"
 								variant="outline"
-								className="min-w-[104px]! md:min-w-[112px]! max-w-[104px] md:max-w-[120px] justify-between px-3"
+								className="min-w-[104px] max-w-[120px] justify-between rounded-[12px] px-3 font-mono tabular-nums max-md:min-h-11"
 							>
 								{perPageNum}
-								<ChevronDown className="w-4 h-4" />
-							</KitButton>
+								<ChevronDown className="size-4" />
+							</Button>
 						</DropdownMenuTrigger>
-						<DropdownMenuContent className="z-[1800] min-w-[104px]! md:min-w-[112px]! max-w-[104px] md:max-w-[120px] py-1 rounded-lg shadow-2xl bg-panel-surface border-panel-border! overflow-hidden">
+						<DropdownMenuContent className="z-[1800] min-w-[104px] max-w-[120px] overflow-hidden rounded-xl border-panel-border bg-panel-surface py-1 shadow-2xl">
 							{PAGE_SIZE_OPTIONS.map((option) => {
 								const isSelected = option === perPageNum;
 								return (
@@ -174,10 +174,10 @@ export const Pagination: FC<PaginationProps> = ({
 										key={option}
 										onSelect={() => handlePageSizeSelect(option)}
 										className={cn(
-											"text-[0.875rem]",
+											"text-sm font-mono tabular-nums",
 											isSelected
-												? "font-bold bg-primary-500 text-white min-[769px]:hover:bg-primary-600 focus:bg-primary-600"
-												: "font-medium bg-transparent text-inherit min-[769px]:hover:bg-panel-hover focus:bg-panel-hover",
+												? "bg-panel-accent font-bold text-white min-[769px]:hover:bg-panel-accent-hover focus:bg-panel-accent-hover focus:text-white"
+												: "bg-transparent font-medium text-panel-text min-[769px]:hover:bg-panel-elevated focus:bg-panel-elevated",
 										)}
 									>
 										{option}
@@ -186,78 +186,82 @@ export const Pagination: FC<PaginationProps> = ({
 							})}
 						</DropdownMenuContent>
 					</DropdownMenu>
-					<p className="whitespace-nowrap text-[0.875rem]">
+					<p className="whitespace-nowrap text-sm text-panel-text-secondary">
 						{t("itemsPerPage")}
 					</p>
 				</div>
 			</div>
 
 			{noPages > 1 && (
-				<div className="order-1 md:order-2 w-full md:w-auto max-w-full inline-flex items-center gap-1">
-					<KitButton
+				<div className="order-1 inline-flex w-full max-w-full items-center gap-1 md:order-2 md:w-auto">
+					<Button
 						variant="outline"
 						size="sm"
 						onClick={() => changePage(page - 1)}
 						disabled={!canPrev}
-						className="rounded-md flex-[1_1_0] md:flex-[0_0_auto] px-2 md:px-3"
+						className="flex-[1_1_0] rounded-[12px] px-2 md:flex-[0_0_auto] md:px-3 max-md:min-h-11"
 					>
 						{isRTL ? (
-							<MoveRight className="w-4 h-4" />
+							<MoveRight className="size-4" />
 						) : (
-							<MoveLeft className="w-4 h-4" />
+							<MoveLeft className="size-4" />
 						)}
 						{t("previous")}
-					</KitButton>
+					</Button>
 
 					{isCompactPagination ? (
-						<KitButton
+						<Button
 							variant="outline"
 							size="sm"
 							disabled
-							className="rounded-md flex-[0_0_auto] px-3"
+							className="flex-[0_0_auto] rounded-[12px] px-3 font-mono tabular-nums max-md:min-h-11"
 						>
 							{page + 1} / {noPages}
-						</KitButton>
+						</Button>
 					) : (
 						pages.map((pageIndex) =>
 							typeof pageIndex === "string" ? (
-								<KitButton
+								<Button
 									variant="outline"
 									size="sm"
 									key={pageIndex}
-									className="rounded-md"
+									className="rounded-[12px]"
 									disabled
 								>
 									…
-								</KitButton>
+								</Button>
 							) : (
-								<KitButton
+								<Button
 									size="sm"
 									key={pageIndex}
 									variant={pageIndex === page ? "default" : "outline"}
 									onClick={() => changePage(pageIndex)}
-									className="rounded-md"
+									className={cn(
+										"rounded-[12px] font-mono tabular-nums",
+										pageIndex === page &&
+											"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+									)}
 								>
 									{pageIndex + 1}
-								</KitButton>
+								</Button>
 							),
 						)
 					)}
 
-					<KitButton
+					<Button
 						variant="outline"
 						size="sm"
 						onClick={() => changePage(page + 1)}
 						disabled={!canNext}
-						className="rounded-md flex-[1_1_0] md:flex-[0_0_auto] px-2 md:px-3"
+						className="flex-[1_1_0] rounded-[12px] px-2 md:flex-[0_0_auto] md:px-3 max-md:min-h-11"
 					>
 						{t("next")}
 						{isRTL ? (
-							<MoveLeft className="w-4 h-4" />
+							<MoveLeft className="size-4" />
 						) : (
-							<MoveRight className="w-4 h-4" />
+							<MoveRight className="size-4" />
 						)}
-					</KitButton>
+					</Button>
 				</div>
 			)}
 		</div>

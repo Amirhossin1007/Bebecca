@@ -1,6 +1,13 @@
-import { AppDialog } from "components/dialogs/AppDialog";
 import { Icon } from "components/Icon";
 import { Button } from "components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "components/ui/dialog";
 import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
 import { RefreshCw } from "lucide-react";
@@ -54,25 +61,45 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 	};
 
 	return (
-		<AppDialog
+		<Dialog
 			open={Boolean(user)}
-			onClose={onClose}
-			size="sm"
-			title={
-				<Icon color="blue">
-					<RefreshCw className="w-5 h-5" />
-				</Icon>
-			}
-			contentProps={{ className: "mx-3" }}
-			headerProps={{ className: "pt-6" }}
-			footerProps={{ className: "flex" }}
-			footer={
-				<>
+			onOpenChange={(open) => {
+				if (!open && !loading) onClose();
+			}}
+		>
+			<DialogContent className="mx-3 sm:max-w-md max-h-[calc(100dvh-2rem)] flex flex-col gap-0 overflow-hidden p-0 rounded-[20px]">
+				<DialogHeader className="px-5 pt-6 pb-2 text-start">
+					<DialogTitle className="flex items-center gap-3">
+						<Icon color="blue">
+							<RefreshCw className="size-5" />
+						</Icon>
+						<span className="text-lg font-semibold text-panel-text">
+							{t(isRevoke ? "revokeUserSub.title" : "resetUserUsage.title")}
+						</span>
+					</DialogTitle>
+					{user && (
+						<DialogDescription className="pt-1 text-sm text-panel-text-secondary">
+							<Trans components={{ b: <b /> }}>
+								{t(
+									isRevoke
+										? "revokeUserSub.prompt"
+										: "resetUserUsage.prompt",
+									{
+										username: user.username,
+									},
+								)}
+							</Trans>
+						</DialogDescription>
+					)}
+				</DialogHeader>
+
+				<DialogFooter className="flex flex-row gap-2 px-5 py-4">
 					<Button
 						onClick={onClose}
+						disabled={loading}
 						variant="outline"
 						size="sm"
-						className="flex-1"
+						className="flex-1 rounded-[12px] max-md:min-h-11"
 					>
 						{t("cancel")}
 					</Button>
@@ -80,25 +107,12 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 						onClick={onSubmit}
 						size="sm"
 						loading={loading}
-						className="flex-1 bg-blue-600 text-white shadow-xs min-[769px]:hover:bg-blue-700"
+						className="flex-1 rounded-[12px] bg-panel-accent text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
 					>
 						{t(isRevoke ? "revoke" : "reset")}
 					</Button>
-				</>
-			}
-		>
-			<p className="font-semibold text-[1.125rem]">
-				{t(isRevoke ? "revokeUserSub.title" : "resetUserUsage.title")}
-			</p>
-			{user && (
-				<p className="mt-1 text-[0.875rem] dark:text-gray-400 text-gray-600">
-					<Trans components={{ b: <b /> }}>
-						{t(isRevoke ? "revokeUserSub.prompt" : "resetUserUsage.prompt", {
-							username: user.username,
-						})}
-					</Trans>
-				</p>
-			)}
-		</AppDialog>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
 	);
 };

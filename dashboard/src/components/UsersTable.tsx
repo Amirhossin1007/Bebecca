@@ -5,11 +5,6 @@ import { DataTable } from "components/ui";
 import { Button } from "components/ui/button";
 import { DataTableColumnMenu } from "components/ui/DataTableColumnMenu";
 import { toast } from "components/ui/sonner";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "components/ui/tooltip";
 import { UsersOverviewBand } from "components/users/UsersOverviewBand";
 import { useDashboard } from "contexts/DashboardContext";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
@@ -27,7 +22,6 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { fetch } from "service/http";
 import { AdminRole, AdminStatus, UserPermissionToggle } from "types/Admin";
 import type { UserListItem } from "types/User";
 import {
@@ -39,15 +33,16 @@ import {
 	nextUsersFiltersForOverview,
 	usersOverviewSelection,
 } from "utils/usersOverview";
+import { UserExpandedRow } from "./users/table/UserExpandedRow";
 import { UserIPsModal } from "./users/table/UserIPsModal";
 import {
 	toMenuItems,
 	UserRowActionButtons,
 } from "./users/table/UserRowActionButtons";
 import { UsersEmptyState } from "./users/table/UsersEmptyState";
-import { getApiErrorMessage } from "./users/table/UserTableCells";
 import { useUserColumns } from "./users/table/useUserColumns";
 import { useUserRowActions } from "./users/table/useUserRowActions";
+import { useUsersBulkActions } from "./users/table/useUsersBulkActions";
 
 type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 	toolbar?: ReactNode;
@@ -64,10 +59,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 	const usersResponse = useDashboard((state) => state.users);
 	const onEditingUser = useDashboard((state) => state.onEditingUser);
 	const loading = useDashboard((state) => state.loading);
-	const deleteUser = useDashboard((state) => state.deleteUser);
-	const resetDataUsage = useDashboard((state) => state.resetDataUsage);
-	const revokeSubscription = useDashboard((state) => state.revokeSubscription);
-	const refetchUsers = useDashboard((state) => state.refetchUsers);
 
 	const { t, i18n } = useTranslation();
 	const isDesktop = useBreakpointValue({ base: false, md: true }) ?? false;
@@ -141,18 +132,12 @@ export const UsersTable: FC<UsersTableProps> = ({
 
 	const [expandedUsername, setExpandedUsername] = useState<string | null>(null);
 	const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
-	const [bulkAction, setBulkAction] = useState<string | null>(null);
-	const [isBulkResetOpen, setIsBulkResetOpen] = useState(false);
 	const [userPendingDelete, setUserPendingDelete] =
 		useState<UserListItem | null>(null);
 
-	const visibleUsernames = useMemo(
-		() => usersResponse.users.map((user) => user.username),
-		[usersResponse.users],
-	);
 	const visibleUsernameSet = useMemo(
-		() => new Set(visibleUsernames),
-		[visibleUsernames],
+		() => new Set(usersResponse.users.map((user) => user.username)),
+		[usersResponse.users],
 	);
 	const selectedUsernameSet = useMemo(
 		() => new Set(selectedUsernames),
@@ -164,9 +149,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 				selectedUsernameSet.has(user.username),
 			),
 		[usersResponse.users, selectedUsernameSet],
-	);
-	const selectedUsersManagementLocked = selectedUsers.some((user) =>
-		isUserManagementLocked(userData, user.service_id),
 	);
 
 	useEffect(() => {
@@ -209,89 +191,12 @@ export const UsersTable: FC<UsersTableProps> = ({
 		onRequestDelete: setUserPendingDelete,
 	});
 
-	const runBulkUserAction = async (
-		action: string,
-		users: UserListItem[],
-		handler: (user: UserListItem) => Promise<unknown>,
-		successLabel: string,
-	) => {
-		if (!users.length || bulkAction) return;
-		setBulkAction(action);
-		try {
-			await Promise.all(users.map((user) => handler(user)));
-			notify(successLabel, "success", {
-				description: t("usersTable.bulkActionCount", {
-					count: users.length,
-				}),
-			});
-			setSelectedUsernames([]);
-			refetchUsers(true);
-		} catch (error) {
-			notify(getApiErrorMessage(error, t("error")), "error");
-		} finally {
-			setBulkAction(null);
-		}
-	};
-
-	const bulkDisableTargets = selectedUsers.filter(
-		(user) => user.status !== "disabled",
-	);
-	const bulkEnableTargets = selectedUsers.filter(
-		(user) => user.status === "disabled",
-	);
-	const bulkDeleteTargets = selectedUsers.filter((user) =>
-		canDeleteUserByTrafficCap(userData, user),
-	);
-
-	const handleBulkDisable = () =>
-		runBulkUserAction(
-			"disable",
-			bulkDisableTargets,
-			(user) =>
-				fetch(`/v2/users/${encodeURIComponent(user.username)}`, {
-					method: "PUT",
-					body: { status: "disabled" },
-				}),
-			t("usersTable.disableUser"),
-		);
-
-	const handleBulkEnable = () =>
-		runBulkUserAction(
-			"enable",
-			bulkEnableTargets,
-			(user) =>
-				fetch(`/v2/users/${encodeURIComponent(user.username)}`, {
-					method: "PUT",
-					body: { status: "active" },
-				}),
-			t("usersTable.enableUser"),
-		);
-
-	const handleBulkReset = async () => {
-		await runBulkUserAction(
-			"reset",
-			selectedUsers,
-			(user) => resetDataUsage(user),
-			t("usersTable.resetUsage"),
-		);
-		setIsBulkResetOpen(false);
-	};
-
-	const handleBulkRevoke = () =>
-		runBulkUserAction(
-			"revoke",
-			selectedUsers,
-			(user) => revokeSubscription(user),
-			t("usersTable.revokeSub"),
-		);
-
-	const handleBulkDelete = () =>
-		runBulkUserAction(
-			"delete",
-			bulkDeleteTargets,
-			(user) => deleteUser(user),
-			t("deleteUser.title"),
-		);
+	const bulk = useUsersBulkActions({
+		selectedUsers,
+		userData,
+		notify,
+		onClearSelection: () => setSelectedUsernames([]),
+	});
 
 	const userColumns = useUserColumns({
 		canOpenUserDialog,
@@ -317,96 +222,13 @@ export const UsersTable: FC<UsersTableProps> = ({
 			: (usersResponse.active_total ?? statusBreakdown.active ?? 0);
 	const usageForSummary = canViewTraffic ? filteredUsageTotal : null;
 
-	const renderExpandedUser = (user: UserListItem) => {
-		const detailColumns = userColumns.filter(
-			(column) => column.id !== "username" && column.mobileVisible !== false,
-		);
-		const availableActions = toMenuItems(getUserRowActions(user), user);
-		const expandedActions = [
-			user.status === "disabled" ? "enable" : "disable",
-			"revoke",
-			"reset",
-			"get-ips",
-		].flatMap((id) => {
-			const action = availableActions.find((item) => item.id === id);
-			return action ? [action] : [];
-		});
-
-		return (
-			<div className="rb-resource-expanded">
-				<div data-density="compact" className="rb-resource-details">
-					<div className="rb-resource-meta">
-						<span className="text-panel-text-muted">{t("username")}</span>
-						<p
-							dir="ltr"
-							className="text-panel-text min-w-0! [unicode-bidi:isolate] rb-resource-meta-value"
-						>
-							{user.username}
-						</p>
-					</div>
-					{detailColumns.map((column) => (
-						<div key={column.id} className="rb-resource-meta">
-							<span className="text-panel-text-muted">
-								{column.mobileMetaLabel ?? column.mobileLabel ?? column.header}
-							</span>
-							<div className="text-panel-text min-w-0! rb-resource-meta-value">
-								{column.mobileDetailCell?.(user) ?? column.cell?.(user)}
-							</div>
-						</div>
-					))}
-				</div>
-				<div
-					onClick={(event) => event.stopPropagation()}
-					className="flex items-center justify-end gap-1 flex-wrap rb-resource-expanded-actions"
-				>
-					<div className="flex flex-row items-center gap-1 rb-expanded-user-actions">
-						{expandedActions.map((action) => (
-							<Tooltip key={action.id}>
-								<TooltipTrigger asChild>
-									<span>
-										<Button
-											aria-label={String(action.label)}
-											disabled={action.disabled}
-											onClick={() => action.onClick?.()}
-											variant="ghost"
-											size="sm"
-											className="size-8 p-0 min-w-[30px]! h-[30px]"
-										>
-											{action.icon}
-										</Button>
-									</span>
-								</TooltipTrigger>
-								<TooltipContent>{action.label}</TooltipContent>
-							</Tooltip>
-						))}
-					</div>
-					<UserRowActionButtons
-						user={user}
-						isRTL={isRTL}
-						onEdit={
-							canOpenUserDialog &&
-							!isUserManagementLocked(userData, user.service_id)
-								? () => onEditingUser(user)
-								: undefined
-						}
-						onDelete={
-							canDeleteUserActions && canDeleteUserByTrafficCap(userData, user)
-								? () => handleDeleteUser(user)
-								: undefined
-						}
-					/>
-				</div>
-			</div>
-		);
-	};
-
 	return (
 		<div
 			dir={isRTL ? "rtl" : "ltr"}
 			data-dir={isRTL ? "rtl" : "ltr"}
 			{...props}
 			className={cn(
-				"flex flex-col gap-4 items-stretch",
+				"flex flex-col items-stretch gap-4",
 				selectedUsers.length > 0 ? "pb-32 md:pb-24" : "pb-0",
 			)}
 		>
@@ -422,7 +244,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				}
 			/>
 
-			<div className="border border-panel-border! bg-panel-surface rounded-xl overflow-hidden rb-users-header-card">
+			<div className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface rb-users-header-card">
 				<UsersOverviewBand
 					bare
 					selection={usersOverviewSelection(filters)}
@@ -450,12 +272,12 @@ export const UsersTable: FC<UsersTableProps> = ({
 					locale={locale}
 				/>
 
-				<div className="border-t border-panel-border! p-3 rb-users-toolbar">
-					<div className="flex-wrap flex items-center gap-2">
-						<div className="max-sm:contents sm:flex-[1_1_240px] min-w-0!">
+				<div className="border-t border-panel-border p-3 rb-users-toolbar">
+					<div className="flex flex-wrap items-center gap-2">
+						<div className="min-w-0 max-sm:contents sm:flex-[1_1_240px]">
 							{toolbar}
 						</div>
-						<div className="flex flex-row items-center gap-1 shrink-0">
+						<div className="flex shrink-0 flex-row items-center gap-1">
 							<DataTableColumnMenu
 								columns={userColumns}
 								visibility={columnVisibility}
@@ -472,7 +294,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 					aria-hidden={isAdminDisabled ? true : undefined}
 					className={cn(
 						"flex flex-col gap-3",
-						isAdminDisabled ? "[filter:blur(4px)] pointer-events-none" : "",
+						isAdminDisabled && "pointer-events-none select-none opacity-40",
 					)}
 				>
 					<DataTable
@@ -533,7 +355,30 @@ export const UsersTable: FC<UsersTableProps> = ({
 								? (user) => expandedUsername === user.username
 								: undefined
 						}
-						renderExpandedRow={isDesktop ? renderExpandedUser : undefined}
+						renderExpandedRow={
+							isDesktop
+								? (user) => (
+										<UserExpandedRow
+											user={user}
+											columns={userColumns}
+											rowActions={getUserRowActions(user)}
+											isRTL={isRTL}
+											onEdit={
+												canOpenUserDialog &&
+												!isUserManagementLocked(userData, user.service_id)
+													? () => onEditingUser(user)
+													: undefined
+											}
+											onDelete={
+												canDeleteUserActions &&
+												canDeleteUserByTrafficCap(userData, user)
+													? () => handleDeleteUser(user)
+													: undefined
+											}
+										/>
+									)
+								: undefined
+						}
 						sorting={userSorting}
 						manualSorting
 						showSortMenu={false}
@@ -545,83 +390,88 @@ export const UsersTable: FC<UsersTableProps> = ({
 							<>
 								{canToggleUserStatus && (
 									<Button
-										onClick={handleBulkDisable}
+										onClick={bulk.handleBulkDisable}
 										disabled={
-											Boolean(bulkAction) ||
-											selectedUsersManagementLocked ||
-											bulkDisableTargets.length === 0
+											Boolean(bulk.bulkAction) ||
+											bulk.selectedUsersManagementLocked ||
+											bulk.bulkDisableTargets.length === 0
 										}
 										variant="outline"
 										size="sm"
-										loading={bulkAction === "disable"}
+										loading={bulk.bulkAction === "disable"}
+										className="rounded-[12px]"
 									>
-										<Ban className="w-4 md:w-5 h-4 md:h-5" />
+										<Ban className="size-4 md:size-5" />
 										{t("usersTable.disableUser")}
 									</Button>
 								)}
 								{canToggleUserStatus && (
 									<Button
-										onClick={handleBulkEnable}
+										onClick={bulk.handleBulkEnable}
 										disabled={
-											Boolean(bulkAction) ||
-											selectedUsersManagementLocked ||
-											bulkEnableTargets.length === 0
+											Boolean(bulk.bulkAction) ||
+											bulk.selectedUsersManagementLocked ||
+											bulk.bulkEnableTargets.length === 0
 										}
 										variant="outline"
 										size="sm"
-										loading={bulkAction === "enable"}
+										loading={bulk.bulkAction === "enable"}
+										className="rounded-[12px]"
 									>
-										<Check className="w-[16px]" />
+										<Check className="size-4" />
 										{t("usersTable.enableUser")}
 									</Button>
 								)}
 								{canResetUsageActions && (
 									<Button
-										onClick={() => setIsBulkResetOpen(true)}
+										onClick={() => bulk.setIsBulkResetOpen(true)}
 										disabled={
-											Boolean(bulkAction) ||
-											selectedUsersManagementLocked ||
+											Boolean(bulk.bulkAction) ||
+											bulk.selectedUsersManagementLocked ||
 											selectedUsers.length === 0
 										}
 										variant="outline"
 										size="sm"
-										loading={bulkAction === "reset"}
+										loading={bulk.bulkAction === "reset"}
+										className="rounded-[12px]"
 									>
-										<RefreshCw className="w-4 md:w-5 h-4 md:h-5" />
+										<RefreshCw className="size-4 md:size-5" />
 										{t("usersTable.resetUsage")}
 									</Button>
 								)}
 								{canRevokeSubActions && (
 									<Button
-										onClick={handleBulkRevoke}
+										onClick={bulk.handleBulkRevoke}
 										disabled={
-											Boolean(bulkAction) ||
-											selectedUsersManagementLocked ||
+											Boolean(bulk.bulkAction) ||
+											bulk.selectedUsersManagementLocked ||
 											selectedUsers.length === 0
 										}
 										variant="outline"
 										size="sm"
-										loading={bulkAction === "revoke"}
+										loading={bulk.bulkAction === "revoke"}
+										className="rounded-[12px]"
 									>
-										<Unlink className="w-4 md:w-5 h-4 md:h-5" />
+										<Unlink className="size-4 md:size-5" />
 										{t("usersTable.revokeSub")}
 									</Button>
 								)}
 								{canDeleteUserActions && (
 									<DeleteConfirmDialog
 										description={t("usersTable.bulkDeletePrompt")}
-										onConfirm={handleBulkDelete}
+										onConfirm={bulk.handleBulkDelete}
 									>
 										<Button
 											disabled={
-												Boolean(bulkAction) || bulkDeleteTargets.length === 0
+												Boolean(bulk.bulkAction) ||
+												bulk.bulkDeleteTargets.length === 0
 											}
 											variant="outline"
 											size="sm"
-											loading={bulkAction === "delete"}
-											className="border border-destructive/50 bg-transparent text-destructive min-[769px]:hover:bg-destructive/10"
+											loading={bulk.bulkAction === "delete"}
+											className="rounded-[12px] border-destructive/50 bg-transparent text-destructive min-[769px]:hover:bg-destructive/10"
 										>
-											<Trash2 />
+											<Trash2 className="size-4" />
 											{t("delete")}
 										</Button>
 									</DeleteConfirmDialog>
@@ -635,12 +485,12 @@ export const UsersTable: FC<UsersTableProps> = ({
 					/>
 				</div>
 				{isAdminDisabled && (
-					<div className="flex-col flex absolute inset-0 items-center justify-center text-center px-6 py-8 bg-[rgba(255,_255,_255,_0.85)] dark:bg-[rgba(15,_23,_42,_0.9)] z-[overlay]">
-						<Lock className="w-16 md:w-20 h-16 md:h-20 text-red-400 mb-6" />
-						<p className="text-[1.25rem] font-bold mb-3">
+					<div className="absolute inset-0 z-[overlay] flex flex-col items-center justify-center bg-panel-main/85 px-6 py-8 text-center">
+						<Lock className="mb-6 size-16 text-destructive md:size-20" />
+						<p className="mb-3 text-xl font-bold text-panel-text">
 							{t("usersTable.adminDisabledTitle")}
 						</p>
-						<p className="max-w-[480px] text-gray-600 dark:text-gray-200">
+						<p className="max-w-[480px] text-panel-text-secondary">
 							{userData.disabled_reason ||
 								t("usersTable.adminDisabledDescription")}
 						</p>
@@ -672,15 +522,15 @@ export const UsersTable: FC<UsersTableProps> = ({
 			/>
 
 			<ConfirmDialog
-				open={isBulkResetOpen}
-				onClose={() => setIsBulkResetOpen(false)}
-				onConfirm={handleBulkReset}
+				open={bulk.isBulkResetOpen}
+				onClose={() => bulk.setIsBulkResetOpen(false)}
+				onConfirm={bulk.handleBulkReset}
 				title={t("usersTable.resetUsage")}
 				description={t("usersTable.bulkResetPrompt", {
 					count: selectedUsers.length,
 				})}
 				confirmLabel={t("reset")}
-				loading={bulkAction === "reset"}
+				loading={bulk.bulkAction === "reset"}
 				isConfirmDisabled={selectedUsers.length === 0}
 			/>
 		</div>

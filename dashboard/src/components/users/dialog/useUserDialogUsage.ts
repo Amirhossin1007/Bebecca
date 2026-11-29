@@ -57,9 +57,9 @@ export const useUserDialogUsage = ({
 					}
 					setUsage(createUsageConfig(colorMode, usageTitle, series, labels));
 				})
-				.catch((fetchError) => {
+				.catch(() => {
 					if (requestId === usageFetchSequence.current) {
-						console.error("Failed to fetch user usage:", fetchError);
+						setUsage(createUsageConfig(colorMode, usageTitle));
 					}
 				});
 		},

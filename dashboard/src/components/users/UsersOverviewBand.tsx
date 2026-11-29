@@ -74,7 +74,7 @@ const OverviewLink = ({
 		title={label}
 		onClick={onSelect}
 		className={cn(
-			"cursor-pointer text-start underline decoration-panel-text-muted/60 underline-offset-4 transition-colors min-[769px]:hover:text-panel-accent min-[769px]:hover:decoration-panel-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent rounded-sm",
+			"cursor-pointer rounded-sm text-start underline decoration-panel-text-muted/60 underline-offset-4 transition-colors min-[769px]:hover:text-panel-accent min-[769px]:hover:decoration-panel-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
 			active && "text-panel-accent decoration-panel-accent",
 			className,
 		)}
@@ -112,12 +112,12 @@ export function UsersOverviewBand({
 			className={
 				bare
 					? "grid grid-cols-2 gap-x-4 gap-y-4 p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,13rem)] md:gap-0"
-					: "grid grid-cols-2 gap-x-4 gap-y-4 rounded-xl border border-panel-border bg-panel-surface p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,13rem)] md:gap-0"
+					: "grid grid-cols-2 gap-x-4 gap-y-4 rounded-[20px] border border-panel-border bg-panel-surface p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,13rem)] md:gap-0"
 			}
 			aria-label={t("usersStatusBreakdown")}
 		>
 			<div className="order-1 col-span-1 flex flex-col justify-between gap-2 md:pe-6">
-				<span className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
+				<span className="text-[11px] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
 					{t("usersTable.total")}
 				</span>
 				<div>
@@ -125,12 +125,12 @@ export function UsersOverviewBand({
 						<OverviewLink
 							label={t("usersTable.total")}
 							onSelect={() => onSelect({ kind: "all" })}
-							className="rb-tabular text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text"
+							className="font-mono tabular-nums text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text"
 						>
 							{count(total, locale)}
 						</OverviewLink>
 						{usersLimit ? (
-							<span className="rb-tabular text-xs text-panel-text-muted">
+							<span className="font-mono tabular-nums text-xs text-panel-text-muted">
 								/ {count(usersLimit, locale)}
 							</span>
 						) : null}
@@ -143,21 +143,21 @@ export function UsersOverviewBand({
 									style={{ width: `${limitPercent}%` }}
 								/>
 							</div>
-							<p className="rb-tabular flex items-baseline gap-1 text-[0.625rem] text-panel-text-muted">
+							<p className="flex items-baseline gap-1 font-mono tabular-nums text-[10px] text-panel-text-muted">
 								<span>{percent(limitPercent, locale)}%</span>
 								<span>/</span>
 								<span>{count(usersLimit, locale)}</span>
 							</p>
 						</div>
 					) : (
-						<p className="mt-2 text-[0.625rem] text-panel-text-muted">
+						<p className="mt-2 text-[10px] text-panel-text-muted">
 							{t("users")}
 						</p>
 					)}
 				</div>
 			</div>
 
-			<div className="order-3 col-span-2 grid grid-cols-2 content-start gap-x-4 gap-y-3 border-t border-panel-border! pt-4 md:order-2 md:col-span-1 md:flex md:flex-col md:justify-between md:gap-3 md:border-s md:border-t-0 md:px-6 md:pt-0">
+			<div className="order-3 col-span-2 grid grid-cols-2 content-start gap-x-4 gap-y-3 border-t border-panel-border pt-4 md:order-2 md:col-span-1 md:flex md:flex-col md:justify-between md:gap-3 md:border-s md:border-t-0 md:px-6 md:pt-0">
 				{[
 					{
 						key: "online",
@@ -191,15 +191,15 @@ export function UsersOverviewBand({
 					>
 						<div className="flex items-center gap-1.5">
 							<span className={`size-1.5 rounded-full ${row.tone}`} />
-							<span className="text-[0.6875rem] font-medium uppercase tracking-[0.08em] text-panel-text-muted">
+							<span className="text-[11px] font-medium uppercase tracking-[0.08em] text-panel-text-muted">
 								{row.label}
 							</span>
 						</div>
 						<div className="mt-1 flex items-baseline gap-2">
-							<span className="rb-tabular text-lg font-semibold leading-none text-panel-text">
+							<span className="font-mono tabular-nums text-lg font-semibold leading-none text-panel-text">
 								{count(row.value, locale)}
 							</span>
-							<span className="rb-tabular flex items-baseline gap-1 text-[0.625rem] text-panel-text-muted">
+							<span className="flex items-baseline gap-1 font-mono tabular-nums text-[10px] text-panel-text-muted">
 								<span>
 									{percent(share(row.value, totals || total || 1), locale)}%
 								</span>
@@ -210,12 +210,12 @@ export function UsersOverviewBand({
 				))}
 			</div>
 
-			<div className="order-4 col-span-2 flex flex-col justify-center gap-2 border-t border-panel-border! pt-4 md:order-3 md:col-span-1 md:border-s md:border-t-0 md:px-6 md:pt-0">
+			<div className="order-4 col-span-2 flex flex-col justify-center gap-2 border-t border-panel-border pt-4 md:order-3 md:col-span-1 md:border-s md:border-t-0 md:px-6 md:pt-0">
 				<div className="flex items-center justify-between">
-					<span className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
+					<span className="text-[11px] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
 						{t("usersStatusBreakdown")}
 					</span>
-					<span className="rb-tabular text-[0.6875rem] text-panel-text-muted">
+					<span className="font-mono tabular-nums text-[11px] text-panel-text-muted">
 						{count(totals, locale)}
 					</span>
 				</div>
@@ -240,11 +240,11 @@ export function UsersOverviewBand({
 							label={t(`status.${key}`)}
 							active={selection.status === key}
 							onSelect={() => onSelect({ kind: "status", status: key })}
-							className="flex items-center gap-1.5 text-[0.6875rem] text-panel-text-secondary"
+							className="flex items-center gap-1.5 text-[11px] text-panel-text-secondary"
 						>
 							<span className={`size-1.5 rounded-full ${STATUS_TONE[key]}`} />
 							{t(`status.${key}`)}
-							<span className="rb-tabular ms-auto font-medium text-panel-text">
+							<span className="ms-auto font-mono tabular-nums font-medium text-panel-text">
 								{count(breakdown[key] ?? 0, locale)}
 							</span>
 						</OverviewLink>
@@ -253,7 +253,7 @@ export function UsersOverviewBand({
 			</div>
 
 			<div className="order-2 col-span-1 flex flex-col justify-between gap-2 md:order-4 md:col-span-1 md:border-s md:border-panel-border md:ps-6">
-				<span className="text-[0.6875rem] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
+				<span className="text-[11px] font-medium uppercase tracking-[0.1em] text-panel-text-muted">
 					{usageLabel ?? t("usersTable.listUsage")}
 				</span>
 				<div>
@@ -261,18 +261,21 @@ export function UsersOverviewBand({
 						label={usageLabel ?? t("usersTable.listUsage")}
 						active={selection.usage}
 						onSelect={() => onSelect({ kind: "usage" })}
-						className="rb-tabular block w-full text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text"
+						className="block w-full font-mono tabular-nums text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text"
 					>
-						<span dir="ltr" style={{ unicodeBidi: "isolate" }}>
+						<span dir="ltr" className="[unicode-bidi:isolate]">
 							{usage === null ? "—" : formatBytes(usage)}
 						</span>
 					</OverviewLink>
-					<p className="mt-2 flex items-baseline gap-1 text-[0.625rem] text-panel-text-muted">
+					<p className="mt-2 flex items-baseline gap-1 text-[10px] text-panel-text-muted">
 						{usage === null || total === 0 ? (
 							<span>&nbsp;</span>
 						) : (
 							<>
-								<span dir="ltr" style={{ unicodeBidi: "isolate" }}>
+								<span
+									dir="ltr"
+									className="font-mono tabular-nums [unicode-bidi:isolate]"
+								>
 									{formatBytes(Math.round(usage / Math.max(1, total)))}
 								</span>
 								<span>/</span>

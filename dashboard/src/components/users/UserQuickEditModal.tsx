@@ -1,7 +1,14 @@
 import { NumericInput } from "components/common/NumericInput";
 import { DateTimePicker } from "components/DateTimePicker";
-import { AppDialog } from "components/dialogs/AppDialog";
 import { Button } from "components/ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "components/ui/dialog";
 import { Field, FieldLabel } from "components/ui/field";
 import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
@@ -9,13 +16,9 @@ import dayjs from "dayjs";
 import { type FC, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
+import { getApiErrorMessage } from "./apiError";
 
 const BYTES_PER_GB = 1024 * 1024 * 1024;
-
-type ApiErrorShape = {
-	data?: { detail?: string };
-	message?: string;
-};
 
 export const UserQuickEditModal: FC = () => {
 	const { t } = useTranslation();
@@ -69,8 +72,7 @@ export const UserQuickEditModal: FC = () => {
 			refetchUsers(true);
 			useDashboard.setState({ quickEditUser: null });
 		} catch (error) {
-			const err = error as ApiErrorShape;
-			toast.error(err?.data?.detail || err?.message || t("error"), {
+			toast.error(getApiErrorMessage(error, t("error")), {
 				duration: 3000,
 			});
 		} finally {
@@ -81,70 +83,85 @@ export const UserQuickEditModal: FC = () => {
 	const isDataLimit = field === "data_limit";
 
 	return (
-		<AppDialog
+		<Dialog
 			open={Boolean(quickEditUser)}
-			onClose={onClose}
-			size="sm"
-			title={
-				isDataLimit ? t("usersTable.setDataLimit") : t("usersTable.setExpiry")
-			}
-			contentProps={{ className: "mx-3" }}
-			footerProps={{ className: "gap-3" }}
-			footer={
-				<>
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+		>
+			<DialogContent className="mx-3 flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-md">
+				<DialogHeader className="border-b border-panel-border px-5 py-4 text-start">
+					<DialogTitle>
+						{isDataLimit
+							? t("usersTable.setDataLimit")
+							: t("usersTable.setExpiry")}
+					</DialogTitle>
+					{user && (
+						<DialogDescription
+							dir="ltr"
+							className="truncate text-start font-mono text-sm text-panel-text-muted [unicode-bidi:isolate]"
+						>
+							{user.username}
+						</DialogDescription>
+					)}
+				</DialogHeader>
+
+				<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-5 py-4">
+					{isDataLimit ? (
+						<Field>
+							<FieldLabel>{t("userDialog.dataLimit")}</FieldLabel>
+							<div className="relative flex w-full items-stretch">
+								<NumericInput
+									min={0}
+									step={1}
+									value={limitGb}
+									onChange={(valueAsString) => setLimitGb(valueAsString)}
+									className="rounded-e-none font-mono tabular-nums"
+								/>
+								<div className="flex items-center rounded-e-md border border-s-0 border-panel-border bg-panel-elevated px-3 text-sm font-medium text-panel-text-secondary">
+									GB
+								</div>
+							</div>
+							<p className="mt-1 text-xs text-panel-text-muted">
+								{t("usersTable.unlimitedHint")}
+							</p>
+						</Field>
+					) : (
+						<Field>
+							<FieldLabel>{t("usersTable.expire")}</FieldLabel>
+							<DateTimePicker
+								value={expireDate}
+								onChange={setExpireDate}
+								minDate={new Date()}
+								placeholder={t("usersTable.setExpiry")}
+							/>
+							<p className="mt-1 text-xs text-panel-text-muted">
+								{t("usersTable.expiryClearHint")}
+							</p>
+						</Field>
+					)}
+				</div>
+
+				<DialogFooter className="flex-row justify-end gap-3 border-t border-panel-border px-5 py-3">
 					<Button
 						onClick={onClose}
 						disabled={loading}
 						variant="outline"
 						size="sm"
+						className="rounded-[12px] max-md:min-h-11"
 					>
 						{t("cancel")}
 					</Button>
-					<Button onClick={save} size="sm" loading={loading}>
+					<Button
+						onClick={save}
+						size="sm"
+						loading={loading}
+						className="rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
+					>
 						{t("save")}
 					</Button>
-				</>
-			}
-		>
-			<div className="flex flex-col items-stretch gap-3">
-				{user && (
-					<p dir="ltr" className="text-[0.875rem] text-panel-text-muted">
-						{user.username}
-					</p>
-				)}
-				{isDataLimit ? (
-					<Field>
-						<FieldLabel>{t("userDialog.dataLimit")}</FieldLabel>
-						<div className="relative flex w-full items-center">
-							<NumericInput
-								min={0}
-								step={1}
-								value={limitGb}
-								onChange={(valueAsString) => setLimitGb(valueAsString)}
-							/>
-							<div className="flex items-center rounded-e-md border border-s-0 border-input bg-muted px-3 text-sm">
-								GB
-							</div>
-						</div>
-						<p className="text-[0.75rem] text-panel-text-muted mt-1">
-							{t("usersTable.unlimitedHint")}
-						</p>
-					</Field>
-				) : (
-					<Field>
-						<FieldLabel>{t("usersTable.expire")}</FieldLabel>
-						<DateTimePicker
-							value={expireDate}
-							onChange={setExpireDate}
-							minDate={new Date()}
-							placeholder={t("usersTable.setExpiry")}
-						/>
-						<p className="text-[0.75rem] text-panel-text-muted mt-1">
-							{t("usersTable.expiryClearHint")}
-						</p>
-					</Field>
-				)}
-			</div>
-		</AppDialog>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
 	);
 };

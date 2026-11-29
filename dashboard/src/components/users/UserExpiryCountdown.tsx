@@ -80,7 +80,7 @@ export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
 
 	if (status === "on_hold" || !expire || remaining === null) {
 		return (
-			<p className="text-[1.25rem] font-semibold leading-[1] text-panel-text-muted">
+			<p className="text-xl font-semibold leading-none text-panel-text-muted">
 				<span aria-hidden="true">∞</span>
 				<span className="sr-only">{t("unlimited")}</span>
 			</p>
@@ -95,9 +95,8 @@ export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
 			style={{ color: URGENCY_COLORS[urgency] }}
 			dir="auto"
 			className={cn(
-				"text-[0.875rem] font-semibold truncate",
-				urgency === "expired" ? "uppercase" : "",
-				"rb-user-expiry-countdown",
+				"truncate text-sm font-semibold font-mono tabular-nums rb-user-expiry-countdown",
+				urgency === "expired" && "uppercase",
 			)}
 		>
 			{urgency === "expired"

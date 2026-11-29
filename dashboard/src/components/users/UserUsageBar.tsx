@@ -39,7 +39,7 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 	const percentLabel = isUnlimited ? "∞" : `${Math.round(percent)}%`;
 
 	const track = (
-		<div className="flex-[1_1_auto] min-w-0! rb-user-usage-track">
+		<div className="min-w-0 flex-[1_1_auto] rb-user-usage-track">
 			<div
 				style={{
 					width: fillWidth,
@@ -55,14 +55,14 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 			<div
 				data-tone={tone}
 				data-variant={variant}
-				className="flex flex-col gap-1 w-full max-w-full justify-center overflow-hidden rb-user-usage"
+				className="flex w-full max-w-full flex-col justify-center gap-1 overflow-hidden rb-user-usage"
 			>
 				{track}
 				<div
 					dir="ltr"
-					className="flex flex-row items-center justify-between gap-2 text-[0.75rem] w-full min-w-0! whitespace-nowrap"
+					className="flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap text-xs font-mono tabular-nums"
 				>
-					<p className="truncate min-w-0! [unicode-bidi:isolate] rb-user-usage-pair">
+					<p className="min-w-0 truncate [unicode-bidi:isolate] rb-user-usage-pair">
 						{formatUsagePair(used, total)}
 					</p>
 					<p className="shrink-0 rb-user-usage-percent">{percentLabel}</p>
@@ -77,16 +77,15 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				data-tone={tone}
 				data-variant={variant}
 				dir="ltr"
-				className="flex flex-col gap-1 w-full min-w-0! rb-user-usage"
+				className="flex w-full min-w-0 flex-col gap-1 rb-user-usage"
 			>
 				{track}
-				<div className="flex items-center justify-between gap-3 h-[16px] text-[0.75rem] whitespace-nowrap">
+				<div className="flex h-4 items-center justify-between gap-3 whitespace-nowrap text-xs font-mono tabular-nums">
 					<p className="truncate rb-user-usage-pair">{formatBytes(used)}</p>
 					<p
 						className={cn(
-							"text-panel-text-muted truncate",
-							isUnlimited ? "text-[1rem]" : "",
-							"rb-user-usage-pair",
+							"truncate text-panel-text-muted rb-user-usage-pair",
+							isUnlimited && "text-base",
 						)}
 					>
 						{isUnlimited ? "∞" : formatBytes(total)}
@@ -100,29 +99,29 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 		<div
 			data-tone={tone}
 			data-variant={variant}
-			className="flex flex-col gap-0.5 w-full max-w-full overflow-hidden rb-user-usage"
+			className="flex w-full max-w-full flex-col gap-0.5 overflow-hidden rb-user-usage"
 		>
-			<div className="flex items-center gap-0 w-full min-w-0!">
+			<div className="flex w-full min-w-0 items-center gap-0">
 				{track}
 				<p
 					dir="ltr"
 					style={{ flex: `0 0 ${PERCENT_SLOT_WIDTH}` }}
-					className="text-start rb-user-usage-percent"
+					className="text-start font-mono tabular-nums rb-user-usage-percent"
 				>
 					{percentLabel}
 				</p>
 			</div>
-			<div className="flex items-center w-full min-w-0! gap-2">
+			<div className="flex w-full min-w-0 items-center gap-2">
 				<div
 					dir="ltr"
-					className="flex items-center flex-[1_1_auto] min-w-0! flex-wrap gap-x-3 gap-y-0.5 text-[0.75rem]"
+					className="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-mono tabular-nums"
 				>
-					<p className="truncate min-w-0! flex-[0_1_auto] text-start [unicode-bidi:isolate] rb-user-usage-pair">
+					<p className="min-w-0 flex-[0_1_auto] truncate text-start [unicode-bidi:isolate] rb-user-usage-pair">
 						{formatUsagePair(used, total)}
 						{resetLabel ? ` · ${resetLabel}` : ""}
 					</p>
 					{lifetimeUsed !== undefined && (
-						<p className="text-panel-text-muted truncate shrink-0 ms-auto text-end [unicode-bidi:isolate]">
+						<p className="ms-auto shrink-0 truncate text-end text-panel-text-muted [unicode-bidi:isolate]">
 							{lifetimeLabel ? `${lifetimeLabel}: ` : ""}
 							<span className="font-semibold text-panel-text-secondary">
 								{formatBytes(lifetimeUsed)}

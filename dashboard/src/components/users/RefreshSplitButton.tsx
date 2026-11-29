@@ -1,4 +1,4 @@
-import { buttonVariants } from "components/ui/button";
+import { Button } from "components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -35,36 +35,32 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 		: t("usersTable.autoRefreshOff");
 
 	return (
-		<div className="inline-flex h-9 items-stretch overflow-hidden rounded-full bg-panel-elevated shadow-xs ring-1 ring-inset ring-panel-border">
-			<button
-				type="button"
+		<div className="inline-flex h-9 items-stretch overflow-hidden rounded-full border border-panel-border bg-panel-elevated shadow-xs max-md:h-11">
+			<Button
+				variant="ghost"
+				size="icon"
 				onClick={onRefresh}
 				disabled={isLoading}
 				aria-label={t("refresh")}
 				title={t("refresh")}
-				className={cn(
-					buttonVariants({ variant: "ghost", size: "icon" }),
-					"rounded-none text-panel-text-secondary min-[769px]:hover:bg-whiteAlpha-100 min-[769px]:hover:text-panel-text",
-				)}
+				className="rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
 			>
 				{isLoading ? (
 					<LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
 				) : (
 					<RefreshCw className="size-4" />
 				)}
-			</button>
+			</Button>
 			<span aria-hidden="true" className="my-2 w-px bg-panel-border" />
 
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="icon"
 						aria-label={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
 						title={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
-						className={cn(
-							buttonVariants({ variant: "ghost", size: "icon" }),
-							"relative rounded-none text-panel-text-secondary min-[769px]:hover:bg-whiteAlpha-100 min-[769px]:hover:text-panel-text",
-						)}
+						className="relative rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
 					>
 						<ChevronDown className="size-4" />
 						{active ? (
@@ -73,12 +69,12 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 								className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-panel-accent ring-2 ring-panel-elevated"
 							/>
 						) : null}
-					</button>
+					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
 					className={cn(
 						i18n.dir() === "rtl" ? "items-start" : "items-end",
-						"min-w-52",
+						"min-w-52 rounded-xl",
 					)}
 				>
 					<DropdownMenuLabel>{t("usersTable.autoRefresh")}</DropdownMenuLabel>

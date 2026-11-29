@@ -1,4 +1,4 @@
-import { buttonVariants } from "components/ui/button";
+import { Button } from "components/ui/button";
 import {
 	Dialog,
 	DialogContent,
@@ -8,7 +8,6 @@ import {
 } from "components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "components/ui/tabs";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
-import { cn } from "lib/cn";
 import { Check, ChevronLeft, ChevronRight, Copy } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
@@ -82,7 +81,7 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 					swiped.current = true;
 					onSwipe(delta);
 				}}
-				className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-black/5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+				className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5 transition-transform active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 			>
 				<QRCodeCanvas
 					value={value}
@@ -91,25 +90,27 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 					includeMargin={false}
 				/>
 			</button>
-			<div className="flex w-full min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+			<div className="flex w-full min-w-0 items-center gap-2 rounded-[12px] border border-panel-border bg-panel-elevated/60 px-3 py-2">
 				<p
 					dir="ltr"
 					title={value}
-					className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+					className="min-w-0 flex-1 truncate font-mono text-xs text-panel-text-muted [unicode-bidi:isolate]"
 				>
 					{value}
 				</p>
-				<button
-					type="button"
+				<Button
+					variant="outline"
+					size="sm"
 					onClick={() => void copyText()}
-					className={cn(
-						buttonVariants({ variant: "outline", size: "sm" }),
-						"shrink-0 gap-1.5",
-					)}
+					className="shrink-0 gap-1.5 rounded-[10px]"
 				>
-					{copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+					{copied ? (
+						<Check className="size-4 text-emerald-500" />
+					) : (
+						<Copy className="size-4" />
+					)}
 					{copied ? t("copied") : t("copy")}
-				</button>
+				</Button>
 			</div>
 		</div>
 	);
@@ -164,30 +165,34 @@ export const QRCodeDialog: FC = () => {
 	const configsView = activeConfig && (
 		<div className="flex w-full flex-col gap-4">
 			<div className="flex items-center justify-between gap-3">
-				<button
-					type="button"
+				<Button
+					variant="outline"
+					size="icon"
 					aria-label={t("a11y.previous")}
 					disabled={configItems.length < 2}
 					onClick={() => stepConfig(-1)}
-					className={buttonVariants({ variant: "outline", size: "icon" })}
+					className="rounded-[12px] max-md:size-11"
 				>
 					<ChevronLeft className="rtl:rotate-180" />
-				</button>
+				</Button>
 				<div className="min-w-0 text-center">
-					<p className="truncate text-sm font-semibold">{activeConfig.label}</p>
-					<p className="text-xs tabular-nums text-muted-foreground">
+					<p className="truncate text-sm font-semibold text-panel-text">
+						{activeConfig.label}
+					</p>
+					<p className="text-xs font-mono tabular-nums text-panel-text-muted">
 						{activeIndex + 1} / {configItems.length}
 					</p>
 				</div>
-				<button
-					type="button"
+				<Button
+					variant="outline"
+					size="icon"
 					aria-label={t("a11y.next")}
 					disabled={configItems.length < 2}
 					onClick={() => stepConfig(1)}
-					className={buttonVariants({ variant: "outline", size: "icon" })}
+					className="rounded-[12px] max-md:size-11"
 				>
 					<ChevronRight className="rtl:rotate-180" />
-				</button>
+				</Button>
 			</div>
 			<QRCopyPanel
 				key={activeIndex}
@@ -230,7 +235,7 @@ export const QRCodeDialog: FC = () => {
 		if (hasSubscription) return subscriptionView;
 		if (configsView) return configsView;
 		return (
-			<p className="py-6 text-center text-sm text-muted-foreground">
+			<p className="py-6 text-center text-sm text-panel-text-muted">
 				{t("userDialog.links.noConfigs")}
 			</p>
 		);
@@ -243,11 +248,14 @@ export const QRCodeDialog: FC = () => {
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="max-h-[min(560px,calc(100dvh-10rem))] gap-0 overflow-hidden p-0 sm:max-w-md">
-				<DialogHeader className="border-b border-border px-6 py-4 pe-12 text-start sm:text-start">
+			<DialogContent className="max-h-[min(560px,calc(100dvh-10rem))] gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-md">
+				<DialogHeader className="border-b border-panel-border px-6 py-4 pe-12 text-start sm:text-start">
 					<DialogTitle>{t("usersTable.qrCode")}</DialogTitle>
 					{qrCodeUsername && (
-						<DialogDescription dir="ltr" className="truncate text-start">
+						<DialogDescription
+							dir="ltr"
+							className="truncate text-start [unicode-bidi:isolate]"
+						>
 							{qrCodeUsername}
 						</DialogDescription>
 					)}

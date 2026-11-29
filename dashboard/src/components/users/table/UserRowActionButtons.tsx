@@ -79,14 +79,17 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 	}, [copiedConfigs]);
 
 	return (
-		<div
+		<fieldset
 			dir={isRTL ? "rtl" : "ltr"}
 			onClick={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
 			}}
+			onKeyDown={(event) => {
+				event.stopPropagation();
+			}}
 			className={cn(
-				"flex flex-row items-center gap-1 flex-nowrap",
+				"m-0 flex flex-row flex-nowrap items-center gap-1 border-0 p-0",
 				isRTL ? "justify-start" : "justify-end",
 			)}
 		>
@@ -141,6 +144,6 @@ export const UserRowActionButtons: FC<UserRowActionButtonsProps> = ({
 			{menuActions && menuActions.length > 0 && (
 				<RowActionsMenu actions={menuActions} label={t("actions")} />
 			)}
-		</div>
+		</fieldset>
 	);
 };

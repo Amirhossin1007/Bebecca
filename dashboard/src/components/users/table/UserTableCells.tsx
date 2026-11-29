@@ -22,17 +22,6 @@ export const formatUsernamePreview = (
 		? `${username.slice(0, Math.max(4, maxLength - 4))}...`
 		: username;
 
-export const getApiErrorMessage = (
-	error: unknown,
-	fallback: string,
-): string => {
-	const candidate = error as {
-		data?: { detail?: string };
-		message?: string;
-	};
-	return candidate?.data?.detail || candidate?.message || fallback;
-};
-
 export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 	const { t } = useTranslation();
 	const upload =
@@ -51,7 +40,7 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 	return (
 		<div
 			dir="ltr"
-			className="rb-stat-pair flex flex-col gap-0 text-[0.75rem] leading-[1.375] font-mono tabular-nums [unicode-bidi:isolate] text-start"
+			className="rb-stat-pair flex flex-col gap-0 text-start font-mono text-xs leading-[1.375] tabular-nums [unicode-bidi:isolate]"
 		>
 			<p>
 				<span aria-hidden="true">↑</span>{" "}
@@ -93,7 +82,7 @@ export const MobileLifetimeDetail: FC<{
 }> = ({ totalUsedTraffic }) => (
 	<p
 		dir="ltr"
-		className="text-[0.875rem] font-semibold text-panel-text font-mono tabular-nums truncate [unicode-bidi:isolate]"
+		className="truncate font-mono text-sm font-semibold tabular-nums text-panel-text [unicode-bidi:isolate]"
 	>
 		{formatBytes(totalUsedTraffic)}
 	</p>
@@ -105,7 +94,7 @@ export const MobileUsageDetail: FC<{
 }> = ({ used, total }) => (
 	<p
 		dir="ltr"
-		className="text-[0.875rem] font-semibold text-panel-text font-mono tabular-nums truncate [unicode-bidi:isolate]"
+		className="truncate font-mono text-sm font-semibold tabular-nums text-panel-text [unicode-bidi:isolate]"
 	>
 		{formatUsagePair(used, total)}
 	</p>
