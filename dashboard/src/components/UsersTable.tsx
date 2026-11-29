@@ -232,6 +232,21 @@ export const UsersTable: FC<UsersTableProps> = ({
 
 	const [columnVisibility, setColumnVisibility] =
 		usePersistedColumnVisibility("users");
+	const [unavailableColumns, setUnavailableColumns] = useState<Set<string>>(
+		() => new Set(),
+	);
+
+	const handleUnavailableColumnsChange = useCallback((next: Set<string>) => {
+		setUnavailableColumns((current) => {
+			if (
+				current.size === next.size &&
+				Array.from(current).every((id) => next.has(id))
+			) {
+				return current;
+			}
+			return next;
+		});
+	}, []);
 
 	const canEditRow = useCallback(
 		(user: UserListItem) =>
@@ -308,6 +323,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 							<DataTableColumnMenu
 								columns={userColumns}
 								visibility={columnVisibility}
+								disabledColumnIds={unavailableColumns}
 								onChange={setColumnVisibility}
 							/>,
 						)
@@ -320,6 +336,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 								<DataTableColumnMenu
 									columns={userColumns}
 									visibility={columnVisibility}
+									disabledColumnIds={unavailableColumns}
 									onChange={setColumnVisibility}
 								/>
 								{headerActions}
@@ -390,6 +407,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						}}
 						linkTemplates={linkTemplates}
 						canViewTraffic={canViewTraffic}
+						onUnavailableColumnsChange={handleUnavailableColumnsChange}
 						emptyState={
 							<UsersEmptyState
 								isFiltered={isFiltered}

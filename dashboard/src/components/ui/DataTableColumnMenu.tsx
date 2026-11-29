@@ -10,6 +10,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "components/ui/tooltip";
+import { cn } from "lib/cn";
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { DataTableColumn } from "./DataTable.types";
@@ -17,12 +18,14 @@ import type { DataTableColumn } from "./DataTable.types";
 type DataTableColumnMenuProps<TData> = {
 	columns: DataTableColumn<TData>[];
 	visibility: Record<string, boolean>;
+	disabledColumnIds?: Set<string>;
 	onChange: (next: Record<string, boolean>) => void;
 };
 
 export function DataTableColumnMenu<TData>({
 	columns,
 	visibility,
+	disabledColumnIds,
 	onChange,
 }: DataTableColumnMenuProps<TData>) {
 	const { t, i18n } = useTranslation();
@@ -34,7 +37,8 @@ export function DataTableColumnMenu<TData>({
 	if (choosable.length === 0) return null;
 
 	const visibleCount = choosable.filter(
-		(column) => visibility[column.id] !== false,
+		(column) =>
+			!disabledColumnIds?.has(column.id) && visibility[column.id] !== false,
 	).length;
 
 	return (
@@ -72,22 +76,31 @@ export function DataTableColumnMenu<TData>({
 				<div className="flex max-h-[min(60dvh,320px)] flex-col gap-1 overflow-y-auto overscroll-contain p-2">
 					{choosable.map((column) => {
 						const id = `column-${column.id}`;
-						const checked = visibility[column.id] !== false;
+						const isUnavailable = Boolean(disabledColumnIds?.has(column.id));
+						const checked = !isUnavailable && visibility[column.id] !== false;
 						return (
 							<label
 								key={column.id}
 								htmlFor={id}
-								className="flex min-h-9 max-md:min-h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-2 text-sm text-panel-text transition-colors min-[769px]:hover:bg-panel-elevated"
+								aria-disabled={isUnavailable || undefined}
+								className={cn(
+									"flex min-h-9 max-md:min-h-11 items-center gap-2.5 rounded-[10px] px-2 text-sm text-panel-text transition-colors select-none",
+									isUnavailable
+										? "cursor-not-allowed opacity-50"
+										: "cursor-pointer min-[769px]:hover:bg-panel-elevated",
+								)}
 							>
 								<Checkbox
 									id={id}
 									checked={checked}
-									onCheckedChange={(nextChecked) =>
+									disabled={isUnavailable}
+									onCheckedChange={(nextChecked) => {
+										if (isUnavailable) return;
 										onChange({
 											...visibility,
 											[column.id]: nextChecked === true,
-										})
-									}
+										});
+									}}
 								/>
 								<span className="truncate">{column.menuLabel}</span>
 							</label>

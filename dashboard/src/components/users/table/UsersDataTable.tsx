@@ -50,6 +50,10 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
+import {
+	computeUnavailableUserColumnIds,
+	fitUserColumnsToWidth,
+} from "./userColumnLayout";
 import { UserMobileCard } from "./UserMobileCard";
 import { toMenuItems } from "./UserRowActionButtons";
 
@@ -69,76 +73,6 @@ const DEFAULT_VIEWPORT_WIDTH: Record<BreakpointKey, number> = {
 	md: 760,
 	lg: 980,
 	xl: 1240,
-};
-
-const COLUMN_FIT_WIDTHS: Record<string, number> = {
-	online: 92,
-	username: 170,
-	id: 84,
-	status: 120,
-	service: 126,
-	group: 112,
-	tags: 168,
-	used_traffic: 196,
-	speed: 122,
-	remaining_traffic: 128,
-	lifetime_used_traffic: 118,
-	expire: 124,
-};
-
-const ESSENTIAL_COLUMN_IDS = new Set(["username", "used_traffic", "expire"]);
-
-const OPTIONAL_FIT_ORDER = [
-	"status",
-	"online",
-	"service",
-	"remaining_traffic",
-	"speed",
-	"lifetime_used_traffic",
-	"id",
-	"group",
-	"tags",
-];
-
-const fitColumnsToWidth = (
-	columns: DataTableColumn<UserListItem>[],
-	availableWidth: number,
-	reservedWidth: number,
-) => {
-	const desktopEligible = columns.filter(
-		(column) => column.desktopVisible !== false,
-	);
-	let remaining = Math.max(availableWidth - reservedWidth, 0);
-	const fitted = new Set<string>();
-
-	for (const column of desktopEligible) {
-		if (ESSENTIAL_COLUMN_IDS.has(column.id)) {
-			fitted.add(column.id);
-			remaining -= COLUMN_FIT_WIDTHS[column.id] ?? 120;
-		}
-	}
-
-	const byId = new Map(desktopEligible.map((column) => [column.id, column]));
-	for (const columnId of OPTIONAL_FIT_ORDER) {
-		if (!byId.has(columnId)) continue;
-		const fitWidth = COLUMN_FIT_WIDTHS[columnId] ?? 120;
-		if (remaining >= fitWidth) {
-			fitted.add(columnId);
-			remaining -= fitWidth;
-		}
-	}
-
-	for (const column of desktopEligible) {
-		if (fitted.has(column.id)) continue;
-		if (OPTIONAL_FIT_ORDER.includes(column.id)) continue;
-		const fitWidth = COLUMN_FIT_WIDTHS[column.id] ?? 120;
-		if (remaining >= fitWidth) {
-			fitted.add(column.id);
-			remaining -= fitWidth;
-		}
-	}
-
-	return desktopEligible.filter((column) => fitted.has(column.id));
 };
 
 const formatSize = (value?: string | number) => {
@@ -209,6 +143,7 @@ type UsersDataTableProps = {
 	canViewTraffic: boolean;
 	emptyState: ReactNode;
 	isRTL: boolean;
+	onUnavailableColumnsChange?: (ids: Set<string>) => void;
 };
 
 export const UsersDataTable: FC<UsersDataTableProps> = ({
@@ -236,6 +171,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	canViewTraffic,
 	emptyState,
 	isRTL,
+	onUnavailableColumnsChange,
 }) => {
 	const { t } = useTranslation();
 	const activeBreakpoint =
@@ -269,7 +205,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	const effectiveWidth =
 		containerWidth > 0 ? containerWidth : DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
 	const isCompactActions = compactRowActions || effectiveWidth < 880;
-	const actionsWidthPx = isCompactActions ? 56 : 204;
+	const actionsWidthPx = isCompactActions ? 56 : 196;
 
 	const [contextMenu, setContextMenu] = useState<{
 		user: UserListItem | null;
@@ -324,9 +260,31 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	);
 
 	const visibleDesktopColumns = useMemo(
-		() => fitColumnsToWidth(activeColumns, effectiveWidth, 44 + actionsWidthPx),
-		[actionsWidthPx, activeColumns, effectiveWidth],
+		() =>
+			fitUserColumnsToWidth(
+				columns,
+				columnVisibility,
+				effectiveWidth,
+				44 + actionsWidthPx,
+			),
+		[actionsWidthPx, columnVisibility, columns, effectiveWidth],
 	);
+
+	const unavailableColumnIds = useMemo(
+		() =>
+			computeUnavailableUserColumnIds(
+				columns,
+				columnVisibility,
+				effectiveWidth,
+				44 + actionsWidthPx,
+				isDesktop,
+			),
+		[actionsWidthPx, columnVisibility, columns, effectiveWidth, isDesktop],
+	);
+
+	useEffect(() => {
+		onUnavailableColumnsChange?.(unavailableColumnIds);
+	}, [onUnavailableColumnsChange, unavailableColumnIds]);
 
 	const hiddenDesktopColumnIds = useMemo(() => {
 		const visibleIds = new Set(visibleDesktopColumns.map((col) => col.id));
