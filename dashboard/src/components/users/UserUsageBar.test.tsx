@@ -21,7 +21,7 @@ describe("UserUsageBar stacked variant", () => {
 		expect(markup).toContain('data-variant="stacked"');
 		expect(markup).toContain("5 GB");
 		expect(markup).toContain("10 GB");
-		expect(markup.indexOf("rb-user-usage-track")).toBeLessThan(
+		expect(markup.indexOf('data-slot="usage-track"')).toBeLessThan(
 			markup.indexOf("5 GB"),
 		);
 		expect(markup.indexOf("5 GB")).toBeLessThan(markup.indexOf("10 GB"));

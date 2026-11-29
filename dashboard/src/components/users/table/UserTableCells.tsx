@@ -1,18 +1,12 @@
 import { formatUsagePair, UserOnlineBadge } from "components/users";
+import { USER_STATUS_TONES } from "components/users/userColors";
 import { useDashboard } from "contexts/DashboardContext";
+import { cn } from "lib/cn";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { formatBytes } from "utils/formatByte";
-
-export const USER_STATUS_TEXT_COLORS: Partial<
-	Record<UserListItem["status"], string>
-> = {
-	active: "var(--color-green-400)",
-	on_hold: "var(--color-purple-400)",
-	expired: "var(--color-yellow-400)",
-	limited: "var(--color-red-400)",
-};
 
 export const formatUsernamePreview = (
 	username: string,
@@ -21,6 +15,32 @@ export const formatUsernamePreview = (
 	username.length > maxLength
 		? `${username.slice(0, Math.max(4, maxLength - 4))}...`
 		: username;
+
+export const UserStatusLabel: FC<{
+	status: UserListItem["status"];
+	className?: string;
+}> = ({ status, className }) => {
+	const { t } = useTranslation();
+	const tone = USER_STATUS_TONES[status] ?? USER_STATUS_TONES.disabled;
+
+	return (
+		<span
+			data-slot="user-status"
+			data-status={status}
+			className={cn(
+				"inline-flex items-center gap-1.5 text-sm font-semibold capitalize",
+				tone.text,
+				className,
+			)}
+		>
+			<span
+				aria-hidden="true"
+				className={cn("size-1.5 shrink-0 rounded-full", tone.dot)}
+			/>
+			<span>{t(`status.${status}`)}</span>
+		</span>
+	);
+};
 
 export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 	const { t } = useTranslation();
@@ -40,17 +60,23 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 	return (
 		<div
 			dir="ltr"
-			className="rb-stat-pair flex flex-col gap-0 text-start font-mono text-xs leading-[1.375] tabular-nums [unicode-bidi:isolate]"
+			className="rb-stat-pair flex flex-col gap-0.5 text-start font-mono text-xs leading-tight text-panel-text-secondary tabular-nums [unicode-bidi:isolate]"
 		>
-			<p>
-				<span aria-hidden="true">↑</span>{" "}
+			<p className="inline-flex items-center gap-1">
+				<ArrowUp
+					aria-hidden="true"
+					className="size-3 shrink-0 text-teal-700 dark:text-teal-400"
+				/>
 				<span className="sr-only">{t("usersTable.uploadSpeed")}: </span>
-				{formatBytes(upload)}/s
+				<span>{formatBytes(upload)}/s</span>
 			</p>
-			<p>
-				<span aria-hidden="true">↓</span>{" "}
+			<p className="inline-flex items-center gap-1">
+				<ArrowDown
+					aria-hidden="true"
+					className="size-3 shrink-0 text-sky-700 dark:text-sky-400"
+				/>
 				<span className="sr-only">{t("usersTable.downloadSpeed")}: </span>
-				{formatBytes(download)}/s
+				<span>{formatBytes(download)}/s</span>
 			</p>
 		</div>
 	);
@@ -70,9 +96,15 @@ export const MobileUserOnlineDot: FC<{ user: UserListItem }> = ({ user }) => {
 	const isOnline = liveIsOnline ?? user.is_online;
 	return (
 		<span
+			data-slot="user-mobile-online-dot"
 			data-online={isOnline ? "true" : "false"}
 			aria-hidden="true"
-			className="rb-user-mobile-online-dot"
+			className={cn(
+				"inline-block size-2 shrink-0 rounded-full md:hidden",
+				isOnline
+					? "bg-emerald-600 dark:bg-emerald-400"
+					: "bg-panel-text-muted/60",
+			)}
 		/>
 	);
 };

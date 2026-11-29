@@ -1,7 +1,11 @@
 import { cn } from "lib/cn";
 import type { FC } from "react";
 import { formatBytes } from "utils/formatByte";
-import { getUsageTone, usageToneGradients } from "./userColors";
+import {
+	getUsageTone,
+	USAGE_TONE_BAR_CLASSES,
+	USAGE_TONE_PERCENT_CLASSES,
+} from "./userColors";
 
 type UserUsageBarProps = {
 	used: number;
@@ -10,6 +14,7 @@ type UserUsageBarProps = {
 	lifetimeUsed?: number;
 	lifetimeLabel?: string;
 	resetLabel?: string;
+	unlimitedLabel?: string;
 };
 
 const PERCENT_SLOT_WIDTH = "2.75em";
@@ -30,6 +35,7 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 	lifetimeUsed,
 	lifetimeLabel,
 	resetLabel,
+	unlimitedLabel,
 }) => {
 	const isUnlimited = total === 0 || total === null;
 	const percent = isUnlimited ? 0 : Math.min((used / (total || 1)) * 100, 100);
@@ -39,33 +45,59 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 	const percentLabel = isUnlimited ? "∞" : `${Math.round(percent)}%`;
 
 	const track = (
-		<div className="min-w-0 flex-[1_1_auto] rb-user-usage-track">
+		<div
+			data-slot="usage-track"
+			className={cn(
+				"w-full min-w-0 flex-[1_1_auto] overflow-hidden rounded-full bg-panel-elevated",
+				variant === "stacked" ? "h-2" : "h-1.5",
+			)}
+		>
 			<div
-				style={{
-					width: fillWidth,
-					backgroundImage: usageToneGradients[tone],
-				}}
-				className="rb-user-usage-fill"
+				data-slot="usage-fill"
+				style={{ width: fillWidth }}
+				className={cn(
+					"h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
+					USAGE_TONE_BAR_CLASSES[tone],
+				)}
 			/>
 		</div>
 	);
 
+	const infinitySymbol = (
+		<>
+			<span aria-hidden={Boolean(unlimitedLabel) || undefined}>∞</span>
+			{unlimitedLabel ? (
+				<span className="sr-only">{unlimitedLabel}</span>
+			) : null}
+		</>
+	);
+
+	const percentContent = isUnlimited ? infinitySymbol : percentLabel;
+
 	if (variant === "compact") {
 		return (
 			<div
+				data-slot="user-usage"
 				data-tone={tone}
 				data-variant={variant}
-				className="flex w-full max-w-full flex-col justify-center gap-1 overflow-hidden rb-user-usage"
+				className="flex w-full max-w-full flex-col justify-center gap-1 overflow-hidden"
 			>
 				{track}
 				<div
 					dir="ltr"
-					className="flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap text-xs font-mono tabular-nums"
+					className="flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap font-mono text-xs tabular-nums"
 				>
-					<p className="min-w-0 truncate [unicode-bidi:isolate] rb-user-usage-pair">
+					<p className="min-w-0 truncate font-semibold text-panel-text-secondary [unicode-bidi:isolate]">
 						{formatUsagePair(used, total)}
 					</p>
-					<p className="shrink-0 rb-user-usage-percent">{percentLabel}</p>
+					<p
+						className={cn(
+							"shrink-0 font-bold tabular-nums",
+							USAGE_TONE_PERCENT_CLASSES[tone],
+						)}
+					>
+						{percentContent}
+					</p>
 				</div>
 			</div>
 		);
@@ -74,21 +106,24 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 	if (variant === "stacked") {
 		return (
 			<div
+				data-slot="user-usage"
 				data-tone={tone}
 				data-variant={variant}
 				dir="ltr"
-				className="flex w-full min-w-0 flex-col gap-1 rb-user-usage"
+				className="flex w-full min-w-0 flex-col gap-1"
 			>
 				{track}
-				<div className="flex h-4 items-center justify-between gap-3 whitespace-nowrap text-xs font-mono tabular-nums">
-					<p className="truncate rb-user-usage-pair">{formatBytes(used)}</p>
+				<div className="flex h-4 items-center justify-between gap-3 whitespace-nowrap font-mono text-xs tabular-nums">
+					<p className="truncate font-semibold text-panel-text-secondary">
+						{formatBytes(used)}
+					</p>
 					<p
 						className={cn(
-							"truncate text-panel-text-muted rb-user-usage-pair",
+							"truncate font-semibold text-panel-text-muted",
 							isUnlimited && "text-base",
 						)}
 					>
-						{isUnlimited ? "∞" : formatBytes(total)}
+						{isUnlimited ? infinitySymbol : formatBytes(total)}
 					</p>
 				</div>
 			</div>
@@ -97,26 +132,30 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 
 	return (
 		<div
+			data-slot="user-usage"
 			data-tone={tone}
 			data-variant={variant}
-			className="flex w-full max-w-full flex-col gap-0.5 overflow-hidden rb-user-usage"
+			className="flex w-full max-w-full flex-col gap-0.5 overflow-hidden"
 		>
-			<div className="flex w-full min-w-0 items-center gap-0">
+			<div className="flex w-full min-w-0 items-center gap-2">
 				{track}
 				<p
 					dir="ltr"
 					style={{ flex: `0 0 ${PERCENT_SLOT_WIDTH}` }}
-					className="text-start font-mono tabular-nums rb-user-usage-percent"
+					className={cn(
+						"text-end font-mono text-xs font-bold tabular-nums",
+						USAGE_TONE_PERCENT_CLASSES[tone],
+					)}
 				>
-					{percentLabel}
+					{percentContent}
 				</p>
 			</div>
 			<div className="flex w-full min-w-0 items-center gap-2">
 				<div
 					dir="ltr"
-					className="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-mono tabular-nums"
+					className="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums"
 				>
-					<p className="min-w-0 flex-[0_1_auto] truncate text-start [unicode-bidi:isolate] rb-user-usage-pair">
+					<p className="min-w-0 flex-[0_1_auto] truncate text-start font-semibold text-panel-text-secondary [unicode-bidi:isolate]">
 						{formatUsagePair(used, total)}
 						{resetLabel ? ` · ${resetLabel}` : ""}
 					</p>

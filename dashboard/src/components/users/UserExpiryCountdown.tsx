@@ -50,11 +50,11 @@ const getUrgency = (remainingSeconds: number): Urgency => {
 	return "none";
 };
 
-const URGENCY_COLORS: Record<Urgency, string> = {
-	none: "var(--rb-panel-text)",
-	soon: "var(--color-orange-400)",
-	urgent: "var(--color-red-400)",
-	expired: "var(--color-red-400)",
+const URGENCY_TEXT_CLASSES: Record<Urgency, string> = {
+	none: "text-panel-text",
+	soon: "text-amber-800 dark:text-amber-400",
+	urgent: "text-red-700 dark:text-red-400",
+	expired: "text-red-700 dark:text-red-400",
 };
 
 export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
@@ -88,22 +88,36 @@ export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
 	}
 
 	const urgency = status === "expired" ? "expired" : getUrgency(remaining);
+	const isExpired = urgency === "expired";
+
+	if (isExpired) {
+		return (
+			<p
+				data-slot="user-expiry-countdown"
+				data-urgency={urgency}
+				className={cn(
+					"truncate text-sm font-semibold capitalize",
+					URGENCY_TEXT_CLASSES[urgency],
+				)}
+			>
+				{t("status.expired")}
+			</p>
+		);
+	}
 
 	return (
 		<p
+			data-slot="user-expiry-countdown"
 			data-urgency={urgency}
-			style={{ color: URGENCY_COLORS[urgency] }}
-			dir="auto"
+			dir="ltr"
 			className={cn(
-				"truncate text-sm font-semibold font-mono tabular-nums rb-user-expiry-countdown",
-				urgency === "expired" && "uppercase",
+				"truncate font-mono text-sm font-semibold tabular-nums [unicode-bidi:isolate]",
+				URGENCY_TEXT_CLASSES[urgency],
 			)}
 		>
-			{urgency === "expired"
-				? t("status.expired")
-				: isLiveCountdown
-					? formatExpiryClock(remaining)
-					: formatExpiryDuration(remaining)}
+			{isLiveCountdown
+				? formatExpiryClock(remaining)
+				: formatExpiryDuration(remaining)}
 		</p>
 	);
 };

@@ -16,9 +16,9 @@ import {
 	MobileLifetimeDetail,
 	MobileUsageDetail,
 	MobileUserOnlineDot,
-	USER_STATUS_TEXT_COLORS,
 	UserPresence,
 	UserSpeed,
+	UserStatusLabel,
 } from "./UserTableCells";
 
 type UseUserColumnsOptions = {
@@ -75,26 +75,22 @@ export const useUserColumns = ({
 							<p
 								dir="ltr"
 								className={cn(
-									canOpenUserDialog
-										? "min-[769px]:hover:text-panel-accent"
-										: "",
+									canOpenUserDialog &&
+										"transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:hover:text-panel-accent",
 									"max-w-full min-w-0 truncate font-semibold text-panel-text [unicode-bidi:isolate]",
 								)}
 							>
 								{formatUsernamePreview(user.username)}
 							</p>
 						</div>
-						<UserAdminChip adminUsername={user.admin_username} />
-						<p
-							style={{
-								color:
-									USER_STATUS_TEXT_COLORS[user.status] ??
-									"var(--rb-panel-text)",
-							}}
-							className="text-xs font-semibold capitalize rb-user-card-status"
-						>
-							{t(`status.${user.status}`)}
-						</p>
+						<UserAdminChip
+							adminUsername={user.admin_username}
+							className="max-md:hidden"
+						/>
+						<UserStatusLabel
+							status={user.status}
+							className="text-xs md:hidden"
+						/>
 					</div>
 				),
 			},
@@ -130,17 +126,7 @@ export const useUserColumns = ({
 				cellAlign: "start",
 				mobilePriority: 2,
 				mobileMetaLabel: t("usersTable.status"),
-				cell: (user) => (
-					<p
-						style={{
-							color:
-								USER_STATUS_TEXT_COLORS[user.status] ?? "var(--rb-panel-text)",
-						}}
-						className="text-sm font-semibold capitalize"
-					>
-						{t(`status.${user.status}`)}
-					</p>
-				),
+				cell: (user) => <UserStatusLabel status={user.status} />,
 			},
 			{
 				id: "service",
@@ -235,6 +221,7 @@ export const useUserColumns = ({
 							variant="compact"
 							used={user.used_traffic}
 							total={user.data_limit}
+							unlimitedLabel={t("unlimited")}
 						/>
 					),
 				},
