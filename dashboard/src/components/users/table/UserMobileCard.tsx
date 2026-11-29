@@ -6,6 +6,7 @@ import {
 } from "components/ui";
 import { Button } from "components/ui/button";
 import { Checkbox } from "components/ui/checkbox";
+import { toast } from "components/ui/sonner";
 import { UserUsageBar } from "components/users";
 import { cn } from "lib/cn";
 import {
@@ -21,6 +22,7 @@ import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
 import { generateUserLinks } from "utils/userLinks";
+import { ExpandReveal } from "./ExpandReveal";
 import { toMenuItems } from "./UserRowActionButtons";
 import {
 	formatUsernamePreview,
@@ -176,8 +178,8 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 				</div>
 			</div>
 
-			{expanded && (
-				<div className="border-t border-panel-border bg-panel-elevated/25 px-4 py-3.5 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-[-4px] starting:opacity-0 motion-reduce:transition-none">
+			<ExpandReveal open={expanded}>
+				<div className="border-t border-panel-border bg-panel-elevated/30 px-4 py-3.5">
 					<div className="grid grid-cols-2 gap-x-4 gap-y-3">
 						<div className="col-span-2 flex min-w-0 flex-col gap-0.5">
 							<span className="text-start text-xs font-medium text-panel-text-muted">
@@ -216,8 +218,15 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 							disabled={!subscriptionLink}
 							onClick={() => {
 								void copyTextToClipboard(subscriptionLink)
-									.then(() => setCopiedSub(true))
-									.catch(() => undefined);
+									.then(() => {
+										setCopiedSub(true);
+										toast.success(t("usersTable.subscriptionCopied"), {
+											duration: 1800,
+										});
+									})
+									.catch(() =>
+										toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+									);
 							}}
 							className="min-h-11 flex-1 rounded-[12px]"
 						>
@@ -276,7 +285,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						)}
 					</div>
 				</div>
-			)}
+			</ExpandReveal>
 		</article>
 	);
 };

@@ -6,6 +6,7 @@ import {
 } from "utils/userPreferenceStorage";
 import {
 	buildNextLiveUserStats,
+	hasActiveUserOverlay,
 	hasOpenUserModal,
 	shouldTriggerBackgroundUsersRefresh,
 	USERS_BACKGROUND_REFRESH_MIN_MS,
@@ -29,11 +30,16 @@ const createMemoryStorage = () => {
 
 describe("useOnlineUsersPolling helpers", () => {
 	const originalLocalStorage = globalThis.localStorage;
+	const originalDocument = globalThis.document;
 
 	afterEach(() => {
 		Object.defineProperty(globalThis, "localStorage", {
 			configurable: true,
 			value: originalLocalStorage,
+		});
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: originalDocument,
 		});
 	});
 
@@ -146,5 +152,33 @@ describe("useOnlineUsersPolling helpers", () => {
 				QRcodeLinks: ["vless://..."],
 			} as never),
 		).toBe(true);
+	});
+
+	it("detects open row dropdown menus or filter popovers in DOM overlay check", () => {
+		const idleState = {
+			isCreatingNewUser: false,
+			editingUser: null,
+			quickEditUser: null,
+			QRcodeLinks: null,
+			resetUsageUser: null,
+			revokeSubscriptionUser: null,
+		};
+
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: {
+				querySelector: () => null,
+			},
+		});
+		expect(hasActiveUserOverlay(idleState as never)).toBe(false);
+
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			value: {
+				querySelector: (selector: string) =>
+					selector.includes("dropdown-menu-content") ? {} : null,
+			},
+		});
+		expect(hasActiveUserOverlay(idleState as never)).toBe(true);
 	});
 });

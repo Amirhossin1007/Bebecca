@@ -4382,5 +4382,17 @@
 	"nodes.syncError.attempts": "Failed {{count}} times. The node keeps running its previous config until this is fixed.",
 	"nodes.syncError.hint": "Fix the config named in the error, then save it again or restart the node.",
 	"settings.subscriptions.webPushEnabled": "Subscription web push alerts",
-	"settings.subscriptions.webPushEnabledHint": "Allow users to opt into browser push alerts on subscription pages for usage thresholds (80% / 95%), expiry warnings (24h), depletion, and expiration. Zero background work runs when disabled."
+	"settings.subscriptions.webPushEnabledHint": "Allow users to opt into browser push alerts on subscription pages for usage thresholds (80% / 95%), expiry warnings (24h), depletion, and expiration. Zero background work runs when disabled.",
+	"usersTable.subscriptionCopied": "Subscription link copied",
+	"usersTable.configsCopied": "Configs copied",
+	"usersTable.configCopied": "Config copied",
+	"usersTable.qrCopied": "QR code image copied",
+	"usersTable.disableUserPrompt": "Are you sure you want to disable user <b>{{username}}</b>?",
+	"usersTable.enableUserPrompt": "Are you sure you want to enable user <b>{{username}}</b>?",
+	"usersTable.disableUserSuccess": "User {{username}} disabled",
+	"usersTable.enableUserSuccess": "User {{username}} enabled",
+	"usersTable.extendExpirePrompt": "Extend expiration of <b>{{username}}</b> by 30 days?",
+	"usersTable.bulkDisablePrompt": "Disable {{count}} selected users?",
+	"usersTable.bulkEnablePrompt": "Enable {{count}} selected users?",
+	"usersTable.bulkRevokePrompt": "Revoke subscription links for {{count}} selected users?"
 }

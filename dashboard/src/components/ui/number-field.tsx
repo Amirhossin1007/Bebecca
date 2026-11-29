@@ -81,7 +81,7 @@ export const NumberField: FC<NumberFieldProps> = ({
 	return (
 		<div
 			className={cn(
-				"flex h-9 max-md:min-h-11 w-full min-w-0 items-stretch overflow-hidden rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+				"flex h-9 max-md:min-h-11 w-full min-w-0 items-stretch overflow-hidden rounded-md border border-panel-border bg-panel-elevated/45 text-panel-text shadow-xs transition-[color,background-color,border-color,box-shadow] focus-within:border-ring focus-within:bg-panel-elevated/70 focus-within:ring-[3px] focus-within:ring-ring/45",
 				invalid && "border-destructive",
 				disabled && "opacity-50",
 			)}

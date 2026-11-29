@@ -434,9 +434,15 @@ const fetchUsers = (
 				});
 				return previousState.users;
 			}
+			const nextLinkTemplates = areValuesEqual(
+				previousState.linkTemplates,
+				nextUsersResponse.link_templates,
+			)
+				? previousState.linkTemplates
+				: nextUsersResponse.link_templates;
 			useDashboard.setState({
 				users: nextUsersResponse,
-				linkTemplates: nextUsersResponse.link_templates,
+				linkTemplates: nextLinkTemplates,
 				isUserLimitReached,
 				lastUsersFetchAt: Date.now(),
 				usersCacheKey: cacheKey,
@@ -673,8 +679,11 @@ export const useDashboard = create(
 		revokeSubscription: (user) => {
 			return fetch(`/user/${user.username}/revoke_sub`, {
 				method: "POST",
-			}).then((user) => {
-				set({ revokeSubscriptionUser: null, editingUser: user });
+			}).then((updatedUser) => {
+				set((state) => ({
+					revokeSubscriptionUser: null,
+					editingUser: state.editingUser ? updatedUser : null,
+				}));
 				get().refetchUsers(true);
 			});
 		},

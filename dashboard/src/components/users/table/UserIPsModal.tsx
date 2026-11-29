@@ -10,8 +10,8 @@ import {
 } from "components/ui/dialog";
 import { Spinner } from "components/ui/spinner";
 import dayjs from "dayjs";
-import { Clock, Copy, Globe, Link, Server, Signal } from "lucide-react";
-import type { FC } from "react";
+import { Check, Clock, Copy, Globe, Link, Server, Signal, X } from "lucide-react";
+import { type FC, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type UserIPDialogState, uniqueIPValues } from "./userIPsUtils";
 
@@ -28,7 +28,15 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 	onClose,
 	onCopyIPs,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
+	const [copied, setCopied] = useState(false);
+
+	useEffect(() => {
+		if (!copied) return undefined;
+		const timer = window.setTimeout(() => setCopied(false), 1800);
+		return () => window.clearTimeout(timer);
+	}, [copied]);
 
 	return (
 		<Dialog
@@ -37,30 +45,53 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 sm:max-w-2xl">
-				<DialogHeader className="border-b border-panel-border px-5 py-4 text-start">
-					<div className="flex flex-row items-baseline justify-between gap-3 pe-8">
-						<DialogTitle>{t("usersTable.ipsDialogTitle")}</DialogTitle>
-						{!loading && !ipDialog?.error && (
-							<span className="shrink-0 rb-tabular tabular-nums text-xs text-panel-text-muted">
-								{t("usersTable.ipsDialogCount", {
-									count: ipDialog?.records.length ?? 0,
-								})}
-							</span>
-						)}
+			<DialogContent
+				dir={isRTL ? "rtl" : "ltr"}
+				showCloseButton={false}
+				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-2xl"
+			>
+				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
+					<div className="flex min-w-0 items-center gap-2.5">
+						<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-accent/12 text-panel-accent">
+							<Globe aria-hidden="true" className="size-4" />
+						</div>
+						<div className="min-w-0">
+							<div className="flex items-baseline gap-2.5">
+								<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+									{t("usersTable.ipsDialogTitle")}
+								</DialogTitle>
+								{!loading && !ipDialog?.error && (
+									<span className="shrink-0 rb-tabular tabular-nums text-xs text-panel-text-muted">
+										{t("usersTable.ipsDialogCount", {
+											count: ipDialog?.records.length ?? 0,
+										})}
+									</span>
+								)}
+							</div>
+							<DialogDescription className="truncate text-start text-xs text-panel-text-muted">
+								{ipDialog?.username ? (
+									<span
+										dir="ltr"
+										className="inline-block font-semibold text-panel-text [unicode-bidi:isolate]"
+									>
+										{ipDialog.username}
+									</span>
+								) : null}
+								{ipDialog?.username ? " · " : null}
+								<span>{t("usersTable.ipsDialogDescription")}</span>
+							</DialogDescription>
+						</div>
 					</div>
-					<DialogDescription className="text-start">
-						{ipDialog?.username ? (
-							<span
-								dir="ltr"
-								className="inline-block font-bold text-panel-text [unicode-bidi:isolate]"
-							>
-								{ipDialog.username}
-							</span>
-						) : null}
-						{ipDialog?.username ? " · " : null}
-						<span>{t("usersTable.ipsDialogDescription")}</span>
-					</DialogDescription>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						onClick={onClose}
+						aria-label={t("close")}
+						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-10"
+					>
+						<X aria-hidden="true" className="size-4" />
+					</Button>
 				</DialogHeader>
 
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 pb-5">
@@ -194,25 +225,34 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 					)}
 				</div>
 
-				<DialogFooter className="flex-row items-center justify-end gap-2 border-t border-panel-border px-5 py-3">
+				<DialogFooter className="flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5">
 					<Button
+						type="button"
 						onClick={onClose}
 						variant="outline"
 						size="sm"
-						className="rounded-[12px] max-md:min-h-11"
+						className="h-9 rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11 sm:text-sm"
 					>
 						{t("close")}
 					</Button>
 					<Button
-						onClick={onCopyIPs}
+						type="button"
+						onClick={() => {
+							onCopyIPs();
+							setCopied(true);
+						}}
 						disabled={
 							loading || Boolean(ipDialog?.error) || !ipDialog?.records.length
 						}
 						size="sm"
-						className="rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
+						className="h-9 rounded-[12px] bg-panel-accent px-5 text-xs font-semibold text-white min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11 sm:text-sm"
 					>
-						<Copy className="size-4" />
-						{t("usersTable.copyIps")}
+						{copied ? (
+							<Check aria-hidden="true" className="size-4" />
+						) : (
+							<Copy aria-hidden="true" className="size-4" />
+						)}
+						{copied ? t("copied") : t("usersTable.copyIps")}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

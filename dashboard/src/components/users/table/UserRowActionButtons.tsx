@@ -5,6 +5,7 @@ import {
 	RowActionsMenu,
 } from "components/ui";
 import { RowActionButton } from "components/ui/row-actions";
+import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
 import { cn } from "lib/cn";
 import { Check, Copy, Link2, Pencil, QrCode, Trash2 } from "lucide-react";
@@ -24,6 +25,7 @@ export const toMenuItems = (
 		icon: action.icon,
 		color: action.color,
 		isDanger: action.isDanger,
+		section: action.section,
 		disabled:
 			typeof action.disabled === "function"
 				? action.disabled(row)
@@ -123,8 +125,15 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 						disabled={!subscriptionLink}
 						onClick={() => {
 							void copyTextToClipboard(subscriptionLink)
-								.then(() => setCopied(true))
-								.catch(() => undefined);
+								.then(() => {
+									setCopied(true);
+									toast.success(t("usersTable.subscriptionCopied"), {
+										duration: 1800,
+									});
+								})
+								.catch(() =>
+									toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+								);
 						}}
 					/>
 					<RowActionButton
@@ -142,8 +151,15 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 						disabled={!hasConfigLinks}
 						onClick={() => {
 							void copyTextToClipboard(userLinks.join("\n"))
-								.then(() => setCopiedConfigs(true))
-								.catch(() => undefined);
+								.then(() => {
+									setCopiedConfigs(true);
+									toast.success(t("usersTable.configsCopied"), {
+										duration: 1800,
+									});
+								})
+								.catch(() =>
+									toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+								);
 						}}
 					/>
 					<RowActionButton

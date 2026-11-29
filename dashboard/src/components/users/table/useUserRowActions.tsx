@@ -59,6 +59,11 @@ const formatUserLink = (link?: string | null) => {
 	return link.startsWith("/") ? window.location.origin + link : link;
 };
 
+export type PendingUserRowConfirmAction =
+	| { type: "disable"; user: UserListItem }
+	| { type: "enable"; user: UserListItem }
+	| { type: "extend-expire"; user: UserListItem };
+
 export const useUserRowActions = ({
 	userData,
 	canOpenUserDialog,
@@ -74,7 +79,6 @@ export const useUserRowActions = ({
 	const { t } = useTranslation();
 	const onEditingUser = useDashboard((state) => state.onEditingUser);
 	const deleteUser = useDashboard((state) => state.deleteUser);
-	const revokeSubscription = useDashboard((state) => state.revokeSubscription);
 	const refetchUsers = useDashboard((state) => state.refetchUsers);
 	const setQRCode = useDashboard((state) => state.setQRCode);
 	const setSubLink = useDashboard((state) => state.setSubLink);
@@ -83,16 +87,19 @@ export const useUserRowActions = ({
 	const [contextAction, setContextAction] = useState<string | null>(null);
 	const [trafficUser, setTrafficUser] = useState<UserListItem | null>(null);
 	const [ipDialog, setIPDialog] = useState<UserIPDialogState | null>(null);
+	const [pendingConfirmAction, setPendingConfirmAction] =
+		useState<PendingUserRowConfirmAction | null>(null);
+	const [confirmActionBusy, setConfirmActionBusy] = useState(false);
 
 	const copyUserText = useCallback(
 		async (text: string, successLabel: string) => {
 			if (!text) return false;
 			try {
 				await copyTextToClipboard(text);
-				notify(successLabel, "success", { duration: 1200 });
+				notify(successLabel, "success", { duration: 1800 });
 				return true;
 			} catch {
-				notify(t("usersTable.copyFailed"), "error", { duration: 1600 });
+				notify(t("usersTable.copyFailed"), "error", { duration: 1800 });
 				return false;
 			}
 		},
@@ -103,20 +110,9 @@ export const useUserRowActions = ({
 		useDashboard.setState({ resetUsageUser: user });
 	}, []);
 
-	const handleRevokeSub = useCallback(
-		async (user: UserListItem) => {
-			setContextAction("revoke");
-			try {
-				await revokeSubscription(user);
-				notify(t("usersTable.revokeSub"), "success");
-			} catch (error) {
-				notify(getApiErrorMessage(error, t("error")), "error");
-			} finally {
-				setContextAction(null);
-			}
-		},
-		[notify, revokeSubscription, t],
-	);
+	const handleRevokeSub = useCallback((user: UserListItem) => {
+		useDashboard.setState({ revokeSubscriptionUser: user });
+	}, []);
 
 	const handleAddTraffic = useCallback(
 		async (user: UserListItem, deltaBytes: number) => {
@@ -176,8 +172,9 @@ export const useUserRowActions = ({
 				notify(
 					t(
 						nextStatus === "disabled"
-							? "usersTable.disableUser"
-							: "usersTable.enableUser",
+							? "usersTable.disableUserSuccess"
+							: "usersTable.enableUserSuccess",
+						{ username: user.username },
 					),
 					"success",
 				);
@@ -191,21 +188,54 @@ export const useUserRowActions = ({
 		[notify, refetchUsers, t],
 	);
 
-	const handleDisableUser = useCallback(
-		async (user: UserListItem) => {
+	const requestDisableUser = useCallback(
+		(user: UserListItem) => {
 			if (!canToggleUserStatus || user.status === "disabled") return;
-			await updateUserStatus(user, "disabled");
+			setPendingConfirmAction({ type: "disable", user });
 		},
-		[canToggleUserStatus, updateUserStatus],
+		[canToggleUserStatus],
 	);
 
-	const handleEnableUser = useCallback(
-		async (user: UserListItem) => {
+	const requestEnableUser = useCallback(
+		(user: UserListItem) => {
 			if (!canToggleUserStatus || user.status !== "disabled") return;
-			await updateUserStatus(user, "active");
+			setPendingConfirmAction({ type: "enable", user });
 		},
-		[canToggleUserStatus, updateUserStatus],
+		[canToggleUserStatus],
 	);
+
+	const requestExtendExpire = useCallback((user: UserListItem) => {
+		if (
+			user.expire === null ||
+			user.expire === 0 ||
+			user.expire === undefined
+		) {
+			return;
+		}
+		setPendingConfirmAction({ type: "extend-expire", user });
+	}, []);
+
+	const executePendingConfirmAction = useCallback(async () => {
+		if (!pendingConfirmAction || confirmActionBusy) return;
+		setConfirmActionBusy(true);
+		try {
+			if (pendingConfirmAction.type === "disable") {
+				await updateUserStatus(pendingConfirmAction.user, "disabled");
+			} else if (pendingConfirmAction.type === "enable") {
+				await updateUserStatus(pendingConfirmAction.user, "active");
+			} else if (pendingConfirmAction.type === "extend-expire") {
+				await handleExtendExpire(pendingConfirmAction.user, 30);
+			}
+			setPendingConfirmAction(null);
+		} finally {
+			setConfirmActionBusy(false);
+		}
+	}, [
+		confirmActionBusy,
+		handleExtendExpire,
+		pendingConfirmAction,
+		updateUserStatus,
+	]);
 
 	const handleGetIPs = useCallback(
 		async (user: UserListItem) => {
@@ -243,9 +273,9 @@ export const useUserRowActions = ({
 			await copyTextToClipboard(
 				formatUserIPRecords(ipDialog.records, t("usersTable.noOnlineIps")),
 			);
-			notify(t("usersTable.ipsCopied"), "success", { duration: 1200 });
+			notify(t("usersTable.ipsCopied"), "success", { duration: 1800 });
 		} catch {
-			notify(t("usersTable.copyFailed"), "error", { duration: 1600 });
+			notify(t("usersTable.copyFailed"), "error", { duration: 1800 });
 		}
 	}, [ipDialog, notify, t]);
 
@@ -283,20 +313,28 @@ export const useUserRowActions = ({
 			const actions: DataTableRowAction<UserListItem>[] = [
 				{
 					id: "copy-subscription",
+					section: "access",
 					label: t("usersTable.copyLink"),
 					icon: <Link2 className="size-4" />,
 					disabled: !subscriptionLink,
-					onClick: () => void copyUserText(subscriptionLink, t("copied")),
+					onClick: () =>
+						void copyUserText(
+							subscriptionLink,
+							t("usersTable.subscriptionCopied"),
+						),
 				},
 				{
 					id: "copy-configs",
+					section: "access",
 					label: t("usersTable.copyConfigs"),
 					icon: <Copy className="size-4" />,
 					disabled: configLinks.length === 0,
-					onClick: () => void copyUserText(configLinksText, t("copied")),
+					onClick: () =>
+						void copyUserText(configLinksText, t("usersTable.configsCopied")),
 				},
 				{
 					id: "qr",
+					section: "access",
 					label: t("usersTable.qrCode"),
 					icon: <QrCode className="size-4" />,
 					onClick: () => {
@@ -306,6 +344,7 @@ export const useUserRowActions = ({
 				},
 				{
 					id: "get-ips",
+					section: "access",
 					label: t("usersTable.getIps"),
 					icon: <Globe className="size-4" />,
 					disabled: contextAction === "ips",
@@ -316,6 +355,7 @@ export const useUserRowActions = ({
 			if (canOpenUserDialog && !rowManagementLocked) {
 				actions.push({
 					id: "edit",
+					section: "manage",
 					label: t("userDialog.editUser"),
 					icon: <Pencil className="size-4" />,
 					onClick: () => onEditingUser(user),
@@ -325,63 +365,17 @@ export const useUserRowActions = ({
 			if (canViewTraffic) {
 				actions.push({
 					id: "usage-history",
+					section: "manage",
 					label: t("usersTable.usageHistory"),
 					icon: <ChartColumn className="size-4" />,
 					onClick: () => onEditingUser(user, 1),
 				});
 			}
 
-			if (
-				canToggleUserStatus &&
-				!rowManagementLocked &&
-				user.status !== "disabled"
-			) {
-				actions.push({
-					id: "disable",
-					label: t("usersTable.disableUser"),
-					icon: <Ban className="size-4" />,
-					disabled: contextAction === "disable",
-					onClick: () => void handleDisableUser(user),
-				});
-			}
-
-			if (
-				canToggleUserStatus &&
-				!rowManagementLocked &&
-				user.status === "disabled"
-			) {
-				actions.push({
-					id: "enable",
-					label: t("usersTable.enableUser"),
-					icon: <Check className="size-4" />,
-					disabled: contextAction === "enable",
-					onClick: () => void handleEnableUser(user),
-				});
-			}
-
-			if (canResetUsageActions && !rowManagementLocked) {
-				actions.push({
-					id: "reset",
-					label: t("usersTable.resetUsage"),
-					icon: <RefreshCw className="size-4" />,
-					disabled: contextAction === "reset",
-					onClick: () => handleResetUsage(user),
-				});
-			}
-
-			if (canRevokeSubActions && !rowManagementLocked) {
-				actions.push({
-					id: "revoke",
-					label: t("usersTable.revokeSub"),
-					icon: <Unlink className="size-4" />,
-					disabled: contextAction === "revoke",
-					onClick: () => void handleRevokeSub(user),
-				});
-			}
-
 			if (canMutateRow && user.data_limit !== null && user.data_limit !== 0) {
 				actions.push({
 					id: "add-traffic",
+					section: "quota",
 					label: t("services.userActions.traffic.add"),
 					icon: <CirclePlus className="size-4" />,
 					onClick: () => setTrafficUser(user),
@@ -391,6 +385,7 @@ export const useUserRowActions = ({
 			if (canMutateRow) {
 				actions.push({
 					id: "set-data-limit",
+					section: "quota",
 					label: t("usersTable.setDataLimit"),
 					icon: <Database className="size-4" />,
 					onClick: () =>
@@ -408,16 +403,18 @@ export const useUserRowActions = ({
 			) {
 				actions.push({
 					id: "extend-expire",
+					section: "quota",
 					label: t("usersTable.add30Days"),
 					icon: <Clock className="size-4" />,
 					disabled: contextAction === "expire",
-					onClick: () => void handleExtendExpire(user, 30),
+					onClick: () => requestExtendExpire(user),
 				});
 			}
 
 			if (canMutateRow) {
 				actions.push({
 					id: "set-expiry",
+					section: "quota",
 					label: t("usersTable.setExpiry"),
 					icon: <CalendarDays className="size-4" />,
 					onClick: () =>
@@ -427,9 +424,62 @@ export const useUserRowActions = ({
 				});
 			}
 
+			if (
+				canToggleUserStatus &&
+				!rowManagementLocked &&
+				user.status !== "disabled"
+			) {
+				actions.push({
+					id: "disable",
+					section: "lifecycle",
+					label: t("usersTable.disableUser"),
+					icon: <Ban className="size-4" />,
+					disabled: contextAction === "disable",
+					onClick: () => requestDisableUser(user),
+				});
+			}
+
+			if (
+				canToggleUserStatus &&
+				!rowManagementLocked &&
+				user.status === "disabled"
+			) {
+				actions.push({
+					id: "enable",
+					section: "lifecycle",
+					label: t("usersTable.enableUser"),
+					icon: <Check className="size-4" />,
+					disabled: contextAction === "enable",
+					onClick: () => requestEnableUser(user),
+				});
+			}
+
+			if (canResetUsageActions && !rowManagementLocked) {
+				actions.push({
+					id: "reset",
+					section: "lifecycle",
+					label: t("usersTable.resetUsage"),
+					icon: <RefreshCw className="size-4" />,
+					disabled: contextAction === "reset",
+					onClick: () => handleResetUsage(user),
+				});
+			}
+
+			if (canRevokeSubActions && !rowManagementLocked) {
+				actions.push({
+					id: "revoke",
+					section: "lifecycle",
+					label: t("usersTable.revokeSub"),
+					icon: <Unlink className="size-4" />,
+					disabled: contextAction === "revoke",
+					onClick: () => handleRevokeSub(user),
+				});
+			}
+
 			if (canDeleteUserActions && canDeleteUserByTrafficCap(userData, user)) {
 				actions.push({
 					id: "delete",
+					section: "danger",
 					label: t("deleteUser.title"),
 					icon: <Trash2 className="size-4" />,
 					isDanger: true,
@@ -449,15 +499,15 @@ export const useUserRowActions = ({
 			canViewTraffic,
 			contextAction,
 			copyUserText,
-			handleDisableUser,
-			handleEnableUser,
-			handleExtendExpire,
 			handleGetIPs,
 			handleResetUsage,
 			handleRevokeSub,
 			linkTemplates,
 			onEditingUser,
 			onRequestDelete,
+			requestDisableUser,
+			requestEnableUser,
+			requestExtendExpire,
 			setQRCode,
 			setSubLink,
 			t,
@@ -471,6 +521,10 @@ export const useUserRowActions = ({
 		setTrafficUser,
 		ipDialog,
 		setIPDialog,
+		pendingConfirmAction,
+		setPendingConfirmAction,
+		confirmActionBusy,
+		executePendingConfirmAction,
 		handleAddTraffic,
 		handleCopyIPs,
 		handleDeleteUser,

@@ -4381,5 +4381,17 @@
 	"nodes.syncError.attempts": "{{count}} بار شکست خورده. تا رفع خطا، نود با کانفیگ قبلی خودش کار می‌کند.",
 	"nodes.syncError.hint": "کانفیگی که در خطا نام برده شده را درست کنید، بعد دوباره ذخیره کنید یا نود را ری‌استارت کنید.",
 	"settings.subscriptions.webPushEnabled": "هشدارهای وب‌پوش صفحه اشتراک",
-	"settings.subscriptions.webPushEnabledHint": "به کاربران اجازه می‌دهد در صفحه اشتراک، نوتیفیکیشن مرورگر برای آستانه مصرف (۸۰٪ / ۹۵٪)، یادآور انقضا (۲۴ ساعت)، اتمام حجم و منقضی شدن را فعال کنند. در صورت خاموش بودن هیچ پردازش پس‌زمینه‌ای اجرا نمی‌شود."
+	"settings.subscriptions.webPushEnabledHint": "به کاربران اجازه می‌دهد در صفحه اشتراک، نوتیفیکیشن مرورگر برای آستانه مصرف (۸۰٪ / ۹۵٪)، یادآور انقضا (۲۴ ساعت)، اتمام حجم و منقضی شدن را فعال کنند. در صورت خاموش بودن هیچ پردازش پس‌زمینه‌ای اجرا نمی‌شود.",
+	"usersTable.subscriptionCopied": "لینک اشتراک با موفقیت کپی شد",
+	"usersTable.configsCopied": "کانفیگ‌ها با موفقیت کپی شدند",
+	"usersTable.configCopied": "کانفیگ با موفقیت کپی شد",
+	"usersTable.qrCopied": "تصویر کد QR با موفقیت کپی شد",
+	"usersTable.disableUserPrompt": "آیا از غیرفعال کردن کاربر <b>{{username}}</b> مطمئن هستید؟",
+	"usersTable.enableUserPrompt": "آیا از فعال کردن کاربر <b>{{username}}</b> مطمئن هستید؟",
+	"usersTable.disableUserSuccess": "کاربر {{username}} غیرفعال شد",
+	"usersTable.enableUserSuccess": "کاربر {{username}} فعال شد",
+	"usersTable.extendExpirePrompt": "تاریخ انقضای کاربر <b>{{username}}</b> به اندازه 30 روز تمدید شود؟",
+	"usersTable.bulkDisablePrompt": "آیا از غیرفعال کردن {{count}} کاربر انتخاب‌شده مطمئن هستید؟",
+	"usersTable.bulkEnablePrompt": "آیا از فعال کردن {{count}} کاربر انتخاب‌شده مطمئن هستید؟",
+	"usersTable.bulkRevokePrompt": "لینک اشتراک {{count}} کاربر انتخاب‌شده لغو و بازتولید شود؟"
 }

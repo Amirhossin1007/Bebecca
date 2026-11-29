@@ -1,17 +1,15 @@
 import { Button } from "components/ui/button";
-import { CircleAlert, CircleCheck, Info } from "lucide-react";
-import { withClass } from "lib/withClass";
-import { TriangleAlert } from "lucide-react";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
+	DialogHeader,
 	DialogTitle,
 } from "components/ui/dialog";
-
 import { useDisclosure } from "hooks/useDisclosure";
 import { cn } from "lib/cn";
+import { TriangleAlert, X } from "lucide-react";
 import {
 	cloneElement,
 	type MouseEvent,
@@ -21,8 +19,6 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-
-const WarningIcon = withClass(TriangleAlert, "w-6 h-6");
 
 export type ConfirmDialogProps = {
 	open: boolean;
@@ -49,47 +45,100 @@ export const ConfirmDialog = ({
 	onClose,
 	onConfirm,
 }: ConfirmDialogProps) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const cancelRef = useRef<HTMLButtonElement | null>(null);
-	const mutedText = "text-panel-text-muted";
-	const iconBg = `bg-${colorScheme}-50 dark:bg-${colorScheme}-200/16`;
-	const iconColor = `text-${colorScheme}-600 dark:text-${colorScheme}-200`;
+	const isDanger = colorScheme === "red";
+	const isWarning = colorScheme === "orange" || colorScheme === "yellow";
+	const iconBadgeClass = isDanger
+		? "bg-red-500/12 text-red-700 dark:bg-red-400/16 dark:text-red-400"
+		: isWarning
+			? "bg-amber-500/12 text-amber-700 dark:bg-amber-400/16 dark:text-amber-400"
+			: "bg-panel-accent/12 text-panel-accent";
 
 	return (
-		<Dialog open={isOpen} onOpenChange={(next) => { if (!next) onClose(); }}>
+		<Dialog
+			open={isOpen}
+			onOpenChange={(next) => {
+				if (!next && !isLoading) onClose();
+			}}
+		>
 			<DialogContent
+				dir={isRTL ? "rtl" : "ltr"}
 				showCloseButton={false}
 				onKeyDown={(event) => {
 					if (event.key !== "Enter" || isLoading || isConfirmDisabled) return;
 					event.preventDefault();
 					void onConfirm();
 				}}
-				className="mx-4 max-w-[calc(100vw_-_32px)] gap-0 overflow-hidden rounded-2xl px-4 py-3.5 shadow-2xl sm:mx-0 sm:max-w-[520px] sm:px-4.5 sm:py-4"
+				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[440px]"
 			>
-				<div className="flex items-start gap-2.5">
-					<div className={cn(iconBg, iconColor, "flex size-9 shrink-0 items-center justify-center rounded-full")}>
-						<WarningIcon />
-					</div>
-					<div className="min-w-0! flex-1">
-						<DialogTitle className="mb-0.5 text-[1.125rem] font-extrabold leading-[1.375] rb-confirm-dialog-content">
+				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
+					<div className="flex min-w-0 items-center gap-2.5">
+						<div
+							className={cn(
+								iconBadgeClass,
+								"flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+							)}
+						>
+							<TriangleAlert aria-hidden="true" className="size-4" />
+						</div>
+						<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text rb-confirm-dialog-content">
 							{title}
 						</DialogTitle>
-						<DialogDescription asChild className="mt-1.5">
-							<div>
-								{typeof description === "string" ? (
-									<p className={cn("text-[0.875rem] leading-[1.45]", mutedText)}>{description}</p>
-								) : (
-									description
-								)}
-							</div>
-						</DialogDescription>
 					</div>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						disabled={isLoading}
+						onClick={onClose}
+						aria-label={t("close")}
+						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-10"
+					>
+						<X aria-hidden="true" className="size-4" />
+					</Button>
+				</DialogHeader>
+
+				<div className="min-h-0 overflow-y-auto px-5 py-4">
+					<DialogDescription asChild>
+						<div>
+							{typeof description === "string" ? (
+								<p className="text-[13px] leading-relaxed text-panel-text-secondary">
+									{description}
+								</p>
+							) : (
+								description
+							)}
+						</div>
+					</DialogDescription>
 				</div>
-				<DialogFooter className="mt-2 flex-wrap justify-end gap-1.5 rb-confirm-dialog-actions">
-					<Button ref={cancelRef} onClick={onClose} disabled={isLoading} size="sm" className="h-[34px] min-h-[34px] min-w-[76px]! px-3 text-[0.875rem]">
+
+				<DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5 rb-confirm-dialog-actions">
+					<Button
+						ref={cancelRef}
+						type="button"
+						variant="outline"
+						onClick={onClose}
+						disabled={isLoading}
+						size="sm"
+						className="h-9 min-w-[82px] rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11 sm:text-sm"
+					>
 						{cancelLabel ?? t("cancel")}
 					</Button>
-					<Button variant={colorScheme === "red" ? "destructive" : "default"} disabled={isConfirmDisabled} onClick={onConfirm} size="sm" loading={isLoading} className="h-[34px] min-h-[34px] min-w-[76px]! px-3 text-[0.875rem]">
+					<Button
+						type="button"
+						variant={isDanger ? "destructive" : "default"}
+						disabled={isConfirmDisabled}
+						onClick={onConfirm}
+						size="sm"
+						loading={isLoading}
+						className={cn(
+							"h-9 min-w-[86px] rounded-[12px] px-5 text-xs font-semibold max-md:min-h-11 sm:text-sm",
+							!isDanger &&
+								"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+						)}
+					>
 						{confirmLabel ?? t("confirm")}
 					</Button>
 				</DialogFooter>

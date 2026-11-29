@@ -76,7 +76,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-[12000] bg-black/65 data-[state=closed]:animate-rb-fade-out data-[state=open]:animate-rb-fade-in",
+        "fixed inset-0 z-[12000] bg-black/55 data-[state=closed]:animate-rb-fade-out data-[state=open]:animate-rb-fade-in",
         className
       )}
       {...props}
@@ -177,7 +177,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-[50%] left-[50%] z-[12000] grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-rb-pop-out data-[state=open]:animate-rb-pop-in sm:max-w-lg",
+          "fixed top-[50%] left-[50%] z-[12000] grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[20px] border border-panel-border bg-panel-surface p-6 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] duration-200 outline-none data-[state=closed]:animate-rb-pop-out data-[state=open]:animate-rb-pop-in sm:max-w-lg",
           className
         )}
         {...props}
@@ -186,7 +186,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-3.5 end-3.5 flex size-8 touch-manipulation items-center justify-center rounded-lg opacity-70 ring-offset-background transition-opacity min-[769px]:hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground max-md:top-2 max-md:end-2 max-md:size-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-3.5 end-3.5 flex size-8 touch-manipulation items-center justify-center rounded-[10px] text-panel-text-muted transition-[background-color,color,opacity] duration-150 focus:ring-2 focus:ring-panel-accent focus:outline-hidden disabled:pointer-events-none min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:top-2 max-md:end-2 max-md:size-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Close</span>
@@ -222,7 +222,7 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        pageState && "sticky bottom-0 z-10 border-t bg-panel-main py-3",
+        pageState && "sticky bottom-0 z-10 border-t border-panel-border bg-panel-surface py-3",
         className
       )}
       {...props}

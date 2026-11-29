@@ -44,7 +44,7 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 	return (
 		<div
 			data-slot="user-expanded-row"
-			className="flex flex-col gap-3 rounded-[14px] border border-panel-border bg-panel-elevated/35 p-4 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-[-4px] starting:opacity-0 motion-reduce:transition-none"
+			className="flex flex-col gap-3 rounded-[14px] border border-panel-border bg-panel-elevated/35 p-4"
 		>
 			<div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
 				<div className="flex min-w-0 flex-col gap-1">

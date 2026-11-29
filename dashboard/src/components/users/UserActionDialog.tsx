@@ -1,4 +1,3 @@
-import { Icon } from "components/Icon";
 import { Button } from "components/ui/button";
 import {
 	Dialog,
@@ -10,7 +9,8 @@ import {
 } from "components/ui/dialog";
 import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
-import { RefreshCw } from "lucide-react";
+import { cn } from "lib/cn";
+import { RefreshCw, Unlink, X } from "lucide-react";
 import { type FC, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -70,20 +70,51 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 		>
 			<DialogContent
 				dir={isRTL ? "rtl" : "ltr"}
-				className="mx-3 sm:max-w-md max-h-[calc(100dvh-2rem)] flex flex-col gap-0 overflow-hidden p-0 rounded-[20px]"
+				showCloseButton={false}
+				onKeyDown={(event) => {
+					if (event.key !== "Enter" || loading || !user) return;
+					event.preventDefault();
+					onSubmit();
+				}}
+				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[440px]"
 			>
-				<DialogHeader className="px-5 pt-6 pb-2 text-start">
-					<DialogTitle className="flex items-center gap-3">
-						<Icon color="blue">
-							<RefreshCw aria-hidden="true" className="size-5" />
-						</Icon>
-						<span className="text-lg font-semibold text-panel-text">
+				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
+					<div className="flex min-w-0 items-center gap-2.5">
+						<div
+							className={cn(
+								"flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+								isRevoke
+									? "bg-amber-500/12 text-amber-700 dark:bg-amber-400/16 dark:text-amber-400"
+									: "bg-panel-accent/12 text-panel-accent",
+							)}
+						>
+							{isRevoke ? (
+								<Unlink aria-hidden="true" className="size-4" />
+							) : (
+								<RefreshCw aria-hidden="true" className="size-4" />
+							)}
+						</div>
+						<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
 							{t(isRevoke ? "revokeUserSub.title" : "resetUserUsage.title")}
-						</span>
-					</DialogTitle>
+						</DialogTitle>
+					</div>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						disabled={loading}
+						onClick={onClose}
+						aria-label={t("close")}
+						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-10"
+					>
+						<X aria-hidden="true" className="size-4" />
+					</Button>
+				</DialogHeader>
+
+				<div className="flex flex-col gap-3 px-5 py-4">
 					{user && (
-						<DialogDescription className="pt-1 text-sm text-panel-text-secondary">
-							<Trans components={{ b: <b /> }}>
+						<DialogDescription className="text-start text-[13px] leading-relaxed text-panel-text-secondary">
+							<Trans components={{ b: <b className="font-semibold text-panel-text" /> }}>
 								{t(
 									isRevoke
 										? "revokeUserSub.prompt"
@@ -95,23 +126,38 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 							</Trans>
 						</DialogDescription>
 					)}
-				</DialogHeader>
+					{user && (
+						<div className="flex items-center justify-between gap-3 rounded-[12px] border border-panel-border/60 bg-panel-elevated/55 px-3.5 py-2.5 text-xs">
+							<span className="font-medium text-panel-text-muted">
+								{t("username")}
+							</span>
+							<span
+								dir="ltr"
+								className="truncate font-semibold text-panel-text [unicode-bidi:isolate]"
+							>
+								{user.username}
+							</span>
+						</div>
+					)}
+				</div>
 
-				<DialogFooter className="flex flex-row gap-2 px-5 py-4">
+				<DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5">
 					<Button
+						type="button"
 						onClick={onClose}
 						disabled={loading}
 						variant="outline"
 						size="sm"
-						className="flex-1 rounded-[12px] max-md:min-h-11"
+						className="h-9 min-w-[82px] rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11 sm:text-sm"
 					>
 						{t("cancel")}
 					</Button>
 					<Button
+						type="button"
 						onClick={onSubmit}
 						size="sm"
 						loading={loading}
-						className="flex-1 rounded-[12px] bg-panel-accent text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
+						className="h-9 min-w-[88px] rounded-[12px] bg-panel-accent px-5 text-xs font-semibold text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11 sm:text-sm"
 					>
 						{t(isRevoke ? "revoke" : "reset")}
 					</Button>

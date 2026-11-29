@@ -50,7 +50,7 @@ export function DataTableColumnMenu<TData>({
 							aria-label={t("next.table.toggleColumns")}
 							size="icon"
 							variant="outline"
-							className="size-9 rounded-[12px] border-panel-border bg-panel-elevated p-0 text-panel-text-secondary focus:outline-none! focus-visible:border-transparent! focus-visible:ring-0! min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
+							className="size-9 rounded-[12px] border-panel-border bg-panel-elevated/55 p-0 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 						>
 							<SlidersHorizontal aria-hidden="true" className="size-4" />
 						</Button>
@@ -63,9 +63,9 @@ export function DataTableColumnMenu<TData>({
 				align="end"
 				collisionPadding={12}
 				onCloseAutoFocus={(event) => event.preventDefault()}
-				className="z-[1800] min-w-[220px] max-w-[calc(100vw-24px)] rounded-[20px] border border-panel-border bg-panel-surface p-0"
+				className="z-[1800] min-w-[228px] max-w-[calc(100vw-24px)] rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
-				<div className="border-b border-panel-border px-4 py-3 text-xs font-semibold text-panel-text-secondary">
+				<div className="border-b border-panel-border/70 px-4 py-3 text-xs font-semibold text-panel-text-secondary">
 					<span>{t("next.table.toggleColumns")}</span>
 					<span className="ms-1.5 rb-tabular tabular-nums text-panel-text-muted">
 						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
@@ -73,7 +73,7 @@ export function DataTableColumnMenu<TData>({
 						</span>
 					</span>
 				</div>
-				<div className="flex max-h-[min(60dvh,320px)] flex-col gap-1 overflow-y-auto overscroll-contain p-2">
+				<div className="flex max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-96px))] flex-col gap-1 overflow-y-auto overscroll-contain p-2">
 					{choosable.map((column) => {
 						const id = `column-${column.id}`;
 						const isUnavailable = Boolean(disabledColumnIds?.has(column.id));

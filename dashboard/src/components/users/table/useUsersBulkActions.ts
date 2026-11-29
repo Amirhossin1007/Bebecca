@@ -36,6 +36,9 @@ export const useUsersBulkActions = ({
 
 	const [bulkAction, setBulkAction] = useState<string | null>(null);
 	const [isBulkResetOpen, setIsBulkResetOpen] = useState(false);
+	const [pendingBulkConfirm, setPendingBulkConfirm] = useState<
+		"disable" | "enable" | "revoke" | null
+	>(null);
 
 	const selectedUsersManagementLocked = selectedUsers.some((user) =>
 		isUserManagementLocked(userData, user.service_id),
@@ -116,6 +119,18 @@ export const useUsersBulkActions = ({
 			t("usersTable.revokeSub"),
 		);
 
+	const executePendingBulkConfirm = async () => {
+		if (!pendingBulkConfirm) return;
+		if (pendingBulkConfirm === "disable") {
+			await handleBulkDisable();
+		} else if (pendingBulkConfirm === "enable") {
+			await handleBulkEnable();
+		} else if (pendingBulkConfirm === "revoke") {
+			await handleBulkRevoke();
+		}
+		setPendingBulkConfirm(null);
+	};
+
 	const handleBulkDelete = () =>
 		runBulkUserAction(
 			"delete",
@@ -128,6 +143,9 @@ export const useUsersBulkActions = ({
 		bulkAction,
 		isBulkResetOpen,
 		setIsBulkResetOpen,
+		pendingBulkConfirm,
+		setPendingBulkConfirm,
+		executePendingBulkConfirm,
 		selectedUsersManagementLocked,
 		bulkDisableTargets,
 		bulkEnableTargets,

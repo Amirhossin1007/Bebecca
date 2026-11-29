@@ -41,14 +41,14 @@ export const UserDialog: FC<UserDialogProps> = () => {
 		>
 			<DialogContent
 				dir={dialog.isRTL ? "rtl" : "ltr"}
-				className="flex max-h-[min(640px,calc(100dvh-10rem))] flex-col gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-xl max-md:inset-x-3 max-md:top-[4.5rem] max-md:bottom-24 max-md:w-auto max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0"
+				className="flex max-h-[min(640px,calc(100dvh-10rem))] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-xl max-md:inset-x-3 max-md:top-[4.5rem] max-md:bottom-24 max-md:w-auto max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0"
 			>
 				<form
 					onSubmit={dialog.form.handleSubmit(dialog.submit)}
 					className="flex min-h-0 flex-1 flex-col"
 				>
-					<DialogHeader className="flex-row items-center gap-3 border-b border-panel-border px-5 py-3.5 pe-12 text-start sm:text-start">
-						<div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-panel-accent text-white">
+					<DialogHeader className="flex-row items-center gap-3 border-b border-panel-border/70 px-5 py-3.5 pe-12 text-start sm:text-start">
+						<div className="flex size-8 shrink-0 items-center justify-center rounded-[12px] bg-panel-accent text-white shadow-xs">
 							{dialog.isEditing ? (
 								<Pencil aria-hidden="true" className="size-4" />
 							) : (
@@ -56,13 +56,13 @@ export const UserDialog: FC<UserDialogProps> = () => {
 							)}
 						</div>
 						<div className="min-w-0">
-							<DialogTitle className="truncate text-base text-start">
+							<DialogTitle className="truncate text-[15px] font-bold text-start text-panel-text">
 								{dialog.title}
 							</DialogTitle>
 							{dialog.isEditing &&
 							dialog.hasPrivilegedRole &&
 							dialog.editingUser?.admin_username ? (
-								<DialogDescription className="truncate text-start">
+								<DialogDescription className="truncate text-start text-xs text-panel-text-secondary">
 									{t("userDialog.createdBy")}:{" "}
 									<span
 										dir="ltr"
@@ -82,7 +82,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 						className="flex min-h-0 flex-1 flex-col"
 					>
 						{dialog.isEditing ? (
-							<div className="border-b border-panel-border px-5 pt-2.5 pb-2.5">
+							<div className="border-b border-panel-border/70 bg-panel-surface px-5 pt-2.5 pb-2.5">
 								<TabsList className="w-full rounded-[12px]">
 									<TabsTrigger value="details">{t("details")}</TabsTrigger>
 									{dialog.canViewTraffic ? (
@@ -205,7 +205,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 						</div>
 					</Tabs>
 
-					<DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border px-5 py-3">
+					<DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 bg-panel-surface px-5 py-3.5">
 						<div className="flex flex-wrap items-center gap-1.5">
 							{dialog.isEditing && dialog.canDeleteUsersVisible ? (
 								<DeleteConfirmDialog

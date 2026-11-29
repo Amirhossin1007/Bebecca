@@ -1287,5 +1287,17 @@
 	"dashboard.backup.stepUpload": "上传",
 	"dashboard.backup.stepRestore": "恢复",
 	"settings.subscriptions.webPushEnabled": "订阅页 Web Push 通知",
-	"settings.subscriptions.webPushEnabledHint": "允许用户在订阅页开启浏览器推送提醒（80% / 95% 流量、到期前 24 小时、流量用尽及已到期）。关闭时不运行任何后台任务。"
+	"settings.subscriptions.webPushEnabledHint": "允许用户在订阅页开启浏览器推送提醒（80% / 95% 流量、到期前 24 小时、流量用尽及已到期）。关闭时不运行任何后台任务。",
+	"usersTable.subscriptionCopied": "已复制订阅链接",
+	"usersTable.configsCopied": "已复制全部配置",
+	"usersTable.configCopied": "已复制配置",
+	"usersTable.qrCopied": "已复制二维码图片",
+	"usersTable.disableUserPrompt": "确定要禁用用户 <b>{{username}}</b> 吗？",
+	"usersTable.enableUserPrompt": "确定要启用用户 <b>{{username}}</b> 吗？",
+	"usersTable.disableUserSuccess": "已禁用用户 {{username}}",
+	"usersTable.enableUserSuccess": "已启用用户 {{username}}",
+	"usersTable.extendExpirePrompt": "确定要为用户 <b>{{username}}</b> 延长 30 天有效期吗？",
+	"usersTable.bulkDisablePrompt": "确定要禁用选中的 {{count}} 位用户吗？",
+	"usersTable.bulkEnablePrompt": "确定要启用选中的 {{count}} 位用户吗？",
+	"usersTable.bulkRevokePrompt": "确定要重置选中的 {{count}} 位用户的订阅链接吗？"
 }

@@ -63,6 +63,7 @@ export type DataTableRowAction<TData> = {
 	isDanger?: boolean;
 	color?: string;
 	pinned?: boolean;
+	section?: "access" | "manage" | "quota" | "lifecycle" | "danger" | string;
 };
 
 export type DataTableBulkAction<TData> = {

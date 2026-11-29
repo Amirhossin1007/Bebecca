@@ -76,7 +76,7 @@ export const DateTimeField: FC<DateTimeFieldProps> = ({
 					id={id}
 					type="button"
 					disabled={disabled}
-					className="flex h-9 max-md:min-h-11 w-full min-w-0 touch-manipulation items-center gap-2 rounded-md border border-input bg-transparent px-3 text-start text-sm max-md:text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex h-9 max-md:min-h-11 w-full min-w-0 touch-manipulation items-center gap-2 rounded-md border border-panel-border bg-panel-elevated/45 px-3 text-start text-sm text-panel-text max-md:text-base shadow-xs outline-none transition-[color,background-color,border-color,box-shadow] focus-visible:border-ring focus-visible:bg-panel-elevated/70 focus-visible:ring-[3px] focus-visible:ring-ring/45 disabled:cursor-not-allowed disabled:opacity-50"
 				>
 					<CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
 					<span className={cn("truncate text-start", !selected && "text-muted-foreground")}>

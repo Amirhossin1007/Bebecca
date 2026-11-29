@@ -245,9 +245,9 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			variant="outline"
 			size="sm"
 			className={cn(
-				"h-9 gap-2 rounded-[12px] border-panel-border bg-panel-elevated px-3 text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:min-h-11",
+				"h-9 gap-2 rounded-[12px] border-panel-border bg-panel-elevated/55 px-3 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11",
 				hasClearableFilters &&
-					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
+					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
 			)}
 		>
 			<Filter aria-hidden="true" className="size-4" />
@@ -295,7 +295,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 				<SearchInput
 					containerProps={{
 						className:
-							"min-w-0 flex-[1_1_220px] max-sm:basis-full sm:max-w-[440px]",
+							"min-w-0 flex-[1_1_240px] max-sm:basis-full sm:max-w-[460px]",
 					}}
 					placeholder={t("search")}
 					value={search}
@@ -313,18 +313,19 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					rightElement={
 						<Tooltip>
 							<TooltipTrigger asChild>
-								<button
+								<Button
 									type="button"
+									variant="ghost"
+									size="icon-xs"
 									aria-label={t("users.searchHelpLabel")}
-									className="inline-flex size-7 items-center justify-center rounded-[8px] text-panel-text-muted transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
+									className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-9"
 								>
 									<CircleHelp aria-hidden="true" className="size-4" />
-								</button>
+								</Button>
 							</TooltipTrigger>
 							<TooltipContent>{t("users.searchHelp")}</TooltipContent>
 						</Tooltip>
 					}
-					className="h-9 rounded-[12px] border-panel-border bg-panel-elevated focus-visible:border-panel-accent focus-visible:bg-panel-surface max-md:h-11"
 				/>
 
 				<div className="ms-auto flex shrink-0 items-center gap-1.5">
@@ -342,9 +343,9 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 								align="end"
 								collisionPadding={12}
 								onCloseAutoFocus={(event) => event.preventDefault()}
-								className="w-[340px] max-w-[calc(100vw-24px)] rounded-[20px] border border-panel-border bg-panel-surface p-0"
+								className="w-[340px] max-w-[calc(100vw-24px)] rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 							>
-								<div className="flex items-center justify-between border-b border-panel-border px-4 py-3">
+								<div className="flex items-center justify-between border-b border-panel-border/70 px-4 py-3">
 									<span className="text-sm font-semibold text-panel-text">
 										{t("filters.advancedTitle")}
 									</span>
@@ -359,7 +360,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 										</Button>
 									) : null}
 								</div>
-								<div className="max-h-[min(65dvh,480px)] overflow-y-auto overscroll-contain p-4">
+								<div className="max-h-[min(var(--radix-popover-content-available-height,calc(100dvh-24px)),calc(100dvh-96px))] overflow-y-auto overscroll-contain p-4">
 									{filterFieldsContent}
 								</div>
 							</PopoverContent>

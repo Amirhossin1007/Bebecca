@@ -1,25 +1,39 @@
+import { buttonVariants } from "components/ui/button";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "components/ui/tooltip";
 import { cn } from "lib/cn";
 import { Ellipsis } from "lucide-react";
 import {
 	type FC,
+	Fragment,
 	type MouseEvent as ReactMouseEvent,
 	type ReactElement,
 	type ReactNode,
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { RowActionButton } from "./row-actions";
 
 const toneClass = (color?: string, isDanger?: boolean) => {
 	if (isDanger) return "text-red-700 dark:text-red-400";
 	return color ? `text-${color.replace(".", "-")}` : undefined;
 };
+
+export type RowActionSection =
+	| "access"
+	| "manage"
+	| "quota"
+	| "lifecycle"
+	| "danger";
 
 export type RowActionItem = {
 	id: string;
@@ -31,6 +45,7 @@ export type RowActionItem = {
 	isDanger?: boolean;
 	color?: string;
 	pinned?: boolean;
+	section?: RowActionSection | string;
 };
 
 type RowActionsMenuProps = {
@@ -39,27 +54,66 @@ type RowActionsMenuProps = {
 	label?: string;
 };
 
+const SECTION_PRIORITY: Record<string, number> = {
+	access: 10,
+	manage: 20,
+	quota: 30,
+	lifecycle: 40,
+	danger: 90,
+};
+
 const getActionLabelText = (label: RowActionItem["label"]) =>
 	typeof label === "string" || typeof label === "number" ? String(label) : "";
 
-const getActionPriority = (action: RowActionItem) => {
+const resolveActionSection = (action: RowActionItem) => {
+	if (action.section) return action.section;
 	const id = action.id.toLowerCase();
 	const label = getActionLabelText(action.label).toLowerCase();
-	if (id.includes("edit") || label.includes("edit")) return 0;
 	if (action.isDanger || id.includes("delete") || label.includes("delete")) {
-		return 100;
+		return "danger";
 	}
+	if (id.includes("edit") || label.includes("edit")) return "manage";
+	return "default";
+};
+
+const getActionPriority = (action: RowActionItem) => {
+	if (action.section && SECTION_PRIORITY[action.section] !== undefined) {
+		return SECTION_PRIORITY[action.section];
+	}
+	const section = resolveActionSection(action);
+	if (section === "manage") return 20;
+	if (section === "danger") return 90;
 	return 50;
 };
 
 export const orderRowActions = <TAction extends RowActionItem>(
 	actions: TAction[],
 ) =>
-	[...actions].sort((first, second) => {
-		const priorityDelta = getActionPriority(first) - getActionPriority(second);
-		if (priorityDelta !== 0) return priorityDelta;
-		return 0;
-	});
+	actions
+		.map((action, index) => ({ action, index }))
+		.sort((first, second) => {
+			const priorityDelta =
+				getActionPriority(first.action) - getActionPriority(second.action);
+			return priorityDelta !== 0 ? priorityDelta : first.index - second.index;
+		})
+		.map(({ action }) => action);
+
+export const groupRowActions = <TAction extends RowActionItem>(
+	actions: TAction[],
+): TAction[][] => {
+	const groups: TAction[][] = [];
+	let currentKey: string | null = null;
+	for (const action of actions) {
+		const key = resolveActionSection(action);
+		if (key !== currentKey || groups.length === 0) {
+			groups.push([action]);
+			currentKey = key;
+		} else {
+			groups[groups.length - 1].push(action);
+		}
+	}
+	return groups;
+};
 
 export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	actions,
@@ -74,45 +128,74 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	const resolvedActions = isLazy ? (open ? actions() : []) : actions;
 	if (!isLazy && resolvedActions.length === 0) return null;
 	const orderedActions = open ? orderRowActions(resolvedActions) : [];
+	const actionGroups = open ? groupRowActions(orderedActions) : [];
 
 	return (
-		<DropdownMenu dir={isRTL ? "rtl" : "ltr"} open={open} onOpenChange={setOpen}>
-			<DropdownMenuTrigger asChild>
-				<RowActionButton
-					label={label}
-					icon={<Ellipsis aria-hidden="true" />}
-					className="focus:outline-none! focus-visible:border-transparent! focus-visible:ring-0!"
-					onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
-						event.stopPropagation()
-					}
-				/>
-			</DropdownMenuTrigger>
+		<DropdownMenu
+			dir={isRTL ? "rtl" : "ltr"}
+			modal={false}
+			open={open}
+			onOpenChange={setOpen}
+		>
+			<Tooltip open={open ? false : undefined}>
+				<TooltipTrigger asChild>
+					<DropdownMenuTrigger asChild>
+						<button
+							type="button"
+							aria-label={label}
+							onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
+								event.stopPropagation()
+							}
+							className={cn(
+								buttonVariants({ variant: "ghost", size: "icon-sm" }),
+								"rounded-[10px] text-panel-text-secondary focus:outline-none! focus-visible:ring-2! focus-visible:ring-panel-accent/60! min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11",
+								open && "bg-panel-elevated text-panel-text",
+							)}
+						>
+							<Ellipsis aria-hidden="true" />
+						</button>
+					</DropdownMenuTrigger>
+				</TooltipTrigger>
+				<TooltipContent>{label}</TooltipContent>
+			</Tooltip>
 			<DropdownMenuContent
 				align="end"
 				collisionPadding={12}
-				sideOffset={6}
 				onCloseAutoFocus={(event) => event.preventDefault()}
+				onFocusOutside={(event) => {
+					const target = event.target as HTMLElement | null;
+					if (!target || target === document.body) {
+						event.preventDefault();
+					}
+				}}
 				onClick={(event) => event.stopPropagation()}
-				className="z-[2500] max-h-[min(50dvh,360px)] min-w-[208px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border-panel-border bg-panel-surface p-1.5 shadow-2xl"
+				className="z-[2500] max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
-				{orderedActions.map((action) => (
-					<DropdownMenuItem
-						key={action.id}
-						disabled={action.disabled}
-						className={cn(
-							"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-2 max-md:min-h-11",
-							toneClass(action.color, action.isDanger),
-							action.isDanger &&
-								"focus:bg-panel-danger/12 focus:text-red-700 dark:focus:text-red-400",
-						)}
-						onSelect={() => {
-							setOpen(false);
-							action.onClick?.();
-						}}
-					>
-						{action.icon}
-						<span>{action.label}</span>
-					</DropdownMenuItem>
+				{actionGroups.map((group, groupIndex) => (
+					<Fragment key={group.map((item) => item.id).join("-")}>
+						{groupIndex > 0 ? (
+							<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
+						) : null}
+						{group.map((action) => (
+							<DropdownMenuItem
+								key={action.id}
+								disabled={action.disabled}
+								className={cn(
+									"min-h-8.5 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] max-md:min-h-11 max-md:text-sm",
+									toneClass(action.color, action.isDanger),
+									action.isDanger &&
+										"focus:bg-panel-danger/12 focus:text-red-700 dark:focus:text-red-400",
+								)}
+								onSelect={() => {
+									setOpen(false);
+									action.onClick?.();
+								}}
+							>
+								{action.icon}
+								<span className="truncate">{action.label}</span>
+							</DropdownMenuItem>
+						))}
+					</Fragment>
 				))}
 			</DropdownMenuContent>
 		</DropdownMenu>

@@ -6,9 +6,10 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "components/ui/dialog";
+import { toast } from "components/ui/sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "components/ui/tabs";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
-import { Check, ChevronLeft, ChevronRight, Copy } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, QrCode, X } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,10 +22,17 @@ type QRCopyPanelProps = {
 	value: string;
 	size: number;
 	label: string;
+	copiedToastMessage: string;
 	onSwipe?: (delta: number) => void;
 };
 
-const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
+const QRCopyPanel = ({
+	value,
+	size,
+	label,
+	copiedToastMessage,
+	onSwipe,
+}: QRCopyPanelProps) => {
 	const { t } = useTranslation();
 	const [copied, setCopied] = useState(false);
 	const qrRef = useRef<HTMLButtonElement>(null);
@@ -33,14 +41,19 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 
 	useEffect(() => {
 		if (!copied) return undefined;
-		const timer = window.setTimeout(() => setCopied(false), 1500);
+		const timer = window.setTimeout(() => setCopied(false), 1800);
 		return () => window.clearTimeout(timer);
 	}, [copied]);
 
 	const copyText = () =>
 		copyTextToClipboard(value)
-			.then(() => setCopied(true))
-			.catch(() => undefined);
+			.then(() => {
+				setCopied(true);
+				toast.success(copiedToastMessage, { duration: 1800 });
+			})
+			.catch(() =>
+				toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+			);
 
 	const copyQrImage = async () => {
 		const canvas = qrRef.current?.querySelector("canvas");
@@ -51,8 +64,13 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 		if (!blob) return copyText();
 		await navigator.clipboard
 			.write([new ClipboardItem({ "image/png": blob })])
-			.then(() => setCopied(true))
-			.catch(() => undefined);
+			.then(() => {
+				setCopied(true);
+				toast.success(t("usersTable.qrCopied"), { duration: 1800 });
+			})
+			.catch(() =>
+				toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+			);
 	};
 
 	return (
@@ -163,6 +181,7 @@ export const QRCodeDialog: FC = () => {
 			value={subscribeQrLink}
 			size={qrSize}
 			label={t("a11y.copySubscriptionLink")}
+			copiedToastMessage={t("usersTable.subscriptionCopied")}
 		/>
 	);
 
@@ -205,6 +224,7 @@ export const QRCodeDialog: FC = () => {
 				value={activeConfig.link}
 				size={qrSize}
 				label={t("a11y.copyConfig")}
+				copiedToastMessage={t("usersTable.configCopied")}
 				onSwipe={
 					configItems.length > 1
 						? (delta) =>
@@ -256,19 +276,39 @@ export const QRCodeDialog: FC = () => {
 		>
 			<DialogContent
 				dir={isRTL ? "rtl" : "ltr"}
-				className="flex max-h-[min(560px,calc(100dvh-4rem))] flex-col gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-md"
+				showCloseButton={false}
+				className="flex max-h-[min(580px,calc(100dvh-2rem))] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-md"
 			>
-				<DialogHeader className="border-b border-panel-border px-6 py-4 pe-12 text-start sm:text-start">
-					<DialogTitle>{t("usersTable.qrCode")}</DialogTitle>
-					{qrCodeUsername && (
-						<DialogDescription className="truncate text-start">
-							<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-								{qrCodeUsername}
-							</span>
-						</DialogDescription>
-					)}
+				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
+					<div className="flex min-w-0 items-center gap-2.5">
+						<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-accent/12 text-panel-accent">
+							<QrCode aria-hidden="true" className="size-4" />
+						</div>
+						<div className="min-w-0">
+							<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+								{t("usersTable.qrCode")}
+							</DialogTitle>
+							{qrCodeUsername && (
+								<DialogDescription className="truncate text-start text-xs text-panel-text-muted">
+									<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+										{qrCodeUsername}
+									</span>
+								</DialogDescription>
+							)}
+						</div>
+					</div>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						onClick={onClose}
+						aria-label={t("close")}
+						className="size-8 shrink-0 rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-10"
+					>
+						<X aria-hidden="true" className="size-4" />
+					</Button>
 				</DialogHeader>
-				<div className="overflow-y-auto px-6 py-5">{renderBody()}</div>
+				<div className="overflow-y-auto px-5 py-4">{renderBody()}</div>
 			</DialogContent>
 		</Dialog>
 	);

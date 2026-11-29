@@ -12,12 +12,16 @@ import type {
 	DataTableColumn,
 	DataTableRowAction,
 } from "components/ui";
-import { orderRowActions } from "components/ui/DataTableRowActions";
+import {
+	groupRowActions,
+	orderRowActions,
+} from "components/ui/DataTableRowActions";
 import { Checkbox } from "components/ui/checkbox";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
 import { Skeleton } from "components/ui/skeleton";
@@ -56,6 +60,7 @@ import {
 	computeUnavailableUserColumnIds,
 	fitUserColumnsToWidth,
 } from "./userColumnLayout";
+import { useExpandPresence } from "./ExpandReveal";
 import { UserMobileCard } from "./UserMobileCard";
 import { toMenuItems } from "./UserRowActionButtons";
 
@@ -148,77 +153,113 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		onToggleExpand,
 		onContextMenu,
 		renderExpandedRow,
-	}) => (
-		<Fragment>
-			<TableRow
-				data-state={isSelected ? "selected" : undefined}
-				data-expanded={isExpanded ? "true" : undefined}
-				onClick={() => onToggleExpand(user.username)}
-				onContextMenu={(event) => onContextMenu(event, user)}
-				className={cn(
-					"cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
-					isSelected &&
-						"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
-					isExpanded && "border-b-0 bg-panel-elevated/25",
-				)}
-			>
-				{row.getVisibleCells().map((cell) => {
-					const isSelect = cell.column.id === "__select";
-					const isActions = cell.column.id === "__actions";
-					const config = cell.column.columnDef.meta as
-						| DataTableColumn<UserListItem>
-						| undefined;
-					const cellAlignClass =
-						config?.cellAlign === "center"
-							? "text-center"
-							: config?.cellAlign === "end"
-								? "text-end"
-								: "text-start";
-					const cellMaxWidth = resolveResponsiveSize(
-						config?.maxWidth ?? config?.maxSize,
-						activeBreakpoint,
-					);
-					return (
-						<TableCell
-							key={cell.id}
-							style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
-							className={cn(
-								"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
-								cellAlignClass,
-								isSelect && "px-2 text-center",
-								isActions && "text-end",
-								config?.multiline && "whitespace-normal",
-							)}
-						>
-							{flexRender(cell.column.columnDef.cell, cell.getContext())}
-						</TableCell>
-					);
-				})}
-			</TableRow>
+	}) => {
+		const {
+			mounted: expandedMounted,
+			revealed: expandedRevealed,
+			handleTransitionEnd,
+		} = useExpandPresence(isExpanded);
 
-			{isExpanded && (
-				<TableRow className="border-b border-panel-border bg-panel-surface last:border-b-0 min-[769px]:hover:bg-panel-surface">
-					<TableCell
-						colSpan={visibleColumnCount}
-						className="p-3 pt-1 whitespace-normal sm:p-4 sm:pt-1"
-					>
-						<div
-							className="sticky start-0 max-w-full"
-							style={
-								containerWidth > 0
-									? {
-											maxWidth: `${Math.max(containerWidth - 32, 260)}px`,
-										}
-									: undefined
-							}
-						>
-							{renderExpandedRow(user, hiddenDesktopColumnIds)}
-						</div>
-					</TableCell>
+		return (
+			<Fragment>
+				<TableRow
+					data-state={isSelected ? "selected" : undefined}
+					data-expanded={isExpanded ? "true" : undefined}
+					onClick={() => onToggleExpand(user.username)}
+					onContextMenu={(event) => onContextMenu(event, user)}
+					className={cn(
+						"cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
+						isSelected &&
+							"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
+						(isExpanded || expandedMounted) &&
+							"border-b-0 bg-panel-elevated/25",
+					)}
+				>
+					{row.getVisibleCells().map((cell) => {
+						const isSelect = cell.column.id === "__select";
+						const isActions = cell.column.id === "__actions";
+						const config = cell.column.columnDef.meta as
+							| DataTableColumn<UserListItem>
+							| undefined;
+						const cellAlignClass =
+							config?.cellAlign === "center"
+								? "text-center"
+								: config?.cellAlign === "end"
+									? "text-end"
+									: "text-start";
+						const cellMaxWidth = resolveResponsiveSize(
+							config?.maxWidth ?? config?.maxSize,
+							activeBreakpoint,
+						);
+						return (
+							<TableCell
+								key={cell.id}
+								style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
+								className={cn(
+									"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
+									cellAlignClass,
+									isSelect && "px-2 text-center",
+									isActions && "text-end",
+									config?.multiline && "whitespace-normal",
+								)}
+							>
+								{flexRender(cell.column.columnDef.cell, cell.getContext())}
+							</TableCell>
+						);
+					})}
 				</TableRow>
-			)}
-		</Fragment>
-	),
+
+				{expandedMounted && (
+					<TableRow
+						className={cn(
+							"border-panel-border bg-panel-surface last:border-b-0 min-[769px]:hover:bg-panel-surface",
+							expandedRevealed ? "border-b" : "border-b-0",
+						)}
+					>
+						<TableCell
+							colSpan={visibleColumnCount}
+							className="p-0 whitespace-normal"
+						>
+							<div
+								className="sticky start-0 max-w-full"
+								style={
+									containerWidth > 0
+										? {
+												maxWidth: `${Math.max(containerWidth - 32, 260)}px`,
+											}
+										: undefined
+								}
+							>
+								<div
+									inert={!isExpanded || undefined}
+									onTransitionEnd={(event) => {
+										if (event.propertyName === "grid-template-rows") {
+											handleTransitionEnd(event.target === event.currentTarget);
+										}
+									}}
+									className={cn(
+										"grid overflow-hidden transition-[grid-template-rows] duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+										expandedRevealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+									)}
+								>
+									<div className="min-h-0 overflow-hidden">
+										<div
+											className={cn(
+												"p-3 pt-1 transition-transform duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none sm:p-4 sm:pt-1",
+												expandedRevealed ? "translate-y-0" : "-translate-y-1.5",
+											)}
+										>
+											{renderExpandedRow(user, hiddenDesktopColumnIds)}
+										</div>
+									</div>
+								</div>
+							</div>
+						</TableCell>
+					</TableRow>
+				)}
+			</Fragment>
+		);
+	},
 	(prev, next) =>
 		prev.user === next.user &&
 		prev.isSelected === next.isSelected &&
@@ -598,9 +639,11 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	const someMobileSelected =
 		!allMobileSelected && users.some((user) => selectedSet.has(user.username));
 
-	const contextMenuItems = contextMenu.user
-		? orderRowActions(
-				toMenuItems(getUserRowActions(contextMenu.user), contextMenu.user),
+	const contextMenuGroups = contextMenu.user
+		? groupRowActions(
+				orderRowActions(
+					toMenuItems(getUserRowActions(contextMenu.user), contextMenu.user),
+				),
 			)
 		: [];
 
@@ -831,9 +874,10 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				</TableBody>
 			</Table>
 
-			{contextMenu.user && contextMenuItems.length > 0 && (
+			{contextMenu.user && contextMenuGroups.length > 0 && (
 				<DropdownMenu
 					dir={isRTL ? "rtl" : "ltr"}
+					modal={false}
 					open={contextMenu.open}
 					onOpenChange={(open) => {
 						if (!open) closeContextMenu();
@@ -848,31 +892,45 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					<DropdownMenuContent
 						data-users-context-menu=""
 						collisionPadding={12}
+						onCloseAutoFocus={(event) => event.preventDefault()}
+						onFocusOutside={(event) => {
+							const target = event.target as HTMLElement | null;
+							if (!target || target === document.body) {
+								event.preventDefault();
+							}
+						}}
 						onClick={(event) => event.stopPropagation()}
 						onContextMenu={(event) => {
 							event.preventDefault();
 							event.stopPropagation();
 						}}
-						className="z-[2500] max-h-[min(50dvh,360px)] min-w-[220px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border-panel-border bg-panel-surface p-1.5 shadow-2xl"
+						className="z-[2500] max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 					>
-						{contextMenuItems.map((action) => (
-							<DropdownMenuItem
-								key={action.id}
-								disabled={action.disabled}
-								onSelect={(event) => {
-									event.stopPropagation();
-									closeContextMenu();
-									action.onClick?.();
-								}}
-								className={cn(
-									"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-2",
-									action.isDanger &&
-										"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
-								)}
-							>
-								{action.icon}
-								<span>{action.label}</span>
-							</DropdownMenuItem>
+						{contextMenuGroups.map((group, groupIndex) => (
+							<Fragment key={group.map((item) => item.id).join("-")}>
+								{groupIndex > 0 ? (
+									<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
+								) : null}
+								{group.map((action) => (
+									<DropdownMenuItem
+										key={action.id}
+										disabled={action.disabled}
+										onSelect={(event) => {
+											event.stopPropagation();
+											closeContextMenu();
+											action.onClick?.();
+										}}
+										className={cn(
+											"min-h-8.5 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px]",
+											action.isDanger &&
+												"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
+										)}
+									>
+										{action.icon}
+										<span className="truncate">{action.label}</span>
+									</DropdownMenuItem>
+								))}
+							</Fragment>
 						))}
 					</DropdownMenuContent>
 				</DropdownMenu>

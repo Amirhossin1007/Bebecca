@@ -1286,5 +1286,17 @@
 	"dashboard.backup.stepUpload": "Отправка",
 	"dashboard.backup.stepRestore": "Восстановление",
 	"settings.subscriptions.webPushEnabled": "Web Push-уведомления на странице подписки",
-	"settings.subscriptions.webPushEnabledHint": "Разрешает пользователям включать браузерные уведомления о трафике (80% / 95%), скором истечении (24 ч.), исчерпании лимита и окончании срока подписки. В выключенном состоянии фоновая работа не выполняется."
+	"settings.subscriptions.webPushEnabledHint": "Разрешает пользователям включать браузерные уведомления о трафике (80% / 95%), скором истечении (24 ч.), исчерпании лимита и окончании срока подписки. В выключенном состоянии фоновая работа не выполняется.",
+	"usersTable.subscriptionCopied": "Ссылка подписки скопирована",
+	"usersTable.configsCopied": "Конфигурации скопированы",
+	"usersTable.configCopied": "Конфигурация скопирована",
+	"usersTable.qrCopied": "Изображение QR-кода скопировано",
+	"usersTable.disableUserPrompt": "Вы уверены, что хотите отключить пользователя <b>{{username}}</b>?",
+	"usersTable.enableUserPrompt": "Вы уверены, что хотите включить пользователя <b>{{username}}</b>?",
+	"usersTable.disableUserSuccess": "Пользователь {{username}} отключён",
+	"usersTable.enableUserSuccess": "Пользователь {{username}} включён",
+	"usersTable.extendExpirePrompt": "Продлить срок действия пользователя <b>{{username}}</b> на 30 дней?",
+	"usersTable.bulkDisablePrompt": "Отключить выбранных пользователей ({{count}})?",
+	"usersTable.bulkEnablePrompt": "Включить выбранных пользователей ({{count}})?",
+	"usersTable.bulkRevokePrompt": "Сбросить ссылки подписки для выбранных пользователей ({{count}})?"
 }

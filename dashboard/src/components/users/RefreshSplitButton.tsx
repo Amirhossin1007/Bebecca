@@ -36,7 +36,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 		: t("usersTable.autoRefreshOff");
 
 	return (
-		<div className="inline-flex h-9 items-stretch overflow-hidden rounded-[12px] border border-panel-border bg-panel-elevated shadow-xs max-md:h-11">
+		<div className="inline-flex h-9 items-stretch overflow-hidden rounded-[12px] border border-panel-border bg-panel-elevated/55 shadow-xs transition-colors min-[769px]:hover:border-panel-border-strong max-md:h-11">
 			<Button
 				variant="ghost"
 				size="icon"
@@ -44,7 +44,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 				disabled={isLoading}
 				aria-label={t("refresh")}
 				title={t("refresh")}
-				className="rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
+				className="rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 			>
 				{isLoading ? (
 					<LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
@@ -52,7 +52,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 					<RefreshCw aria-hidden="true" className="size-4" />
 				)}
 			</Button>
-			<span aria-hidden="true" className="my-2 w-px bg-panel-border" />
+			<span aria-hidden="true" className="my-2 w-px bg-panel-border/80" />
 
 			<DropdownMenu dir={isRTL ? "rtl" : "ltr"}>
 				<DropdownMenuTrigger asChild>
@@ -61,7 +61,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 						size="icon"
 						aria-label={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
 						title={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
-						className="relative rounded-none text-panel-text-secondary focus:outline-none! focus-visible:border-transparent! focus-visible:ring-0! min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
+						className="relative rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 					>
 						<ChevronDown aria-hidden="true" className="size-4" />
 						{active ? (

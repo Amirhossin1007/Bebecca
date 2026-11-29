@@ -1,3 +1,4 @@
+import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,9 +33,20 @@ export const useUserDialogLinks = (editingUser: User | null) => {
 	}, [copiedKey]);
 
 	const copyValue = (key: string, value: string) => {
+		const successMessage =
+			key === "all"
+				? t("usersTable.configsCopied")
+				: key.startsWith("config-")
+					? t("usersTable.configCopied")
+					: t("usersTable.subscriptionCopied");
 		void copyTextToClipboard(value)
-			.then(() => setCopiedKey(key))
-			.catch(() => undefined);
+			.then(() => {
+				setCopiedKey(key);
+				toast.success(successMessage, { duration: 1800 });
+			})
+			.catch(() =>
+				toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+			);
 	};
 
 	const subscriptionLinks = useMemo<SubscriptionLinkItem[]>(() => {

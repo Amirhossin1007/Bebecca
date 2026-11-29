@@ -213,7 +213,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 
 			{isEditing ? (
 				<FormField label={t("status")}>
-					<div className="flex h-9 max-md:min-h-11 items-center justify-between rounded-md border border-panel-border px-3">
+					<div className="flex h-9 max-md:min-h-11 items-center justify-between rounded-md border border-panel-border bg-panel-elevated/45 px-3">
 						<UserStatusLabel status={userStatus} />
 						<Controller
 							name="status"

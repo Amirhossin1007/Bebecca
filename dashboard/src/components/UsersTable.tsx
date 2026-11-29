@@ -23,7 +23,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { AdminRole, AdminStatus, UserPermissionToggle } from "types/Admin";
 import type { UserListItem } from "types/User";
 import {
@@ -184,6 +184,10 @@ export const UsersTable: FC<UsersTableProps> = ({
 		setTrafficUser,
 		ipDialog,
 		setIPDialog,
+		pendingConfirmAction,
+		setPendingConfirmAction,
+		confirmActionBusy,
+		executePendingConfirmAction,
 		handleAddTraffic,
 		handleCopyIPs,
 		handleDeleteUser,
@@ -393,59 +397,56 @@ export const UsersTable: FC<UsersTableProps> = ({
 				}
 			/>
 
-			<div className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface">
-				<UsersOverviewBand
-					bare
-					selection={overviewSelection}
-					onSelect={handleOverviewSelect}
-					total={usersResponse.total}
-					usersLimit={usersResponse.users_limit ?? null}
-					active={activeUsersCount}
-					online={usersResponse.online_total ?? 0}
-					usage={usageForSummary}
-					usageLabel={
-						hasUsageScopeFilter
-							? t("usersTable.filteredUsage")
-							: t("usersTable.listUsage")
-					}
-					breakdown={
-						statusBreakdown as Partial<
-							Record<
-								"active" | "expired" | "limited" | "on_hold" | "disabled",
-								number
-							>
+			<UsersOverviewBand
+				selection={overviewSelection}
+				onSelect={handleOverviewSelect}
+				total={usersResponse.total}
+				usersLimit={usersResponse.users_limit ?? null}
+				active={activeUsersCount}
+				online={usersResponse.online_total ?? 0}
+				usage={usageForSummary}
+				usageLabel={
+					hasUsageScopeFilter
+						? t("usersTable.filteredUsage")
+						: t("usersTable.listUsage")
+				}
+				breakdown={
+					statusBreakdown as Partial<
+						Record<
+							"active" | "expired" | "limited" | "on_hold" | "disabled",
+							number
 						>
-					}
-					locale={locale}
-				/>
+					>
+				}
+				locale={locale}
+			/>
 
-				<div className="border-t border-panel-border p-3 sm:p-4">
-					{renderToolbar ? (
-						renderToolbar(
+			<div className="rounded-[20px] border border-panel-border bg-panel-surface p-3 sm:p-4">
+				{renderToolbar ? (
+					renderToolbar(
+						<DataTableColumnMenu
+							columns={userColumns}
+							visibility={columnVisibility}
+							disabledColumnIds={unavailableColumns}
+							onChange={setColumnVisibility}
+						/>,
+					)
+				) : (
+					<div className="flex flex-wrap items-center gap-2">
+						<div className="min-w-0 max-sm:contents sm:flex-[1_1_240px]">
+							{toolbar}
+						</div>
+						<div className="flex shrink-0 flex-row items-center gap-1.5">
 							<DataTableColumnMenu
 								columns={userColumns}
 								visibility={columnVisibility}
 								disabledColumnIds={unavailableColumns}
 								onChange={setColumnVisibility}
-							/>,
-						)
-					) : (
-						<div className="flex flex-wrap items-center gap-2">
-							<div className="min-w-0 max-sm:contents sm:flex-[1_1_240px]">
-								{toolbar}
-							</div>
-							<div className="flex shrink-0 flex-row items-center gap-1">
-								<DataTableColumnMenu
-									columns={userColumns}
-									visibility={columnVisibility}
-									disabledColumnIds={unavailableColumns}
-									onChange={setColumnVisibility}
-								/>
-								{headerActions}
-							</div>
+							/>
+							{headerActions}
 						</div>
-					)}
-				</div>
+					</div>
+				)}
 			</div>
 
 			<div className="relative">
@@ -511,7 +512,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 			>
 				{canToggleUserStatus && (
 					<Button
-						onClick={bulk.handleBulkDisable}
+						onClick={() => bulk.setPendingBulkConfirm("disable")}
 						disabled={
 							Boolean(bulk.bulkAction) ||
 							bulk.selectedUsersManagementLocked ||
@@ -528,7 +529,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				)}
 				{canToggleUserStatus && (
 					<Button
-						onClick={bulk.handleBulkEnable}
+						onClick={() => bulk.setPendingBulkConfirm("enable")}
 						disabled={
 							Boolean(bulk.bulkAction) ||
 							bulk.selectedUsersManagementLocked ||
@@ -562,7 +563,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				)}
 				{canRevokeSubActions && (
 					<Button
-						onClick={bulk.handleBulkRevoke}
+						onClick={() => bulk.setPendingBulkConfirm("revoke")}
 						disabled={
 							Boolean(bulk.bulkAction) ||
 							bulk.selectedUsersManagementLocked ||
@@ -633,6 +634,73 @@ export const UsersTable: FC<UsersTableProps> = ({
 				confirmLabel={t("reset")}
 				loading={bulk.bulkAction === "reset"}
 				isConfirmDisabled={selectedUsers.length === 0}
+			/>
+
+			<ConfirmDialog
+				open={Boolean(pendingConfirmAction)}
+				onClose={() => {
+					if (!confirmActionBusy) setPendingConfirmAction(null);
+				}}
+				onConfirm={executePendingConfirmAction}
+				title={
+					pendingConfirmAction?.type === "disable"
+						? t("usersTable.disableUser")
+						: pendingConfirmAction?.type === "enable"
+							? t("usersTable.enableUser")
+							: t("usersTable.add30Days")
+				}
+				description={
+					pendingConfirmAction ? (
+						<p className="text-[13px] leading-relaxed text-panel-text-secondary">
+							<Trans
+								components={{ b: <b className="font-semibold text-panel-text" /> }}
+							>
+								{t(
+									pendingConfirmAction.type === "disable"
+										? "usersTable.disableUserPrompt"
+										: pendingConfirmAction.type === "enable"
+											? "usersTable.enableUserPrompt"
+											: "usersTable.extendExpirePrompt",
+									{ username: pendingConfirmAction.user.username },
+								)}
+							</Trans>
+						</p>
+					) : null
+				}
+				confirmLabel={t("confirm")}
+				colorScheme={pendingConfirmAction?.type === "disable" ? "orange" : "primary"}
+				loading={confirmActionBusy}
+			/>
+
+			<ConfirmDialog
+				open={Boolean(bulk.pendingBulkConfirm)}
+				onClose={() => {
+					if (!bulk.bulkAction) bulk.setPendingBulkConfirm(null);
+				}}
+				onConfirm={bulk.executePendingBulkConfirm}
+				title={
+					bulk.pendingBulkConfirm === "disable"
+						? t("usersTable.disableUser")
+						: bulk.pendingBulkConfirm === "enable"
+							? t("usersTable.enableUser")
+							: t("usersTable.revokeSub")
+				}
+				description={
+					bulk.pendingBulkConfirm === "disable"
+						? t("usersTable.bulkDisablePrompt", {
+								count: bulk.bulkDisableTargets.length,
+							})
+						: bulk.pendingBulkConfirm === "enable"
+							? t("usersTable.bulkEnablePrompt", {
+									count: bulk.bulkEnableTargets.length,
+								})
+							: t("usersTable.bulkRevokePrompt", {
+									count: selectedUsers.length,
+								})
+				}
+				confirmLabel={t("confirm")}
+				colorScheme={bulk.pendingBulkConfirm === "revoke" ? "orange" : "primary"}
+				loading={Boolean(bulk.bulkAction)}
 			/>
 		</div>
 	);

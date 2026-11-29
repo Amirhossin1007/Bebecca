@@ -31,6 +31,17 @@ export const hasOpenUserModal = (
 	state.resetUsageUser !== null ||
 	state.revokeSubscriptionUser !== null;
 
+export const hasActiveUserOverlay = (
+	state: ReturnType<typeof useDashboard.getState>,
+) =>
+	hasOpenUserModal(state) ||
+	(typeof document !== "undefined" &&
+		Boolean(
+			document.querySelector(
+				'[data-slot="dropdown-menu-content"][data-state="open"], [data-slot="popover-content"][data-state="open"]',
+			),
+		));
+
 export const buildNextLiveUserStats = (
 	current: LiveUserStatsMap,
 	users: { username: string }[],
@@ -156,7 +167,7 @@ export const useOnlineUsersPolling = ({
 				previousTopSpeedUsername !== topSpeedUsername &&
 				state.filters.advancedFilters?.includes("top_speed") &&
 				!state.loading &&
-				!hasOpenUserModal(state)
+				!hasActiveUserOverlay(state)
 			) {
 				void state.refetchUsers(true, { silent: true });
 			}
@@ -172,7 +183,7 @@ export const useOnlineUsersPolling = ({
 		if (
 			disabledRef.current ||
 			state.loading ||
-			hasOpenUserModal(state) ||
+			hasActiveUserOverlay(state) ||
 			(typeof document !== "undefined" &&
 				document.visibilityState === "hidden") ||
 			(typeof navigator !== "undefined" && !navigator.onLine)

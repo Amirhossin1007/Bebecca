@@ -106,14 +106,18 @@ export const DataTableSortMenu = ({
 						aria-label={t("dataTable.sortOptions", "Sort options")}
 						variant="outline"
 						size="icon"
-						className="size-9 rounded-[12px] border-panel-border bg-panel-elevated p-0 text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-11"
+						className={cn(
+							"size-9 rounded-[12px] border-panel-border bg-panel-elevated/55 p-0 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11",
+							activeSort &&
+								"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
+						)}
 					>
 						<ArrowUpDown aria-hidden="true" className="size-4" />
 					</Button>
 					{activeSort ? (
 						<span
 							aria-hidden="true"
-							className="pointer-events-none absolute end-1 top-1 size-2 rounded-full bg-panel-accent ring-2 ring-panel-surface"
+							className="pointer-events-none absolute end-1.5 top-1.5 size-1.5 rounded-full bg-panel-accent ring-2 ring-panel-surface"
 						/>
 					) : null}
 				</div>
@@ -123,12 +127,12 @@ export const DataTableSortMenu = ({
 				align="end"
 				collisionPadding={12}
 				onCloseAutoFocus={(event) => event.preventDefault()}
-				className="z-[2000] w-[300px] max-w-[calc(100vw-24px)] rounded-[20px] border-panel-border bg-panel-surface p-0"
+				className="z-[2000] w-[308px] max-w-[calc(100vw-24px)] rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
-				<div className="border-b border-panel-border px-4 py-3 text-xs font-semibold text-panel-text-secondary">
+				<div className="border-b border-panel-border/70 px-4 py-3 text-xs font-semibold text-panel-text-secondary">
 					{t("sort.title", "Sort by")}
 				</div>
-				<div className="max-h-[min(60dvh,360px)] overflow-y-auto overscroll-contain p-2">
+				<div className="max-h-[min(var(--radix-popover-content-available-height,calc(100dvh-24px)),calc(100dvh-96px))] overflow-y-auto overscroll-contain p-2">
 					<div className="flex flex-col gap-1">
 						{options.map((option) => {
 							const [ascLabel, descLabel] = directionLabels(option.type);

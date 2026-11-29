@@ -38,87 +38,88 @@ export const SearchInput: FC<SearchInputProps> = ({
 	const toggle = (key: keyof SearchMatchOptions) =>
 		onMatchOptionsChange({ ...matchOptions, [key]: !matchOptions[key] });
 	const hasClear = Boolean(onClear && String(value ?? "").length > 0);
-	const hasExtraTrailing = Boolean(rightElement || isLoading || hasClear);
 
 	return (
 		<div
 			{...containerProps}
 			className={cn(
-				"relative flex w-full items-center",
+				"flex h-9 w-full min-w-0 items-center gap-1.5 rounded-[12px] border border-panel-border bg-panel-elevated/55 px-2.5 text-panel-text shadow-xs transition-[border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-within:border-panel-accent focus-within:bg-panel-surface focus-within:ring-[3px] focus-within:ring-panel-accent/15 min-[769px]:hover:border-panel-border-strong max-md:min-h-11",
 				containerProps?.className,
+				className,
 			)}
 		>
-			<div className="pointer-events-none absolute inset-y-0 start-0 z-10 flex h-full items-center ps-3 text-panel-text-muted">
-				<Search aria-hidden="true" className="size-4" />
-			</div>
+			<span className="pointer-events-none flex size-4 shrink-0 items-center justify-center text-panel-text-muted">
+				{isLoading ? (
+					<Spinner className="size-3.5 text-panel-accent" />
+				) : (
+					<Search aria-hidden="true" className="size-4" />
+				)}
+			</span>
 			<Input
 				value={value}
 				{...inputProps}
-				className={cn(
-					"ps-9 max-md:text-base",
-					hasExtraTrailing ? "pe-[128px]" : "pe-[76px]",
-					className,
-				)}
+				className="h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 py-0 text-sm shadow-none ring-0 focus-visible:border-0 focus-visible:bg-transparent focus-visible:ring-0 max-md:min-h-0 max-md:text-base"
 			/>
-			<div className="absolute inset-y-0 end-0 z-10 flex h-full w-auto items-center pe-1.5">
-				<div className="flex flex-row items-center gap-0.5">
-					{isLoading && <Spinner className="size-3.5 text-panel-text-muted" />}
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								aria-label={t("search.matchCase")}
-								aria-pressed={matchOptions.matchCase}
-								onClick={() => toggle("matchCase")}
-								type="button"
-								variant="ghost"
-								size="icon-xs"
-								className={cn(
-									"rounded-[8px]",
-									matchOptions.matchCase
-										? "bg-panel-accent/15 text-panel-accent"
-										: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
-								)}
-							>
-								<span className="text-xs font-semibold">Aa</span>
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>{t("search.matchCase")}</TooltipContent>
-					</Tooltip>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								aria-label={t("search.matchWholeWord")}
-								aria-pressed={matchOptions.matchWholeWord}
-								onClick={() => toggle("matchWholeWord")}
-								type="button"
-								variant="ghost"
-								size="icon-xs"
-								className={cn(
-									"rounded-[8px]",
-									matchOptions.matchWholeWord
-										? "bg-panel-accent/15 text-panel-accent"
-										: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
-								)}
-							>
-								<span className="text-xs font-semibold underline">ab</span>
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>{t("search.matchWholeWord")}</TooltipContent>
-					</Tooltip>
-					{rightElement}
-					{hasClear && (
+			<div className="flex shrink-0 items-center gap-0.5">
+				{hasClear && (
+					<Button
+						aria-label={t("clear")}
+						onClick={onClear}
+						type="button"
+						variant="ghost"
+						size="icon-xs"
+						className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-9"
+					>
+						<X aria-hidden="true" className="size-3.5" />
+					</Button>
+				)}
+				<span
+					aria-hidden="true"
+					className="mx-0.5 h-4 w-px shrink-0 bg-panel-border/80"
+				/>
+				<Tooltip>
+					<TooltipTrigger asChild>
 						<Button
-							aria-label={t("clear")}
-							onClick={onClear}
+							aria-label={t("search.matchCase")}
+							aria-pressed={matchOptions.matchCase}
+							onClick={() => toggle("matchCase")}
 							type="button"
 							variant="ghost"
 							size="icon-xs"
-							className="rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text"
+							className={cn(
+								"size-7 rounded-[8px] max-md:size-9",
+								matchOptions.matchCase
+									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
+									: "text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text",
+							)}
 						>
-							<X aria-hidden="true" className="size-3.5" />
+							<span className="text-xs font-semibold">Aa</span>
 						</Button>
-					)}
-				</div>
+					</TooltipTrigger>
+					<TooltipContent>{t("search.matchCase")}</TooltipContent>
+				</Tooltip>
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							aria-label={t("search.matchWholeWord")}
+							aria-pressed={matchOptions.matchWholeWord}
+							onClick={() => toggle("matchWholeWord")}
+							type="button"
+							variant="ghost"
+							size="icon-xs"
+							className={cn(
+								"size-7 rounded-[8px] max-md:size-9",
+								matchOptions.matchWholeWord
+									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
+									: "text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text",
+							)}
+						>
+							<span className="text-xs font-semibold underline">ab</span>
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{t("search.matchWholeWord")}</TooltipContent>
+				</Tooltip>
+				{rightElement}
 			</div>
 		</div>
 	);
