@@ -163,7 +163,7 @@ export const Pagination: FC<PaginationProps> = ({
 							<Button
 								size="sm"
 								variant="outline"
-								className="min-w-[104px] max-w-[120px] justify-between rounded-[12px] border-panel-border bg-panel-surface px-3 font-mono tabular-nums max-md:min-h-11"
+								className="min-w-[104px] max-w-[120px] justify-between rounded-[12px] border-panel-border bg-panel-surface px-3 rb-tabular tabular-nums max-md:min-h-11"
 							>
 								<span>{perPageNum}</span>
 								<ChevronDown aria-hidden="true" className="size-4" />
@@ -182,7 +182,7 @@ export const Pagination: FC<PaginationProps> = ({
 										key={option}
 										onSelect={() => handlePageSizeSelect(option)}
 										className={cn(
-											"justify-between rounded-[10px] px-2.5 py-2 font-mono text-sm tabular-nums",
+											"justify-between rounded-[10px] px-2.5 py-2 text-sm rb-tabular tabular-nums",
 											isSelected
 												? "bg-panel-accent font-semibold text-white min-[769px]:hover:bg-panel-accent-hover focus:bg-panel-accent-hover focus:text-white"
 												: "bg-transparent font-medium text-panel-text min-[769px]:hover:bg-panel-elevated focus:bg-panel-elevated",
@@ -225,7 +225,7 @@ export const Pagination: FC<PaginationProps> = ({
 							variant="outline"
 							size="sm"
 							disabled
-							className="flex-[0_0_auto] rounded-[12px] border-panel-border bg-panel-surface px-3 font-mono tabular-nums max-md:min-h-11"
+							className="flex-[0_0_auto] rounded-[12px] border-panel-border bg-panel-surface px-3 rb-tabular tabular-nums max-md:min-h-11"
 						>
 							<span dir="ltr" className="[unicode-bidi:isolate]">
 								{page + 1} / {noPages}
@@ -251,7 +251,7 @@ export const Pagination: FC<PaginationProps> = ({
 									aria-current={pageIndex === page ? "page" : undefined}
 									onClick={() => changePage(pageIndex)}
 									className={cn(
-										"min-w-8 rounded-[12px] font-mono tabular-nums",
+										"min-w-8 rounded-[12px] rb-tabular tabular-nums",
 										pageIndex === page
 											? "bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover"
 											: "border-panel-border bg-panel-surface",

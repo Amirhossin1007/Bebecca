@@ -159,7 +159,7 @@ export const UsersActiveFilters: FC<UsersActiveFiltersProps> = ({
 					{chip.ltrValue ? (
 						<span
 							dir="ltr"
-							className="max-w-[160px] truncate font-mono font-semibold text-panel-text [unicode-bidi:isolate]"
+							className="max-w-[160px] truncate font-semibold text-panel-text [unicode-bidi:isolate]"
 						>
 							{chip.ltrValue}
 						</span>

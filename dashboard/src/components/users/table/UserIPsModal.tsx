@@ -42,7 +42,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 					<div className="flex flex-row items-baseline justify-between gap-3 pe-8">
 						<DialogTitle>{t("usersTable.ipsDialogTitle")}</DialogTitle>
 						{!loading && !ipDialog?.error && (
-							<span className="shrink-0 font-mono tabular-nums text-xs text-panel-text-muted">
+							<span className="shrink-0 rb-tabular tabular-nums text-xs text-panel-text-muted">
 								{t("usersTable.ipsDialogCount", {
 									count: ipDialog?.records.length ?? 0,
 								})}
@@ -53,11 +53,12 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 						{ipDialog?.username ? (
 							<span
 								dir="ltr"
-								className="block font-mono font-bold text-panel-text [unicode-bidi:isolate]"
+								className="inline-block font-bold text-panel-text [unicode-bidi:isolate]"
 							>
 								{ipDialog.username}
 							</span>
 						) : null}
+						{ipDialog?.username ? " · " : null}
 						<span>{t("usersTable.ipsDialogDescription")}</span>
 					</DialogDescription>
 				</DialogHeader>
@@ -123,15 +124,17 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 												owner={record.operator_owner}
 											/>
 											<div className="min-w-0 text-start sm:text-end">
-												<p
-													dir="ltr"
-													className="font-mono text-sm font-bold text-panel-text [overflow-wrap:anywhere] [unicode-bidi:isolate]"
-												>
-													{ip}
+												<p className="text-sm font-bold text-panel-text [overflow-wrap:anywhere]">
+													<span
+														dir="ltr"
+														className="inline-block [unicode-bidi:isolate]"
+													>
+														{ip}
+													</span>
 												</p>
 												<div className="mt-0.5 flex flex-row items-center justify-start gap-1 text-xs text-panel-text-secondary sm:justify-end">
 													<Signal aria-hidden="true" className="size-3.5" />
-													<p className="font-mono tabular-nums">
+													<p className="rb-tabular tabular-nums">
 														{t("usersTable.ipConnections_other", {
 															count: connections,
 														})}
@@ -164,7 +167,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 													<Clock aria-hidden="true" className="size-3.5" />
 													<p
 														dir="ltr"
-														className="font-mono tabular-nums [unicode-bidi:isolate]"
+														className="rb-tabular tabular-nums [unicode-bidi:isolate]"
 													>
 														{dayjs(record.last_seen_at).format(
 															"YYYY-MM-DD HH:mm",
@@ -178,7 +181,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 												{t("usersTable.assignedIp")}:{" "}
 												<span
 													dir="ltr"
-													className="inline-block font-mono tabular-nums [unicode-bidi:isolate]"
+													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
 												>
 													{assignedIPs.join(", ")}
 												</span>

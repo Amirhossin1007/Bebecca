@@ -63,8 +63,10 @@ export function DataTableColumnMenu<TData>({
 			>
 				<div className="border-b border-panel-border px-4 py-3 text-xs font-semibold text-panel-text-secondary">
 					<span>{t("next.table.toggleColumns")}</span>
-					<span className="ms-1.5 font-mono tabular-nums text-panel-text-muted">
-						({visibleCount}/{choosable.length})
+					<span className="ms-1.5 rb-tabular tabular-nums text-panel-text-muted">
+						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+							({visibleCount}/{choosable.length})
+						</span>
 					</span>
 				</div>
 				<div className="flex max-h-[min(60dvh,320px)] flex-col gap-1 overflow-y-auto overscroll-contain p-2">

@@ -87,7 +87,7 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 								variant="outline"
 								disabled={busy}
 								onClick={() => void apply(gb * GB_IN_BYTES)}
-								className="rounded-[12px] font-mono tabular-nums max-md:min-h-11"
+								className="rounded-[12px] rb-tabular tabular-nums max-md:min-h-11"
 							>
 								{PRESET_LABELS[gb]}
 							</Button>

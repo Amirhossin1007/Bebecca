@@ -80,7 +80,7 @@ export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
 
 	if (status === "on_hold" || !expire || remaining === null) {
 		return (
-			<p className="text-xl font-semibold leading-none text-panel-text-muted">
+			<p className="text-start text-xl font-semibold leading-none text-panel-text-muted">
 				<span aria-hidden="true">∞</span>
 				<span className="sr-only">{t("unlimited")}</span>
 			</p>
@@ -96,7 +96,7 @@ export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
 				data-slot="user-expiry-countdown"
 				data-urgency={urgency}
 				className={cn(
-					"truncate text-sm font-semibold capitalize",
+					"truncate text-start text-sm font-semibold",
 					URGENCY_TEXT_CLASSES[urgency],
 				)}
 			>
@@ -109,15 +109,16 @@ export const UserExpiryCountdown: FC<UserExpiryCountdownProps> = ({
 		<p
 			data-slot="user-expiry-countdown"
 			data-urgency={urgency}
-			dir="ltr"
 			className={cn(
-				"truncate font-mono text-sm font-semibold tabular-nums [unicode-bidi:isolate]",
+				"truncate text-start text-sm font-semibold rb-tabular tabular-nums",
 				URGENCY_TEXT_CLASSES[urgency],
 			)}
 		>
-			{isLiveCountdown
-				? formatExpiryClock(remaining)
-				: formatExpiryDuration(remaining)}
+			<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+				{isLiveCountdown
+					? formatExpiryClock(remaining)
+					: formatExpiryDuration(remaining)}
+			</span>
 		</p>
 	);
 };

@@ -8,6 +8,7 @@ import { toMenuItems, UserRowActionButtons } from "./UserRowActionButtons";
 type UserExpandedRowProps = {
 	user: UserListItem;
 	columns: DataTableColumn<UserListItem>[];
+	hiddenColumnIds?: Set<string>;
 	rowActions: DataTableRowAction<UserListItem>[];
 	isRTL: boolean;
 	onEdit?: () => void;
@@ -17,6 +18,7 @@ type UserExpandedRowProps = {
 export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 	user,
 	columns,
+	hiddenColumnIds,
 	rowActions,
 	isRTL,
 	onEdit,
@@ -24,7 +26,9 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 }) => {
 	const { t } = useTranslation();
 	const detailColumns = columns.filter(
-		(column) => column.id !== "username" && column.mobileVisible !== false,
+		(column) =>
+			column.id !== "username" &&
+			(column.mobileVisible !== false || hiddenColumnIds?.has(column.id)),
 	);
 	const availableActions = toMenuItems(rowActions, user);
 	const expandedActions = [
@@ -44,22 +48,21 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 		>
 			<div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
 				<div className="flex min-w-0 flex-col gap-1">
-					<span className="text-xs font-medium text-panel-text-muted">
+					<span className="text-start text-xs font-medium text-panel-text-muted">
 						{t("username")}
 					</span>
-					<p
-						dir="ltr"
-						className="min-w-0 truncate font-mono text-sm font-semibold text-panel-text [unicode-bidi:isolate]"
-					>
-						{user.username}
+					<p className="min-w-0 truncate text-start text-sm font-semibold text-panel-text">
+						<span dir="ltr" className="inline-block max-w-full truncate [unicode-bidi:isolate]">
+							{user.username}
+						</span>
 					</p>
 				</div>
 				{detailColumns.map((column) => (
 					<div key={column.id} className="flex min-w-0 flex-col gap-1">
-						<span className="truncate text-xs font-medium text-panel-text-muted">
+						<span className="truncate text-start text-xs font-medium text-panel-text-muted">
 							{column.mobileMetaLabel ?? column.mobileLabel ?? column.header}
 						</span>
-						<div className="min-w-0 text-sm text-panel-text">
+						<div className="min-w-0 text-start text-sm text-panel-text">
 							{column.mobileDetailCell?.(user) ?? column.cell?.(user)}
 						</div>
 					</div>

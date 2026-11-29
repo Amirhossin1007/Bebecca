@@ -36,8 +36,8 @@ import { canViewUserTraffic, isUserManagementLocked } from "utils/adminTraffic";
 import { UsersActiveFilters } from "./UsersActiveFilters";
 import { ALL_SELECT_VALUE, UsersFilterFields } from "./UsersFilterFields";
 
-const formatChipCount = (value: number, locale: string) =>
-	new Intl.NumberFormat(locale || "en").format(value);
+const formatChipCount = (value: number) =>
+	new Intl.NumberFormat("en-US").format(value);
 
 type UsersFilterBarProps = {
 	endActions?: ReactNode;
@@ -49,7 +49,6 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 	const onFilterChange = useDashboard((state) => state.onFilterChange);
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
-	const locale = i18n.language || "en";
 	const isDesktop = useBreakpointValue({ base: false, md: true }) ?? false;
 	const [search, setSearch] = useState("");
 	const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -256,9 +255,9 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			{hasClearableFilters ? (
 				<span
 					dir="ltr"
-					className="inline-flex min-w-5 items-center justify-center rounded-full bg-panel-accent px-1.5 py-0.5 font-mono text-xs font-semibold leading-none text-white tabular-nums [unicode-bidi:isolate]"
+					className="inline-flex min-w-5 items-center justify-center rounded-full bg-panel-accent px-1.5 py-0.5 text-xs font-semibold leading-none text-white rb-tabular tabular-nums [unicode-bidi:isolate]"
 				>
-					{formatChipCount(activeFilterTotal, locale)}
+					{formatChipCount(activeFilterTotal)}
 				</span>
 			) : null}
 		</Button>

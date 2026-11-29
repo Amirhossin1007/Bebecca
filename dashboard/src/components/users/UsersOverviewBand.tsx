@@ -8,13 +8,14 @@ import type {
 } from "utils/usersOverview";
 import { USER_STATUS_TONES } from "./userColors";
 
-const count = (value: number | null | undefined, locale: string) =>
-	value === null || value === undefined
-		? "—"
-		: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+const latinNumber = new Intl.NumberFormat("en-US", {
+	maximumFractionDigits: 0,
+});
 
-const percent = (value: number, locale: string) =>
-	new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+const count = (value: number | null | undefined) =>
+	value === null || value === undefined ? "—" : latinNumber.format(value);
+
+const percent = (value: number) => latinNumber.format(value);
 
 export type OverviewStatusKey =
 	| "active"
@@ -85,7 +86,7 @@ export function UsersOverviewBand({
 	usage,
 	usageLabel,
 	breakdown,
-	locale,
+	locale: _locale,
 	bare = false,
 	selection,
 	onSelect,
@@ -122,16 +123,16 @@ export function UsersOverviewBand({
 					>
 						<span
 							dir="ltr"
-							className="font-mono text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text tabular-nums [unicode-bidi:isolate]"
+							className="text-[1.75rem] font-semibold leading-none tracking-tight text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
 						>
-							{count(total, locale)}
+							{count(total)}
 						</span>
 						{usersLimit ? (
 							<span
 								dir="ltr"
-								className="font-mono text-xs text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+								className="text-xs text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 							>
-								/ {count(usersLimit, locale)}
+								/ {count(usersLimit)}
 							</span>
 						) : null}
 					</OverviewTileButton>
@@ -143,13 +144,15 @@ export function UsersOverviewBand({
 									style={{ width: `${limitPercent}%` }}
 								/>
 							</div>
-							<p
-								dir="ltr"
-								className="flex items-baseline gap-1 font-mono text-xs text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
-							>
-								<span>{percent(limitPercent, locale)}%</span>
-								<span>/</span>
-								<span>{count(usersLimit, locale)}</span>
+							<p className="text-start text-xs text-panel-text-muted rb-tabular tabular-nums">
+								<span
+									dir="ltr"
+									className="inline-flex items-baseline gap-1 [unicode-bidi:isolate]"
+								>
+									<span>{percent(limitPercent)}%</span>
+									<span>/</span>
+									<span>{count(usersLimit)}</span>
+								</span>
 							</p>
 						</div>
 					) : (
@@ -203,15 +206,15 @@ export function UsersOverviewBand({
 						<div className="flex items-baseline gap-2">
 							<span
 								dir="ltr"
-								className="font-mono text-lg font-semibold leading-none text-panel-text tabular-nums [unicode-bidi:isolate]"
+								className="text-lg font-semibold leading-none text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
 							>
-								{count(row.value, locale)}
+								{count(row.value)}
 							</span>
 							<span
 								dir="ltr"
-								className="font-mono text-xs text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+								className="text-xs text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 							>
-								{percent(share(row.value, totals || total || 1), locale)}%
+								{percent(share(row.value, totals || total || 1))}%
 							</span>
 						</div>
 					</OverviewTileButton>
@@ -225,9 +228,9 @@ export function UsersOverviewBand({
 					</span>
 					<span
 						dir="ltr"
-						className="font-mono text-xs font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+						className="text-xs font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 					>
-						{count(totals, locale)}
+						{count(totals)}
 					</span>
 				</div>
 				<div className="flex h-2 w-full gap-px overflow-hidden rounded-full bg-panel-elevated">
@@ -277,9 +280,9 @@ export function UsersOverviewBand({
 								</span>
 								<span
 									dir="ltr"
-									className="ms-auto shrink-0 font-mono font-semibold text-panel-text tabular-nums [unicode-bidi:isolate]"
+									className="ms-auto shrink-0 font-semibold text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
 								>
-									{count(breakdown[key] ?? 0, locale)}
+									{count(breakdown[key] ?? 0)}
 								</span>
 							</OverviewTileButton>
 						);
@@ -301,7 +304,7 @@ export function UsersOverviewBand({
 						<span
 							dir="ltr"
 							className={cn(
-								"font-mono text-[1.75rem] font-semibold leading-none tracking-tight tabular-nums [unicode-bidi:isolate]",
+								"text-[1.75rem] font-semibold leading-none tracking-tight rb-tabular tabular-nums [unicode-bidi:isolate]",
 								selection.usage ? "text-panel-accent" : "text-panel-text",
 							)}
 						>
@@ -315,7 +318,7 @@ export function UsersOverviewBand({
 							<>
 								<span
 									dir="ltr"
-									className="font-mono tabular-nums [unicode-bidi:isolate]"
+									className="rb-tabular tabular-nums [unicode-bidi:isolate]"
 								>
 									{formatBytes(Math.round(usage / Math.max(1, total)))}
 								</span>

@@ -355,11 +355,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 						sorting={userSorting}
 						onSortingChange={handleTableSortingChange}
 						getUserRowActions={getUserRowActions}
-						renderRowActions={(user) => (
+						renderRowActions={(user, compact) => (
 							<UserRowActionButtons
 								user={user}
 								isRTL={isRTL}
-								menuOnly={compactRowActions}
+								menuOnly={compact}
 								menuActions={toMenuItems(getUserRowActions(user), user)}
 								onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}
 								onDelete={
@@ -367,10 +367,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 								}
 							/>
 						)}
-						renderExpandedRow={(user) => (
+						renderExpandedRow={(user, hiddenColumnIds) => (
 							<UserExpandedRow
 								user={user}
 								columns={userColumns}
+								hiddenColumnIds={hiddenColumnIds}
 								rowActions={getUserRowActions(user)}
 								isRTL={isRTL}
 								onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}

@@ -60,12 +60,11 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 			data-slot="bulk-action-bar"
 			data-visible={isVisible ? "true" : undefined}
 			aria-hidden={!isVisible}
+			dir={isRTL ? "rtl" : "ltr"}
 			{...props}
 			className={cn(
-				isRTL
-					? "start-4 end-3 md:end-[calc(var(--rb-sidebar-offset,_0px)_+_16px)]"
-					: "start-3 end-4 md:start-[calc(var(--rb-sidebar-offset,_0px)_+_16px)]",
-				"fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] z-40 max-w-[calc(100vw-24px)] overflow-hidden rounded-[20px] border border-panel-border-strong bg-panel-surface px-4 py-3 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.38)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] md:bottom-[calc(env(safe-area-inset-bottom,0px)+16px)] md:px-5 md:py-3.5",
+				"start-3 end-3 min-[769px]:start-[calc(var(--rb-sidebar-offset,_0px)_+_16px)] min-[769px]:end-4",
+				"fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] z-40 max-w-[calc(100vw-24px)] min-[769px]:max-w-[calc(100vw_-_var(--rb-sidebar-offset,_0px)_-_32px)] overflow-hidden rounded-[20px] border border-panel-border-strong bg-panel-surface px-4 py-3 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.38)] transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:bottom-[calc(env(safe-area-inset-bottom,0px)+16px)] md:px-5 md:py-3.5",
 				isVisible
 					? "pointer-events-auto translate-y-0 opacity-100"
 					: "pointer-events-none translate-y-3 opacity-0",

@@ -156,14 +156,13 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 				<div className="border-t border-panel-border bg-panel-elevated/25 px-4 py-3.5 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-[-4px] starting:opacity-0 motion-reduce:transition-none">
 					<div className="grid grid-cols-2 gap-x-4 gap-y-3">
 						<div className="col-span-2 flex min-w-0 flex-col gap-0.5">
-							<span className="text-xs font-medium text-panel-text-muted">
+							<span className="text-start text-xs font-medium text-panel-text-muted">
 								{t("username")}
 							</span>
-							<p
-								dir="ltr"
-								className="min-w-0 font-mono text-sm font-semibold break-all text-panel-text [unicode-bidi:isolate]"
-							>
-								{user.username}
+							<p className="min-w-0 text-start text-sm font-semibold break-all text-panel-text">
+								<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+									{user.username}
+								</span>
 							</p>
 						</div>
 
@@ -176,10 +175,10 @@ export const UserMobileCard: FC<UserMobileCardProps> = ({
 										"col-span-2",
 								)}
 							>
-								<span className="truncate text-xs font-medium text-panel-text-muted">
+								<span className="truncate text-start text-xs font-medium text-panel-text-muted">
 									{column.mobileMetaLabel ?? column.mobileLabel ?? column.header}
 								</span>
-								<div className="min-w-0 text-sm text-panel-text">
+								<div className="min-w-0 text-start text-sm text-panel-text">
 									{column.mobileDetailCell?.(user) ?? column.cell?.(user)}
 								</div>
 							</div>

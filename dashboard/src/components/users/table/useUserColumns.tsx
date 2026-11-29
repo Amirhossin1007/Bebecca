@@ -59,12 +59,12 @@ export const useUserColumns = ({
 				sortable: true,
 				isPrimary: true,
 				priority: "primary",
-				width: { lg: "150px", xl: "168px" },
-				minWidth: "148px",
-				maxWidth: "188px",
+				minWidth: "140px",
+				maxWidth: "210px",
 				truncate: true,
 				tooltip: true,
 				multiline: true,
+				headerAlign: "start",
 				cellAlign: "start",
 				mobilePriority: 0,
 				mobileMetaLabel: t("username"),
@@ -73,14 +73,15 @@ export const useUserColumns = ({
 						<div className="flex max-w-full min-w-0 flex-row items-center gap-1.5">
 							<MobileUserOnlineDot user={user} />
 							<p
-								dir="ltr"
 								className={cn(
 									canOpenUserDialog &&
 										"transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:hover:text-panel-accent",
-									"max-w-full min-w-0 truncate font-semibold text-panel-text [unicode-bidi:isolate]",
+									"max-w-full min-w-0 truncate text-start font-semibold text-panel-text",
 								)}
 							>
-								{formatUsernamePreview(user.username)}
+								<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+									{formatUsernamePreview(user.username)}
+								</span>
 							</p>
 						</div>
 						<UserAdminChip
@@ -100,17 +101,14 @@ export const useUserColumns = ({
 				header: t("usersTable.userId"),
 				accessor: (user) => user.id,
 				sortable: true,
-				width: "96px",
-				minWidth: "84px",
-				maxWidth: "120px",
+				headerAlign: "start",
 				cellAlign: "start",
 				mobileVisible: false,
 				cell: (user) => (
-					<p
-						dir="ltr"
-						className="font-mono text-sm tabular-nums text-panel-text [unicode-bidi:isolate]"
-					>
-						{user.id}
+					<p className="text-start text-sm rb-tabular tabular-nums text-panel-text">
+						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+							{user.id}
+						</span>
 					</p>
 				),
 			},
@@ -119,9 +117,6 @@ export const useUserColumns = ({
 				menuLabel: t("status"),
 				header: t("usersTable.status"),
 				priority: "high",
-				width: "112px",
-				minWidth: "96px",
-				maxWidth: "128px",
 				headerAlign: "start",
 				cellAlign: "start",
 				mobilePriority: 2,
@@ -134,9 +129,9 @@ export const useUserColumns = ({
 				header: t("usersTable.service"),
 				accessor: (user) => user.service_name ?? t("usersTable.defaultService"),
 				priority: "high",
-				width: "118px",
-				minWidth: "96px",
-				maxWidth: "138px",
+				maxWidth: "150px",
+				headerAlign: "start",
+				cellAlign: "start",
 				truncate: true,
 				tooltip: true,
 				mobilePriority: 3,
@@ -145,7 +140,7 @@ export const useUserColumns = ({
 				cell: (user) => (
 					<p
 						className={cn(
-							"max-w-full truncate text-sm",
+							"max-w-full truncate text-start text-sm",
 							user.service_name ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
@@ -159,9 +154,9 @@ export const useUserColumns = ({
 				header: t("groups.group"),
 				accessor: (user) => user.group?.name ?? "",
 				priority: "medium",
-				width: "110px",
-				minWidth: "88px",
-				maxWidth: "140px",
+				maxWidth: "136px",
+				headerAlign: "start",
+				cellAlign: "start",
 				truncate: true,
 				tooltip: true,
 				mobilePriority: 4,
@@ -170,7 +165,7 @@ export const useUserColumns = ({
 				cell: (user) => (
 					<p
 						className={cn(
-							"max-w-full truncate text-sm",
+							"max-w-full truncate text-start text-sm",
 							user.group ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
@@ -183,9 +178,9 @@ export const useUserColumns = ({
 				menuLabel: t("tags.title"),
 				header: t("tags.title"),
 				priority: "low",
-				width: "170px",
-				minWidth: "120px",
-				maxWidth: "220px",
+				maxWidth: "200px",
+				headerAlign: "start",
+				cellAlign: "start",
 				mobilePriority: 5,
 				mobileVisible: true,
 				mobileMetaLabel: t("tags.title"),
@@ -201,9 +196,8 @@ export const useUserColumns = ({
 					header: t("usersTable.traffic"),
 					sortable: true,
 					priority: "high",
-					width: "clamp(188px, 15vw, 240px)",
-					minWidth: "188px",
-					maxWidth: "240px",
+					minWidth: "176px",
+					maxWidth: "230px",
 					headerAlign: "start",
 					cellAlign: "start",
 					mobileVisible: true,
@@ -230,9 +224,6 @@ export const useUserColumns = ({
 					menuLabel: t("usersTable.speed"),
 					header: t("usersTable.speed"),
 					priority: "high",
-					width: "120px",
-					minWidth: "112px",
-					maxWidth: "136px",
 					headerAlign: "start",
 					cellAlign: "start",
 					mobileVisible: true,
@@ -245,9 +236,6 @@ export const useUserColumns = ({
 					menuLabel: t("usersTable.remainingTraffic"),
 					header: t("usersTable.remainingTraffic"),
 					priority: "high",
-					width: "132px",
-					minWidth: "114px",
-					maxWidth: "148px",
 					headerAlign: "start",
 					cellAlign: "start",
 					mobileVisible: true,
@@ -255,22 +243,23 @@ export const useUserColumns = ({
 					mobileMetaLabel: t("usersTable.remainingTraffic"),
 					cell: (user) => (
 						<p
-							dir="ltr"
 							className={cn(
-								"text-start font-mono leading-none tabular-nums [unicode-bidi:isolate]",
+								"text-start leading-none rb-tabular tabular-nums",
 								!user.data_limit
 									? "text-xl font-semibold text-panel-text-muted"
 									: "text-sm text-panel-text",
 							)}
 						>
-							{!user.data_limit ? (
-								<>
-									<span aria-hidden="true">∞</span>
-									<span className="sr-only">{t("unlimited")}</span>
-								</>
-							) : (
-								formatBytes(Math.max(user.data_limit - user.used_traffic, 0))
-							)}
+							<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+								{!user.data_limit ? (
+									<>
+										<span aria-hidden="true">∞</span>
+										<span className="sr-only">{t("unlimited")}</span>
+									</>
+								) : (
+									formatBytes(Math.max(user.data_limit - user.used_traffic, 0))
+								)}
+							</span>
 						</p>
 					),
 				},
@@ -279,9 +268,6 @@ export const useUserColumns = ({
 					menuLabel: t("usersTable.lifetimeUsage"),
 					header: t("usersTable.lifetimeUsage"),
 					priority: "high",
-					width: "132px",
-					minWidth: "114px",
-					maxWidth: "148px",
 					headerAlign: "start",
 					cellAlign: "start",
 					mobileVisible: true,
@@ -302,9 +288,6 @@ export const useUserColumns = ({
 			header: t("usersTable.expire"),
 			sortable: true,
 			priority: "high",
-			width: "152px",
-			minWidth: "132px",
-			maxWidth: "148px",
 			headerAlign: "start",
 			cellAlign: "start",
 			mobileVisible: true,

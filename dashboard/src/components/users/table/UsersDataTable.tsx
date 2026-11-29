@@ -45,6 +45,7 @@ import {
 	useCallback,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -62,25 +63,82 @@ const BREAKPOINT_ORDER: Record<BreakpointKey, number> = {
 	xl: 4,
 };
 
-const isColumnVisibleAtBreakpoint = (
-	column: DataTableColumn<UserListItem>,
-	breakpoint: BreakpointKey,
+const DEFAULT_VIEWPORT_WIDTH: Record<BreakpointKey, number> = {
+	base: 360,
+	sm: 640,
+	md: 760,
+	lg: 980,
+	xl: 1240,
+};
+
+const COLUMN_FIT_WIDTHS: Record<string, number> = {
+	online: 92,
+	username: 170,
+	id: 84,
+	status: 120,
+	service: 126,
+	group: 112,
+	tags: 168,
+	used_traffic: 196,
+	speed: 122,
+	remaining_traffic: 128,
+	lifetime_used_traffic: 118,
+	expire: 124,
+};
+
+const ESSENTIAL_COLUMN_IDS = new Set(["username", "used_traffic", "expire"]);
+
+const OPTIONAL_FIT_ORDER = [
+	"status",
+	"online",
+	"service",
+	"remaining_traffic",
+	"speed",
+	"lifetime_used_traffic",
+	"id",
+	"group",
+	"tags",
+];
+
+const fitColumnsToWidth = (
+	columns: DataTableColumn<UserListItem>[],
+	availableWidth: number,
+	reservedWidth: number,
 ) => {
-	if (column.desktopVisible === false) return false;
-	const minBreakpoint =
-		column.hideBelow ??
-		(column.priority === "low"
-			? "xl"
-			: column.priority === "medium"
-				? "lg"
-				: undefined);
-	if (
-		minBreakpoint &&
-		BREAKPOINT_ORDER[breakpoint] < BREAKPOINT_ORDER[minBreakpoint]
-	) {
-		return false;
+	const desktopEligible = columns.filter(
+		(column) => column.desktopVisible !== false,
+	);
+	let remaining = Math.max(availableWidth - reservedWidth, 0);
+	const fitted = new Set<string>();
+
+	for (const column of desktopEligible) {
+		if (ESSENTIAL_COLUMN_IDS.has(column.id)) {
+			fitted.add(column.id);
+			remaining -= COLUMN_FIT_WIDTHS[column.id] ?? 120;
+		}
 	}
-	return true;
+
+	const byId = new Map(desktopEligible.map((column) => [column.id, column]));
+	for (const columnId of OPTIONAL_FIT_ORDER) {
+		if (!byId.has(columnId)) continue;
+		const fitWidth = COLUMN_FIT_WIDTHS[columnId] ?? 120;
+		if (remaining >= fitWidth) {
+			fitted.add(columnId);
+			remaining -= fitWidth;
+		}
+	}
+
+	for (const column of desktopEligible) {
+		if (fitted.has(column.id)) continue;
+		if (OPTIONAL_FIT_ORDER.includes(column.id)) continue;
+		const fitWidth = COLUMN_FIT_WIDTHS[column.id] ?? 120;
+		if (remaining >= fitWidth) {
+			fitted.add(column.id);
+			remaining -= fitWidth;
+		}
+	}
+
+	return desktopEligible.filter((column) => fitted.has(column.id));
 };
 
 const formatSize = (value?: string | number) => {
@@ -137,8 +195,11 @@ type UsersDataTableProps = {
 	sorting: SortingState;
 	onSortingChange?: (sorting: SortingState) => void;
 	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
-	renderRowActions: (user: UserListItem) => ReactNode;
-	renderExpandedRow: (user: UserListItem) => ReactNode;
+	renderRowActions: (user: UserListItem, compact: boolean) => ReactNode;
+	renderExpandedRow: (
+		user: UserListItem,
+		hiddenColumnIds: Set<string>,
+	) => ReactNode;
 	canEditUser: (user: UserListItem) => boolean;
 	canDeleteUser: (user: UserListItem) => boolean;
 	onEditUser: (user: UserListItem) => void;
@@ -187,6 +248,28 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			"2xl": "xl",
 		}) ?? "base";
 	const isDesktop = BREAKPOINT_ORDER[activeBreakpoint] >= BREAKPOINT_ORDER.md;
+	const containerRef = useRef<HTMLDivElement>(null);
+	const [containerWidth, setContainerWidth] = useState(0);
+
+	useEffect(() => {
+		if (!isDesktop) return undefined;
+		const element = containerRef.current;
+		if (!element) return undefined;
+		const measure = () => {
+			const nextWidth = Math.round(element.getBoundingClientRect().width);
+			if (nextWidth > 0) setContainerWidth(nextWidth);
+		};
+		measure();
+		if (typeof ResizeObserver === "undefined") return undefined;
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [isDesktop]);
+
+	const effectiveWidth =
+		containerWidth > 0 ? containerWidth : DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
+	const isCompactActions = compactRowActions || effectiveWidth < 880;
+	const actionsWidthPx = isCompactActions ? 56 : 204;
 
 	const [contextMenu, setContextMenu] = useState<{
 		user: UserListItem | null;
@@ -241,12 +324,18 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	);
 
 	const visibleDesktopColumns = useMemo(
-		() =>
-			activeColumns.filter((column) =>
-				isColumnVisibleAtBreakpoint(column, activeBreakpoint),
-			),
-		[activeBreakpoint, activeColumns],
+		() => fitColumnsToWidth(activeColumns, effectiveWidth, 44 + actionsWidthPx),
+		[actionsWidthPx, activeColumns, effectiveWidth],
 	);
+
+	const hiddenDesktopColumnIds = useMemo(() => {
+		const visibleIds = new Set(visibleDesktopColumns.map((col) => col.id));
+		return new Set(
+			columns
+				.filter((col) => !visibleIds.has(col.id))
+				.map((col) => col.id),
+		);
+	}, [columns, visibleDesktopColumns]);
 
 	const rowSelection = useMemo<RowSelectionState>(
 		() =>
@@ -340,12 +429,12 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					<span className="sr-only">{t("actions")}</span>
 				</div>
 			),
-			cell: ({ row }) => renderRowActions(row.original),
+			cell: ({ row }) => renderRowActions(row.original, isCompactActions),
 			enableSorting: false,
 		});
 
 		return dataCols;
-	}, [renderRowActions, t, visibleDesktopColumns]);
+	}, [isCompactActions, renderRowActions, t, visibleDesktopColumns]);
 
 	const table = useReactTable({
 		data: users,
@@ -461,7 +550,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 						<span>{t("selectAll")}</span>
 					</label>
 					{selectedUsernames.length > 0 ? (
-						<span className="font-mono text-xs font-semibold text-panel-accent tabular-nums">
+						<span className="text-xs font-semibold text-panel-accent rb-tabular tabular-nums">
 							{t("usersTable.selectedCount", {
 								count: selectedUsernames.length,
 							})}
@@ -504,14 +593,17 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		return <>{emptyState}</>;
 	}
 
-	const actionsWidth = compactRowActions ? "56px" : "212px";
+	const actionsWidth = `${actionsWidthPx}px`;
 
 	return (
-		<div className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface">
+		<div
+			ref={containerRef}
+			className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface"
+		>
 			<Table
 				aria-label={t("users")}
 				dir={isRTL ? "rtl" : "ltr"}
-				className="w-full min-w-[960px] table-fixed"
+				className="w-full table-auto"
 			>
 				<TableHeader>
 					{table.getHeaderGroups().map((headerGroup) => (
@@ -527,20 +619,18 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 								const isActions = header.column.id === "__actions";
 								const sorted = sorting.find((s) => s.id === header.column.id);
 								const canSort = Boolean(config?.sortable && onSortingChange);
+								const alignClass =
+									config?.headerAlign === "center"
+										? "text-center"
+										: config?.headerAlign === "end"
+											? "text-end"
+											: "text-start";
 
 								const widthStyle: CSSProperties = isSelect
-									? { width: "44px", minWidth: "44px", maxWidth: "44px" }
+									? { width: "44px" }
 									: isActions
-										? {
-												width: actionsWidth,
-												minWidth: actionsWidth,
-												maxWidth: actionsWidth,
-											}
+										? { width: actionsWidth }
 										: {
-												width: resolveResponsiveSize(
-													config?.width ?? config?.size,
-													activeBreakpoint,
-												),
 												minWidth: resolveResponsiveSize(
 													config?.minWidth ?? config?.minSize,
 													activeBreakpoint,
@@ -557,6 +647,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										style={widthStyle}
 										className={cn(
 											"h-11 px-2.5 text-xs font-semibold text-panel-text-secondary xl:px-3",
+											alignClass,
 											isSelect && "px-2 text-center",
 											isActions && "text-end",
 										)}
@@ -565,7 +656,14 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 											<button
 												type="button"
 												onClick={() => toggleSortColumn(header.column.id)}
-												className="inline-flex cursor-pointer items-center gap-1 rounded-md py-1 text-start transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
+												className={cn(
+													"inline-flex w-full cursor-pointer items-center gap-1 rounded-md py-1 text-start transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
+													config?.headerAlign === "center"
+														? "justify-center"
+														: config?.headerAlign === "end"
+															? "justify-end"
+															: "justify-start",
+												)}
 											>
 												<span className="truncate">
 													{flexRender(
@@ -644,11 +742,27 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 												const config = cell.column.columnDef.meta as
 													| DataTableColumn<UserListItem>
 													| undefined;
+												const cellAlignClass =
+													config?.cellAlign === "center"
+														? "text-center"
+														: config?.cellAlign === "end"
+															? "text-end"
+															: "text-start";
+												const cellMaxWidth = resolveResponsiveSize(
+													config?.maxWidth ?? config?.maxSize,
+													activeBreakpoint,
+												);
 												return (
 													<TableCell
 														key={cell.id}
+														style={
+															cellMaxWidth
+																? { maxWidth: cellMaxWidth }
+																: undefined
+														}
 														className={cn(
 															"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
+															cellAlignClass,
 															isSelect && "px-2 text-center",
 															isActions && "text-end",
 															config?.multiline && "whitespace-normal",
@@ -669,7 +783,18 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 													colSpan={visibleColumnCount}
 													className="p-3 pt-1 whitespace-normal sm:p-4 sm:pt-1"
 												>
-													{renderExpandedRow(user)}
+													<div
+														className="sticky start-0 max-w-full"
+														style={
+															containerWidth > 0
+																? {
+																		maxWidth: `${Math.max(containerWidth - 32, 260)}px`,
+																	}
+																: undefined
+														}
+													>
+														{renderExpandedRow(user, hiddenDesktopColumnIds)}
+													</div>
 												</TableCell>
 											</TableRow>
 										)}

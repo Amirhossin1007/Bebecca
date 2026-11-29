@@ -83,20 +83,21 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				className="flex w-full max-w-full flex-col justify-center gap-1 overflow-hidden"
 			>
 				{track}
-				<div
-					dir="ltr"
-					className="flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap font-mono text-xs tabular-nums"
-				>
-					<p className="min-w-0 truncate font-semibold text-panel-text-secondary [unicode-bidi:isolate]">
-						{formatUsagePair(used, total)}
+				<div className="flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap text-xs rb-tabular tabular-nums">
+					<p className="min-w-0 truncate text-start font-semibold text-panel-text-secondary">
+						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+							{formatUsagePair(used, total)}
+						</span>
 					</p>
 					<p
 						className={cn(
-							"shrink-0 font-bold tabular-nums",
+							"shrink-0 font-bold rb-tabular tabular-nums",
 							USAGE_TONE_PERCENT_CLASSES[tone],
 						)}
 					>
-						{percentContent}
+						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+							{percentContent}
+						</span>
 					</p>
 				</div>
 			</div>
@@ -113,7 +114,7 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				className="flex w-full min-w-0 flex-col gap-1"
 			>
 				{track}
-				<div className="flex h-4 items-center justify-between gap-3 whitespace-nowrap font-mono text-xs tabular-nums">
+				<div className="flex h-4 items-center justify-between gap-3 whitespace-nowrap text-xs rb-tabular tabular-nums">
 					<p className="truncate font-semibold text-panel-text-secondary">
 						{formatBytes(used)}
 					</p>
@@ -143,7 +144,7 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 					dir="ltr"
 					style={{ flex: `0 0 ${PERCENT_SLOT_WIDTH}` }}
 					className={cn(
-						"text-end font-mono text-xs font-bold tabular-nums",
+						"text-end text-xs font-bold rb-tabular tabular-nums",
 						USAGE_TONE_PERCENT_CLASSES[tone],
 					)}
 				>
@@ -151,18 +152,20 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				</p>
 			</div>
 			<div className="flex w-full min-w-0 items-center gap-2">
-				<div
-					dir="ltr"
-					className="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums"
-				>
-					<p className="min-w-0 flex-[0_1_auto] truncate text-start font-semibold text-panel-text-secondary [unicode-bidi:isolate]">
-						{formatUsagePair(used, total)}
+				<div className="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 text-xs rb-tabular tabular-nums">
+					<p className="min-w-0 flex-[0_1_auto] truncate text-start font-semibold text-panel-text-secondary">
+						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+							{formatUsagePair(used, total)}
+						</span>
 						{resetLabel ? ` · ${resetLabel}` : ""}
 					</p>
 					{lifetimeUsed !== undefined && (
-						<p className="ms-auto shrink-0 truncate text-end text-panel-text-muted [unicode-bidi:isolate]">
+						<p className="ms-auto shrink-0 truncate text-end text-panel-text-muted">
 							{lifetimeLabel ? `${lifetimeLabel}: ` : ""}
-							<span className="font-semibold text-panel-text-secondary">
+							<span
+								dir="ltr"
+								className="inline-block font-semibold text-panel-text-secondary [unicode-bidi:isolate]"
+							>
 								{formatBytes(lifetimeUsed)}
 							</span>
 						</p>

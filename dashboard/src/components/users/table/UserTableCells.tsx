@@ -55,14 +55,14 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 		user.download_speed ??
 		0;
 	if (upload === 0 && download === 0) {
-		return <p className="text-panel-text-muted">—</p>;
+		return <p className="text-start text-panel-text-muted">—</p>;
 	}
 	return (
-		<div
-			dir="ltr"
-			className="rb-stat-pair flex flex-col gap-0.5 text-start font-mono text-xs leading-tight text-panel-text-secondary tabular-nums [unicode-bidi:isolate]"
-		>
-			<p className="inline-flex items-center gap-1">
+		<div className="rb-stat-pair flex flex-col items-start gap-0.5 text-start text-xs leading-tight text-panel-text-secondary rb-tabular tabular-nums">
+			<p
+				dir="ltr"
+				className="inline-flex w-fit items-center gap-1 [unicode-bidi:isolate]"
+			>
 				<ArrowUp
 					aria-hidden="true"
 					className="size-3 shrink-0 text-teal-700 dark:text-teal-400"
@@ -70,7 +70,10 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 				<span className="sr-only">{t("usersTable.uploadSpeed")}: </span>
 				<span>{formatBytes(upload)}/s</span>
 			</p>
-			<p className="inline-flex items-center gap-1">
+			<p
+				dir="ltr"
+				className="inline-flex w-fit items-center gap-1 [unicode-bidi:isolate]"
+			>
 				<ArrowDown
 					aria-hidden="true"
 					className="size-3 shrink-0 text-sky-700 dark:text-sky-400"
@@ -112,11 +115,10 @@ export const MobileUserOnlineDot: FC<{ user: UserListItem }> = ({ user }) => {
 export const MobileLifetimeDetail: FC<{
 	totalUsedTraffic: number;
 }> = ({ totalUsedTraffic }) => (
-	<p
-		dir="ltr"
-		className="truncate font-mono text-sm font-semibold tabular-nums text-panel-text [unicode-bidi:isolate]"
-	>
-		{formatBytes(totalUsedTraffic)}
+	<p className="truncate text-start text-sm font-medium rb-tabular tabular-nums text-panel-text">
+		<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+			{formatBytes(totalUsedTraffic)}
+		</span>
 	</p>
 );
 
@@ -124,10 +126,9 @@ export const MobileUsageDetail: FC<{
 	used: number;
 	total: number | null;
 }> = ({ used, total }) => (
-	<p
-		dir="ltr"
-		className="truncate font-mono text-sm font-semibold tabular-nums text-panel-text [unicode-bidi:isolate]"
-	>
-		{formatUsagePair(used, total)}
+	<p className="truncate text-start text-sm font-medium rb-tabular tabular-nums text-panel-text">
+		<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+			{formatUsagePair(used, total)}
+		</span>
 	</p>
 );

@@ -97,11 +97,10 @@ export const UserQuickEditModal: FC = () => {
 							: t("usersTable.setExpiry")}
 					</DialogTitle>
 					{user && (
-						<DialogDescription
-							dir="ltr"
-							className="truncate text-start font-mono text-sm text-panel-text-muted [unicode-bidi:isolate]"
-						>
-							{user.username}
+						<DialogDescription className="truncate text-start text-sm text-panel-text-muted">
+							<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+								{user.username}
+							</span>
 						</DialogDescription>
 					)}
 				</DialogHeader>
@@ -116,7 +115,7 @@ export const UserQuickEditModal: FC = () => {
 									step={1}
 									value={limitGb}
 									onChange={(valueAsString) => setLimitGb(valueAsString)}
-									className="rounded-e-none font-mono tabular-nums"
+									className="rounded-e-none rb-tabular tabular-nums"
 								/>
 								<div className="flex items-center rounded-e-md border border-s-0 border-panel-border bg-panel-elevated px-3 text-sm font-medium text-panel-text-secondary">
 									GB
