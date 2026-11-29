@@ -1,3 +1,5 @@
+import { GenerateButton } from "components/InboundsManager/GenerateButton";
+import { randomPassword } from "utils/generators";
 import { toneClass } from "lib/tone";
 import { Field, FieldLabel } from "components/ui/field";
 import { Input } from "components/ui/input";
@@ -200,11 +202,23 @@ const Hinted: FC<{ name: string; children: ReactNode }> = ({
 	</div>
 );
 
-const JsonField: FC<{
+const PasswordField: FC<{
 	label: string;
 	value: unknown;
 	onChange: (value: unknown) => void;
-}> = ({ label, value, onChange }) => {
+}> = (props) => (
+	<div className="flex flex-col gap-2">
+		<TextField {...props} />
+		<GenerateButton onClick={() => props.onChange(randomPassword())} />
+	</div>
+);
+
+const JsonField: FC<{
+	label: string;
+	value: unknown;
+	placeholder?: string;
+	onChange: (value: unknown) => void;
+}> = ({ label, value, placeholder, onChange }) => {
 	const [draft, setDraft] = useState<string | null>(null);
 	const text =
 		draft ?? (value === undefined ? "" : JSON.stringify(value, null, 2));
@@ -224,6 +238,7 @@ const JsonField: FC<{
 				dir="ltr"
 				aria-label={label}
 				aria-invalid={invalid}
+				placeholder={placeholder}
 				value={text}
 				onChange={(event) => {
 					const next = event.target.value;
@@ -681,7 +696,7 @@ const SudokuSettings: FC<{
 	return (
 		<div className="flex flex-col gap-3">
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-				<TextField
+				<PasswordField
 					label="Password"
 					value={settings.password}
 					onChange={(next) => update("password", next)}
@@ -1058,11 +1073,16 @@ const UdpSettings: FC<{
 						]}
 						onChange={(next) => update("header", next ?? "")}
 					/>
-					<TextField
-						label="Password / domain"
-						value={settings.value}
-						onChange={(next) => update("value", next)}
-					/>
+					<div className="flex flex-col gap-2">
+						<TextField
+							label="Password / domain"
+							value={settings.value}
+							onChange={(next) => update("value", next)}
+						/>
+						{!settings.header && (
+							<GenerateButton onClick={() => update("value", randomPassword())} />
+						)}
+					</div>
 				</div>
 			);
 		case "noise":
@@ -1093,7 +1113,7 @@ const UdpSettings: FC<{
 		case "salamander":
 			return (
 				<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-					<TextField
+					<PasswordField
 						label="Password"
 						value={settings.password}
 						onChange={(next) => update("password", next)}
@@ -1113,18 +1133,22 @@ const UdpSettings: FC<{
 		case "xdns":
 			return (
 				<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-					<StringArrayField
-						label="Domains"
-						value={settings.domains}
-						placeholder="t.example.com:txt"
-						onChange={(next) => update("domains", next)}
-					/>
-					<StringArrayField
-						label="Resolvers"
-						value={settings.resolvers}
-						placeholder="t.example.com+udp://8.8.8.8:53"
-						onChange={(next) => update("resolvers", next)}
-					/>
+					<Hinted name="xdnsDomains">
+						<JsonField
+							label="domains"
+							value={settings.domains}
+							placeholder='[{ "names": ["t.example.com"], "types": [16] }]'
+							onChange={(next) => update("domains", next)}
+						/>
+					</Hinted>
+					<Hinted name="xdnsResolvers">
+						<JsonField
+							label="resolvers"
+							value={settings.resolvers}
+							placeholder='[{ "addrs": ["udp://8.8.8.8:53"] }]'
+							onChange={(next) => update("resolvers", next)}
+						/>
+					</Hinted>
 					<Hinted name="extraPoll">
 						<NumberField
 							label="extraPoll"
@@ -1224,7 +1248,7 @@ const LayerSettings: FC<{
 						/>
 					</Hinted>
 					<Hinted name="xmcPassword">
-						<TextField
+						<PasswordField
 							label="password"
 							value={settings.password}
 							onChange={(next) => update(setKey(settings, "password", next))}
