@@ -43,7 +43,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 		<div
 			{...containerProps}
 			className={cn(
-				"flex h-9 w-full min-w-0 items-center gap-1.5 rounded-[12px] border border-panel-border bg-panel-elevated/55 px-2.5 text-panel-text shadow-xs transition-[border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-within:border-panel-accent focus-within:bg-panel-surface focus-within:ring-[3px] focus-within:ring-panel-accent/15 min-[769px]:hover:border-panel-border-strong max-md:min-h-11",
+				"flex h-9 w-full min-w-0 items-center gap-1.5 rounded-[12px] border border-panel-border/80 bg-panel-main/55 px-2.5 text-panel-text shadow-xs transition-[border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] dark:bg-panel-main/45 focus-within:border-panel-accent focus-within:bg-panel-main focus-within:ring-[3px] focus-within:ring-panel-accent/15 min-[769px]:hover:border-panel-border-strong max-md:min-h-11",
 				containerProps?.className,
 				className,
 			)}
@@ -52,7 +52,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 				{isLoading ? (
 					<Spinner className="size-3.5 text-panel-accent" />
 				) : (
-					<Search aria-hidden="true" className="size-4" />
+					<Search aria-hidden="true" className="size-3.5" />
 				)}
 			</span>
 			<Input
@@ -68,14 +68,14 @@ export const SearchInput: FC<SearchInputProps> = ({
 						type="button"
 						variant="ghost"
 						size="icon-xs"
-						className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-10"
+						className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text max-md:size-10"
 					>
 						<X aria-hidden="true" className="size-3.5" />
 					</Button>
 				)}
 				<span
 					aria-hidden="true"
-					className="mx-0.5 h-4 w-px shrink-0 bg-panel-border/80"
+					className="mx-0.5 h-3.5 w-px shrink-0 bg-panel-border/75"
 				/>
 				<Tooltip>
 					<TooltipTrigger asChild>
@@ -90,7 +90,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 								"size-7 rounded-[8px] max-md:size-10",
 								matchOptions.matchCase
 									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
-									: "text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text",
+									: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text",
 							)}
 						>
 							<span className="text-xs font-semibold">Aa</span>
@@ -111,7 +111,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 								"size-7 rounded-[8px] max-md:size-10",
 								matchOptions.matchWholeWord
 									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
-									: "text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text",
+									: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text",
 							)}
 						>
 							<span className="text-xs font-semibold underline">ab</span>

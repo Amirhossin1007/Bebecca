@@ -1,9 +1,14 @@
 import type { SortingState } from "@tanstack/react-table";
 import { Button } from "components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "components/ui/tooltip";
 import { cn } from "lib/cn";
 import { ArrowDown, ArrowUp, ArrowUpDown, X } from "lucide-react";
-import { createElement } from "react";
+import { createElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DataTableColumn, DataTableSortType } from "./DataTable.types";
 
@@ -17,6 +22,8 @@ type DataTableSortMenuProps = {
 	options: SortOption[];
 	sorting: SortingState;
 	onSortingChange: (next: SortingState) => void;
+	showLabel?: boolean;
+	triggerClassName?: string;
 };
 
 export const isSortableColumn = <TData,>(column: DataTableColumn<TData>) =>
@@ -72,9 +79,12 @@ export const DataTableSortMenu = ({
 	options,
 	sorting,
 	onSortingChange,
+	showLabel = false,
+	triggerClassName,
 }: DataTableSortMenuProps) => {
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
+	const [open, setOpen] = useState(false);
 	const activeSort = sorting[0];
 
 	const directionLabels = (type: DataTableSortType): [string, string] => {
@@ -98,30 +108,54 @@ export const DataTableSortMenu = ({
 		onSortingChange(isSame ? [] : [{ id, desc }]);
 	};
 
+	const triggerButton = (
+		<Button
+			aria-label={t("dataTable.sortOptions", "Sort options")}
+			variant="outline"
+			size={showLabel ? "sm" : "icon"}
+			className={cn(
+				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11",
+				showLabel
+					? "gap-1.5 px-2.5 text-xs font-medium sm:px-3 sm:text-[13px]"
+					: "w-9 p-0 max-md:w-11",
+				activeSort &&
+					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
+				triggerClassName,
+			)}
+		>
+			<ArrowUpDown aria-hidden="true" className="size-3.5 shrink-0" />
+			{showLabel ? (
+				<span className="truncate max-[399px]:hidden">
+					{t("dataTable.sortOptions", "Sort options")}
+				</span>
+			) : null}
+			{activeSort ? (
+				<span
+					aria-hidden="true"
+					className={cn(
+						"size-1.5 shrink-0 rounded-full bg-panel-accent",
+						!showLabel &&
+							"pointer-events-none absolute end-1.5 top-1.5 ring-2 ring-panel-surface",
+					)}
+				/>
+			) : null}
+		</Button>
+	);
+
 	return (
-		<Popover>
-			<PopoverTrigger asChild>
-				<div className="relative inline-flex shrink-0">
-					<Button
-						aria-label={t("dataTable.sortOptions", "Sort options")}
-						variant="outline"
-						size="icon"
-						className={cn(
-							"size-9 rounded-[12px] border-panel-border bg-panel-elevated/55 p-0 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11",
-							activeSort &&
-								"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
-						)}
-					>
-						<ArrowUpDown aria-hidden="true" className="size-4" />
-					</Button>
-					{activeSort ? (
-						<span
-							aria-hidden="true"
-							className="pointer-events-none absolute end-1.5 top-1.5 size-1.5 rounded-full bg-panel-accent ring-2 ring-panel-surface"
-						/>
-					) : null}
-				</div>
-			</PopoverTrigger>
+		<Popover open={open} onOpenChange={setOpen}>
+			{showLabel ? (
+				<PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+			) : (
+				<Tooltip open={open ? false : undefined}>
+					<TooltipTrigger asChild>
+						<PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+					</TooltipTrigger>
+					<TooltipContent>
+						{t("dataTable.sortOptions", "Sort options")}
+					</TooltipContent>
+				</Tooltip>
+			)}
 			<PopoverContent
 				dir={isRTL ? "rtl" : "ltr"}
 				align="end"

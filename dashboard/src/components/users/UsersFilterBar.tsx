@@ -245,17 +245,19 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			variant="outline"
 			size="sm"
 			className={cn(
-				"h-9 gap-2 rounded-[12px] border-panel-border bg-panel-elevated/55 px-3 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11",
+				"h-9 gap-1.5 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 px-2.5 text-xs font-medium text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 max-sm:w-full sm:px-3 sm:text-[13px]",
 				hasClearableFilters &&
 					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
 			)}
 		>
-			<Filter aria-hidden="true" className="size-4" />
-			<span className="max-sm:hidden">{t("filters.advancedButton")}</span>
+			<Filter aria-hidden="true" className="size-3.5 shrink-0" />
+			<span className="truncate max-[399px]:hidden">
+				{t("filters.advancedButton")}
+			</span>
 			{hasClearableFilters ? (
 				<span
 					dir="ltr"
-					className="inline-flex min-w-5 items-center justify-center rounded-full bg-panel-accent px-1.5 py-0.5 text-xs font-semibold leading-none text-white rb-tabular tabular-nums [unicode-bidi:isolate]"
+					className="inline-flex min-w-4.5 shrink-0 items-center justify-center rounded-full bg-panel-accent px-1 py-0.5 text-[11px] font-semibold leading-none text-white rb-tabular tabular-nums [unicode-bidi:isolate]"
 				>
 					{formatChipCount(activeFilterTotal)}
 				</span>
@@ -295,7 +297,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 				<SearchInput
 					containerProps={{
 						className:
-							"min-w-0 flex-[1_1_240px] max-sm:basis-full sm:max-w-[460px]",
+							"min-w-0 flex-[1_1_220px] max-sm:basis-full sm:max-w-[420px]",
 					}}
 					placeholder={t("search")}
 					value={search}
@@ -318,9 +320,9 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 									variant="ghost"
 									size="icon-xs"
 									aria-label={t("users.searchHelpLabel")}
-									className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-10"
+									className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text max-md:size-10"
 								>
-									<CircleHelp aria-hidden="true" className="size-4" />
+									<CircleHelp aria-hidden="true" className="size-3.5" />
 								</Button>
 							</TooltipTrigger>
 							<TooltipContent>{t("users.searchHelp")}</TooltipContent>
@@ -328,11 +330,13 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					}
 				/>
 
-				<div className="ms-auto flex shrink-0 items-center gap-1.5">
+				<div className="ms-auto flex shrink-0 items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
 					<DataTableSortMenu
 						options={userSortOptions}
 						sorting={userSorting}
 						onSortingChange={handleUserSortChange}
+						showLabel
+						triggerClassName="max-sm:w-full"
 					/>
 
 					{isDesktop ? (
@@ -437,9 +441,9 @@ export const UsersCreateButton: FC = () => {
 		<Button
 			aria-label={t("createUser")}
 			onClick={() => onCreateUser(true)}
-			className="h-9 shrink-0 gap-2 rounded-[12px] bg-panel-accent px-4 font-semibold text-white shadow-xs whitespace-nowrap min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
+			className="h-9 shrink-0 gap-1.5 rounded-[12px] bg-panel-accent px-3.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.14),inset_0_1px_0_0_rgba(255,255,255,0.22)] whitespace-nowrap min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
 		>
-			<Plus aria-hidden="true" className="size-4" />
+			<Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
 			<span>{t("createUser")}</span>
 		</Button>
 	);

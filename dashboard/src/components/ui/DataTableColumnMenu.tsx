@@ -12,6 +12,7 @@ import {
 } from "components/ui/tooltip";
 import { cn } from "lib/cn";
 import { SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DataTableColumn } from "./DataTable.types";
 
@@ -20,6 +21,8 @@ type DataTableColumnMenuProps<TData> = {
 	visibility: Record<string, boolean>;
 	disabledColumnIds?: Set<string>;
 	onChange: (next: Record<string, boolean>) => void;
+	showLabel?: boolean;
+	triggerClassName?: string;
 };
 
 export function DataTableColumnMenu<TData>({
@@ -27,9 +30,12 @@ export function DataTableColumnMenu<TData>({
 	visibility,
 	disabledColumnIds,
 	onChange,
+	showLabel = false,
+	triggerClassName,
 }: DataTableColumnMenuProps<TData>) {
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
+	const [open, setOpen] = useState(false);
 	const choosable = columns.filter(
 		(column) => !column.id.startsWith("__") && column.menuLabel !== undefined,
 	);
@@ -40,24 +46,60 @@ export function DataTableColumnMenu<TData>({
 		(column) =>
 			!disabledColumnIds?.has(column.id) && visibility[column.id] !== false,
 	).length;
+	const hasUserHiddenColumns = choosable.some(
+		(column) =>
+			!disabledColumnIds?.has(column.id) && visibility[column.id] === false,
+	);
+
+	const triggerButton = (
+		<Button
+			aria-label={t("next.table.toggleColumns")}
+			size={showLabel ? "sm" : "icon"}
+			variant="outline"
+			className={cn(
+				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11",
+				showLabel
+					? "gap-1.5 px-2.5 text-xs font-medium sm:px-3 sm:text-[13px]"
+					: "w-9 p-0 max-md:w-11",
+				triggerClassName,
+			)}
+		>
+			<SlidersHorizontal aria-hidden="true" className="size-3.5 shrink-0" />
+			{showLabel ? (
+				<span className="truncate max-[399px]:hidden">
+					{t("next.table.toggleColumns")}
+				</span>
+			) : null}
+			{hasUserHiddenColumns ? (
+				<span
+					aria-hidden="true"
+					className={cn(
+						"size-1.5 shrink-0 rounded-full bg-panel-accent",
+						!showLabel &&
+							"pointer-events-none absolute end-1.5 top-1.5 ring-2 ring-panel-surface",
+					)}
+				/>
+			) : null}
+		</Button>
+	);
 
 	return (
-		<DropdownMenu dir={isRTL ? "rtl" : "ltr"}>
-			<Tooltip>
-				<TooltipTrigger asChild>
-					<DropdownMenuTrigger asChild>
-						<Button
-							aria-label={t("next.table.toggleColumns")}
-							size="icon"
-							variant="outline"
-							className="size-9 rounded-[12px] border-panel-border bg-panel-elevated/55 p-0 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
-						>
-							<SlidersHorizontal aria-hidden="true" className="size-4" />
-						</Button>
-					</DropdownMenuTrigger>
-				</TooltipTrigger>
-				<TooltipContent>{t("next.table.toggleColumns")}</TooltipContent>
-			</Tooltip>
+		<DropdownMenu
+			dir={isRTL ? "rtl" : "ltr"}
+			modal={false}
+			open={open}
+			onOpenChange={setOpen}
+		>
+			{showLabel ? (
+				<DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+			) : (
+				<Tooltip open={open ? false : undefined}>
+					<TooltipTrigger asChild>
+						<DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+					</TooltipTrigger>
+					<TooltipContent>{t("next.table.toggleColumns")}</TooltipContent>
+				</Tooltip>
+			)}
 
 			<DropdownMenuContent
 				align="end"

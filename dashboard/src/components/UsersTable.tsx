@@ -421,7 +421,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				locale={locale}
 			/>
 
-			<div className="rounded-[20px] border border-panel-border bg-panel-surface p-3 sm:p-4">
+			<div className="rounded-[20px] border border-panel-border bg-panel-surface p-2 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_0_rgba(255,255,255,0.06)] sm:p-2.5">
 				{renderToolbar ? (
 					renderToolbar(
 						<DataTableColumnMenu
@@ -429,6 +429,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 							visibility={columnVisibility}
 							disabledColumnIds={unavailableColumns}
 							onChange={setColumnVisibility}
+							showLabel
+							triggerClassName="max-sm:w-full"
 						/>,
 					)
 				) : (
@@ -442,6 +444,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 								visibility={columnVisibility}
 								disabledColumnIds={unavailableColumns}
 								onChange={setColumnVisibility}
+								showLabel
 							/>
 							{headerActions}
 						</div>

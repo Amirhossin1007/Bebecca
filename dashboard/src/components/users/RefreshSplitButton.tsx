@@ -36,7 +36,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 		: t("usersTable.autoRefreshOff");
 
 	return (
-		<div className="inline-flex h-9 items-stretch overflow-hidden rounded-[12px] border border-panel-border bg-panel-elevated/55 shadow-xs transition-colors min-[769px]:hover:border-panel-border-strong max-md:h-11">
+		<div className="inline-flex h-9 max-md:h-11 items-stretch overflow-hidden rounded-[12px] border border-panel-border bg-panel-surface shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_0_rgba(255,255,255,0.06)] transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:hover:border-panel-border-strong">
 			<Button
 				variant="ghost"
 				size="icon"
@@ -44,53 +44,71 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 				disabled={isLoading}
 				aria-label={t("refresh")}
 				title={t("refresh")}
-				className="rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
+				className="h-full w-9 rounded-none px-0 text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:w-11"
 			>
 				{isLoading ? (
-					<LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+					<LoaderCircle
+						className="size-3.5 animate-spin text-panel-accent"
+						aria-hidden="true"
+					/>
 				) : (
-					<RefreshCw aria-hidden="true" className="size-4" />
+					<RefreshCw aria-hidden="true" className="size-3.5" />
 				)}
 			</Button>
-			<span aria-hidden="true" className="my-2 w-px bg-panel-border/80" />
+			<span
+				aria-hidden="true"
+				className="my-2 w-px shrink-0 bg-panel-border/75"
+			/>
 
-			<DropdownMenu dir={isRTL ? "rtl" : "ltr"}>
+			<DropdownMenu dir={isRTL ? "rtl" : "ltr"} modal={false}>
 				<DropdownMenuTrigger asChild>
 					<Button
 						variant="ghost"
-						size="icon"
+						size="sm"
 						aria-label={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
 						title={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
-						className="relative rounded-none text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
+						className="h-full gap-1.5 rounded-none px-2.5 text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:min-h-11 max-md:px-3"
 					>
-						<ChevronDown aria-hidden="true" className="size-4" />
+						<span
+							aria-hidden="true"
+							className={cn(
+								"size-1.5 shrink-0 rounded-full transition-colors",
+								active ? "bg-emerald-500" : "bg-panel-text-muted/45",
+							)}
+						/>
 						{active ? (
 							<span
-								aria-hidden="true"
-								className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-panel-accent ring-2 ring-panel-elevated"
-							/>
+								dir="ltr"
+								className="text-xs font-semibold leading-none text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
+							>
+								{interval / 1000}s
+							</span>
 						) : null}
+						<ChevronDown
+							aria-hidden="true"
+							className="size-3 text-panel-text-muted"
+						/>
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent
 					align="end"
 					collisionPadding={12}
 					onCloseAutoFocus={(event) => event.preventDefault()}
-					className="min-w-52 max-w-[calc(100vw-24px)] rounded-[16px] border-panel-border bg-panel-surface p-1.5"
+					className="min-w-52 max-w-[calc(100vw-24px)] rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 				>
 					<DropdownMenuLabel className="px-2.5 py-1.5 text-xs font-semibold text-panel-text-secondary">
 						{t("usersTable.autoRefresh")}
 					</DropdownMenuLabel>
-					<DropdownMenuSeparator />
+					<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
 					<DropdownMenuItem
 						onSelect={() => onIntervalChange(0)}
 						className={cn(
-							"justify-between rounded-[10px] px-2.5 py-2",
+							"min-h-8.5 justify-between rounded-[10px] px-2.5 py-1.5 text-[13px]",
 							!active && "bg-panel-accent/10 font-semibold text-panel-accent",
 						)}
 					>
 						<span>{t("usersTable.autoRefreshOff")}</span>
-						{!active ? <Check aria-hidden="true" className="size-4" /> : null}
+						{!active ? <Check aria-hidden="true" className="size-3.5" /> : null}
 					</DropdownMenuItem>
 					{AUTO_REFRESH_INTERVALS.map((value) => {
 						const selected = interval === value;
@@ -99,7 +117,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 								key={value}
 								onSelect={() => onIntervalChange(value)}
 								className={cn(
-									"justify-between rounded-[10px] px-2.5 py-2",
+									"min-h-8.5 justify-between rounded-[10px] px-2.5 py-1.5 text-[13px]",
 									selected &&
 										"bg-panel-accent/10 font-semibold text-panel-accent",
 								)}
@@ -108,7 +126,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 									{t("usersTable.autoRefreshEvery", { seconds: value / 1000 })}
 								</span>
 								{selected ? (
-									<Check aria-hidden="true" className="size-4" />
+									<Check aria-hidden="true" className="size-3.5" />
 								) : null}
 							</DropdownMenuItem>
 						);
