@@ -81,7 +81,7 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 					swiped.current = true;
 					onSwipe(delta);
 				}}
-				className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5 transition-transform active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+				className="rounded-[16px] bg-white p-3 shadow-sm ring-1 ring-black/5 transition-transform active:scale-[0.98] touch-manipulation min-[769px]:hover:ring-black/15 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
 			>
 				<QRCodeCanvas
 					value={value}
@@ -94,7 +94,7 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 				<p
 					dir="ltr"
 					title={value}
-					className="min-w-0 flex-1 truncate font-mono text-xs text-panel-text-muted [unicode-bidi:isolate]"
+					className="min-w-0 flex-1 truncate text-xs text-panel-text-muted [unicode-bidi:isolate]"
 				>
 					{value}
 				</p>
@@ -102,12 +102,15 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 					variant="outline"
 					size="sm"
 					onClick={() => void copyText()}
-					className="shrink-0 gap-1.5 rounded-[10px]"
+					className="shrink-0 gap-1.5 rounded-[10px] max-md:min-h-11"
 				>
 					{copied ? (
-						<Check className="size-4 text-emerald-500" />
+						<Check
+							aria-hidden="true"
+							className="size-4 text-emerald-700 dark:text-emerald-400"
+						/>
 					) : (
-						<Copy className="size-4" />
+						<Copy aria-hidden="true" className="size-4" />
 					)}
 					{copied ? t("copied") : t("copy")}
 				</Button>
@@ -117,7 +120,8 @@ const QRCopyPanel = ({ value, size, label, onSwipe }: QRCopyPanelProps) => {
 };
 
 export const QRCodeDialog: FC = () => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const QRcodeLinks = useDashboard((state) => state.QRcodeLinks);
 	const qrCodeUsername = useDashboard((state) => state.qrCodeUsername);
 	const setQRCode = useDashboard((state) => state.setQRCode);
@@ -173,14 +177,16 @@ export const QRCodeDialog: FC = () => {
 					onClick={() => stepConfig(-1)}
 					className="rounded-[12px] max-md:size-11"
 				>
-					<ChevronLeft className="rtl:rotate-180" />
+					<ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
 				</Button>
 				<div className="min-w-0 text-center">
 					<p className="truncate text-sm font-semibold text-panel-text">
 						{activeConfig.label}
 					</p>
-					<p className="text-xs font-mono tabular-nums text-panel-text-muted">
-						{activeIndex + 1} / {configItems.length}
+					<p className="text-xs rb-tabular tabular-nums text-panel-text-muted">
+						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+							{activeIndex + 1} / {configItems.length}
+						</span>
 					</p>
 				</div>
 				<Button
@@ -191,7 +197,7 @@ export const QRCodeDialog: FC = () => {
 					onClick={() => stepConfig(1)}
 					className="rounded-[12px] max-md:size-11"
 				>
-					<ChevronRight className="rtl:rotate-180" />
+					<ChevronRight aria-hidden="true" className="rtl:rotate-180" />
 				</Button>
 			</div>
 			<QRCopyPanel
@@ -214,8 +220,8 @@ export const QRCodeDialog: FC = () => {
 	const renderBody = () => {
 		if (hasSubscription && configItems.length > 0) {
 			return (
-				<Tabs defaultValue="subscription" className="w-full">
-					<TabsList className="w-full">
+				<Tabs dir={isRTL ? "rtl" : "ltr"} defaultValue="subscription" className="w-full">
+					<TabsList className="w-full rounded-[12px]">
 						<TabsTrigger value="subscription">
 							{t("userDialog.links.subscription")}
 						</TabsTrigger>
@@ -248,15 +254,17 @@ export const QRCodeDialog: FC = () => {
 				if (!open) onClose();
 			}}
 		>
-			<DialogContent className="max-h-[min(560px,calc(100dvh-10rem))] gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-md">
+			<DialogContent
+				dir={isRTL ? "rtl" : "ltr"}
+				className="flex max-h-[min(560px,calc(100dvh-4rem))] flex-col gap-0 overflow-hidden rounded-[20px] p-0 sm:max-w-md"
+			>
 				<DialogHeader className="border-b border-panel-border px-6 py-4 pe-12 text-start sm:text-start">
 					<DialogTitle>{t("usersTable.qrCode")}</DialogTitle>
 					{qrCodeUsername && (
-						<DialogDescription
-							dir="ltr"
-							className="truncate text-start [unicode-bidi:isolate]"
-						>
-							{qrCodeUsername}
+						<DialogDescription className="truncate text-start">
+							<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+								{qrCodeUsername}
+							</span>
 						</DialogDescription>
 					)}
 				</DialogHeader>

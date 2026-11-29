@@ -19,7 +19,8 @@ type UserActionDialogProps = {
 };
 
 export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const resetUsageUser = useDashboard((state) => state.resetUsageUser);
 	const revokeSubscriptionUser = useDashboard(
 		(state) => state.revokeSubscriptionUser,
@@ -67,11 +68,14 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 				if (!open && !loading) onClose();
 			}}
 		>
-			<DialogContent className="mx-3 sm:max-w-md max-h-[calc(100dvh-2rem)] flex flex-col gap-0 overflow-hidden p-0 rounded-[20px]">
+			<DialogContent
+				dir={isRTL ? "rtl" : "ltr"}
+				className="mx-3 sm:max-w-md max-h-[calc(100dvh-2rem)] flex flex-col gap-0 overflow-hidden p-0 rounded-[20px]"
+			>
 				<DialogHeader className="px-5 pt-6 pb-2 text-start">
 					<DialogTitle className="flex items-center gap-3">
 						<Icon color="blue">
-							<RefreshCw className="size-5" />
+							<RefreshCw aria-hidden="true" className="size-5" />
 						</Icon>
 						<span className="text-lg font-semibold text-panel-text">
 							{t(isRevoke ? "revokeUserSub.title" : "resetUserUsage.title")}

@@ -50,34 +50,40 @@ export const UserDialog: FC<UserDialogProps> = () => {
 					<DialogHeader className="flex-row items-center gap-3 border-b border-panel-border px-5 py-3.5 pe-12 text-start sm:text-start">
 						<div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-panel-accent text-white">
 							{dialog.isEditing ? (
-								<Pencil className="size-4" />
+								<Pencil aria-hidden="true" className="size-4" />
 							) : (
-								<UserPlus className="size-4" />
+								<UserPlus aria-hidden="true" className="size-4" />
 							)}
 						</div>
 						<div className="min-w-0">
-							<DialogTitle className="truncate text-base">
+							<DialogTitle className="truncate text-base text-start">
 								{dialog.title}
 							</DialogTitle>
 							{dialog.isEditing &&
 							dialog.hasPrivilegedRole &&
 							dialog.editingUser?.admin_username ? (
-								<DialogDescription className="truncate">
+								<DialogDescription className="truncate text-start">
 									{t("userDialog.createdBy")}:{" "}
-									{dialog.editingUser.admin_username}
+									<span
+										dir="ltr"
+										className="inline-block font-semibold [unicode-bidi:isolate]"
+									>
+										{dialog.editingUser.admin_username}
+									</span>
 								</DialogDescription>
 							) : null}
 						</div>
 					</DialogHeader>
 
 					<Tabs
+						dir={dialog.isRTL ? "rtl" : "ltr"}
 						value={dialog.tab}
 						onValueChange={dialog.handleTabChange}
 						className="flex min-h-0 flex-1 flex-col"
 					>
 						{dialog.isEditing ? (
 							<div className="border-b border-panel-border px-5 pt-2.5 pb-2.5">
-								<TabsList className="w-full">
+								<TabsList className="w-full rounded-[12px]">
 									<TabsTrigger value="details">{t("details")}</TabsTrigger>
 									{dialog.canViewTraffic ? (
 										<TabsTrigger value="usage">
@@ -216,7 +222,10 @@ export const UserDialog: FC<UserDialogProps> = () => {
 										disabled={dialog.disabled}
 										className="rounded-[10px] max-md:size-11"
 									>
-										<Trash2 className="text-destructive" />
+										<Trash2
+											aria-hidden="true"
+											className="text-red-700 dark:text-red-400"
+										/>
 									</Button>
 								</DeleteConfirmDialog>
 							) : null}
@@ -224,10 +233,11 @@ export const UserDialog: FC<UserDialogProps> = () => {
 								<Button
 									variant="ghost"
 									size="sm"
+									disabled={dialog.disabled}
 									onClick={dialog.handleResetUsage}
 									className="rounded-[10px] max-md:min-h-11"
 								>
-									<RotateCcw />
+									<RotateCcw aria-hidden="true" />
 									{t("userDialog.resetUsage")}
 								</Button>
 							) : null}
@@ -235,10 +245,11 @@ export const UserDialog: FC<UserDialogProps> = () => {
 								<Button
 									variant="ghost"
 									size="sm"
+									disabled={dialog.disabled}
 									onClick={dialog.handleRevokeSubscription}
 									className="rounded-[10px] max-md:min-h-11"
 								>
-									<Ban />
+									<Ban aria-hidden="true" />
 									{t("userDialog.revokeSubscription")}
 								</Button>
 							) : null}
@@ -253,7 +264,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 						>
 							{dialog.submitStatus === "success" ? (
 								<>
-									<Check />
+									<Check aria-hidden="true" />
 									{t("userDialog.submitSuccess")}
 								</>
 							) : dialog.isEditing ? (

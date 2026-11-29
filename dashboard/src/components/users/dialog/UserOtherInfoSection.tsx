@@ -37,10 +37,14 @@ export const UserOtherInfoSection: FC<UserOtherInfoSectionProps> = ({
 			onOpenChange={onOpenChange}
 			className="flex flex-col gap-3 sm:col-span-2"
 		>
-			<CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium text-panel-text">
-				{t("otherInfo.title")}
+			<CollapsibleTrigger className="flex min-h-9 max-md:min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] px-1 text-start text-sm font-medium text-panel-text select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent">
+				<span>{t("otherInfo.title")}</span>
 				<ChevronDown
-					className={cn("size-4 transition-transform", open && "rotate-180")}
+					aria-hidden="true"
+					className={cn(
+						"size-4 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+						open && "rotate-180",
+					)}
 				/>
 			</CollapsibleTrigger>
 			<CollapsibleContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">

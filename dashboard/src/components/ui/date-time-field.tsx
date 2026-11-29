@@ -35,7 +35,8 @@ export const DateTimeField: FC<DateTimeFieldProps> = ({
 	minDate,
 	quickSelects,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const [open, setOpen] = useState(false);
 	const selected = value ? dayjs(value) : null;
 	const [month, setMonth] = useState(() => (selected ?? dayjs()).startOf("month"));
@@ -53,10 +54,8 @@ export const DateTimeField: FC<DateTimeFieldProps> = ({
 	const minDay = minDate ? dayjs(minDate).startOf("day") : null;
 	const isBeforeMin = (date: dayjs.Dayjs) => Boolean(minDay && date.startOf("day").isBefore(minDay));
 	const today = dayjs();
-	const cells: Array<number | null> = [
-		...Array.from({ length: month.day() }, () => null),
-		...Array.from({ length: month.daysInMonth() }, (_, index) => index + 1),
-	];
+	const leadingBlanks = Array.from({ length: month.day() }, (_, idx) => `blank-${idx + 1}`);
+	const days = Array.from({ length: month.daysInMonth() }, (_, idx) => idx + 1);
 	const weekdays = Array.from({ length: 7 }, (_, index) => dayjs().startOf("week").add(index, "day").format("dd"));
 
 	const pickDay = (day: number) => {
@@ -77,21 +76,28 @@ export const DateTimeField: FC<DateTimeFieldProps> = ({
 					id={id}
 					type="button"
 					disabled={disabled}
-					className="flex h-9 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-start text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex h-9 max-md:min-h-11 w-full min-w-0 touch-manipulation items-center gap-2 rounded-md border border-input bg-transparent px-3 text-start text-sm max-md:text-base shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
 				>
-					<CalendarIcon className="size-4 shrink-0 text-muted-foreground" />
-					<span dir="ltr" className={cn("truncate", !selected && "text-muted-foreground")}>
-						{selected ? selected.format("YYYY/MM/DD HH:mm") : placeholder}
+					<CalendarIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+					<span className={cn("truncate text-start", !selected && "text-muted-foreground")}>
+						{selected ? (
+							<span dir="ltr" className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]">
+								{selected.format("YYYY/MM/DD HH:mm")}
+							</span>
+						) : (
+							placeholder
+						)}
 					</span>
 				</button>
 			</PopoverTrigger>
 			<PopoverContent
+				dir={isRTL ? "rtl" : "ltr"}
 				side="bottom"
 				align="start"
 				sideOffset={6}
 				avoidCollisions
 				collisionPadding={12}
-				className="max-h-[var(--radix-popover-content-available-height)] w-[17rem] overflow-y-auto p-3"
+				className="max-h-[var(--radix-popover-content-available-height)] w-[17rem] max-w-[calc(100vw-24px)] overflow-y-auto rounded-[16px] p-3"
 			>
 				<div className="flex flex-col gap-3">
 					<div className="flex gap-1.5 [&>button]:flex-1 [&>button]:px-1.5">
@@ -135,8 +141,10 @@ export const DateTimeField: FC<DateTimeFieldProps> = ({
 								{name}
 							</span>
 						))}
-						{cells.map((day, index) => {
-							if (day === null) return <span key={`blank-${index}`} />;
+						{leadingBlanks.map((blankKey) => (
+							<span key={blankKey} />
+						))}
+						{days.map((day) => {
 							const date = month.date(day);
 							const isSelected = selected ? selected.isSame(date, "day") : false;
 							const isToday = today.isSame(date, "day");
@@ -189,15 +197,15 @@ export const DateTimeField: FC<DateTimeFieldProps> = ({
 						</div>
 					</div>
 
-					<div className="flex items-center justify-between">
+					<div className="flex items-center justify-between gap-2">
 						<button
 							type="button"
 							onClick={() => onChange(null)}
-							className={buttonVariants({ variant: "ghost", size: "sm" })}
+							className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "rounded-[10px] max-md:min-h-11")}
 						>
 							{t("clear")}
 						</button>
-						<button type="button" onClick={() => setOpen(false)} className={buttonVariants({ size: "sm" })}>
+						<button type="button" onClick={() => setOpen(false)} className={cn(buttonVariants({ size: "sm" }), "rounded-[10px] max-md:min-h-11")}>
 							{t("dateTimePicker.done")}
 						</button>
 					</div>

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { z } from "zod";
 import { gigabytesToBytes, parseDecimalInput } from "./userDialog.helpers";
 
@@ -6,13 +7,12 @@ const CREDENTIAL_KEY_REGEX =
 const ALLOWED_FLOWS = ["", "xtls-rprx-vision", "xtls-rprx-vision-udp443"];
 const USERNAME_REGEX = /^[A-Za-z0-9._@-]{3,32}$/;
 
-export const buildUserDialogSchema = (isEditing: boolean) => {
+export const buildUserDialogSchema = (isEditing: boolean, t: TFunction) => {
 	const baseSchema = {
 		username: isEditing
 			? z.string().min(1)
 			: z.string().regex(USERNAME_REGEX, {
-					message:
-						"Username only can be 3 to 32 characters and contain a-z, A-Z, 0-9, underscores, hyphens, dots, or @.",
+					message: t("userDialog.validation.username"),
 				}),
 		flow: z
 			.string()
@@ -22,7 +22,7 @@ export const buildUserDialogSchema = (isEditing: boolean) => {
 			)
 			.refine(
 				(val) => val === null || ALLOWED_FLOWS.includes(val),
-				"Unsupported flow",
+				t("userDialog.validation.unsupportedFlow"),
 			),
 		service_id: z
 			.union([z.string(), z.number()])
@@ -41,7 +41,7 @@ export const buildUserDialogSchema = (isEditing: boolean) => {
 				if (!Number.isFinite(parsed) || parsed < 0) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,
-						message: "Enter a valid non-negative data limit.",
+						message: t("userDialog.validation.invalidDataLimit"),
 					});
 					return z.NEVER;
 				}
@@ -76,7 +76,7 @@ export const buildUserDialogSchema = (isEditing: boolean) => {
 				if (!Number.isFinite(parsed) || parsed < 0) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,
-						message: "Enter a valid non-negative data limit.",
+						message: t("userDialog.validation.invalidDataLimit"),
 					});
 					return z.NEVER;
 				}
@@ -125,10 +125,19 @@ export const buildUserDialogSchema = (isEditing: boolean) => {
 			z.object({ status: z.literal("expired"), ...baseSchema }),
 			z.object({
 				status: z.literal("on_hold"),
-				on_hold_expire_duration: z.coerce
-					.number()
-					.min(0.1, "Required")
-					.transform((days) => days * (24 * 60 * 60)),
+				on_hold_expire_duration: z
+					.union([z.string(), z.number(), z.null()])
+					.transform((value, ctx) => {
+						const parsed = parseDecimalInput(value);
+						if (parsed === null || !Number.isFinite(parsed) || parsed < 0.1) {
+							ctx.addIssue({
+								code: z.ZodIssueCode.custom,
+								message: t("userDialog.validation.onHoldDurationRequired"),
+							});
+							return z.NEVER;
+						}
+						return parsed * (24 * 60 * 60);
+					}),
 				...baseSchema,
 			}),
 		])
@@ -139,7 +148,7 @@ export const buildUserDialogSchema = (isEditing: boolean) => {
 				ctx.addIssue({
 					code: z.ZodIssueCode.custom,
 					path: ["credential_key"],
-					message: "Credential key is required when manual entry is enabled.",
+					message: t("userDialog.validation.credentialKeyRequired"),
 				});
 				return;
 			}
@@ -147,8 +156,7 @@ export const buildUserDialogSchema = (isEditing: boolean) => {
 				ctx.addIssue({
 					code: z.ZodIssueCode.custom,
 					path: ["credential_key"],
-					message:
-						"Credential key must be a 32-character hexadecimal string or UUID.",
+					message: t("userDialog.validation.credentialKeyInvalid"),
 				});
 			}
 		});

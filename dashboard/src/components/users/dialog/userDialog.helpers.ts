@@ -73,12 +73,13 @@ export const getDefaultUserFormValues = (): FormType => ({
 	tags: [],
 });
 
-const normalizeDecimalText = (value: string) =>
+export const normalizeDigits = (value: string): string =>
 	value
 		.replace(/[۰-۹]/g, (digit) => String(PERSIAN_DIGITS.indexOf(digit)))
-		.replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)))
-		.replace(/[٫٬,]/g, ".")
-		.trim();
+		.replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)));
+
+const normalizeDecimalText = (value: string) =>
+	normalizeDigits(value).replace(/[٫٬,]/g, ".").trim();
 
 export const parseDecimalInput = (value: unknown): number | null => {
 	if (value === null || typeof value === "undefined") return null;
@@ -103,7 +104,7 @@ export const convertDaysToSecondsFromNow = (days: number): number =>
 	dayjs().add(days, "day").endOf("day").utc().unix();
 
 export const isDecimalDraft = (raw: string): boolean =>
-	/^[0-9]*\.?[0-9]*$/.test(raw);
+	/^[0-9]*\.?[0-9]*$/.test(normalizeDigits(raw));
 
 export const formatUserDialogLink = (link?: string | null): string => {
 	if (!link) return "";

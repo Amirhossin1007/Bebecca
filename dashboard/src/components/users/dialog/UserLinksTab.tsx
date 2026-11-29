@@ -42,7 +42,7 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 					subscriptionLinks.map((item) => (
 						<div
 							key={item.key}
-							className="flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-elevated/40 px-3 py-2"
+							className="flex items-center justify-between gap-2 rounded-[14px] border border-panel-border bg-panel-elevated/40 px-3 py-2"
 						>
 							<div className="flex min-w-0 items-center gap-2">
 								<span className="truncate text-sm text-panel-text">
@@ -64,9 +64,12 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 									className="rounded-[10px] max-md:size-11"
 								>
 									{copiedKey === item.key ? (
-										<Check className="text-emerald-500" />
+										<Check
+											aria-hidden="true"
+											className="text-emerald-700 dark:text-emerald-400"
+										/>
 									) : (
-										<Copy />
+										<Copy aria-hidden="true" />
 									)}
 								</Button>
 								<Button
@@ -77,7 +80,7 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 									onClick={() => onOpenQr([], item.url)}
 									className="rounded-[10px] max-md:size-11"
 								>
-									<QrCode />
+									<QrCode aria-hidden="true" />
 								</Button>
 							</div>
 						</div>
@@ -95,12 +98,15 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 							variant="outline"
 							size="sm"
 							onClick={() => onCopy("all", configLinksText)}
-							className="rounded-[12px]"
+							className="rounded-[12px] max-md:min-h-11"
 						>
 							{copiedKey === "all" ? (
-								<Check className="text-emerald-500" />
+								<Check
+									aria-hidden="true"
+									className="text-emerald-700 dark:text-emerald-400"
+								/>
 							) : (
-								<Copy />
+								<Copy aria-hidden="true" />
 							)}
 							{copiedKey === "all"
 								? t("copied")
@@ -116,13 +122,15 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 					configItems.map((item, index) => (
 						<div
 							key={`${item.link}-${index}`}
-							className="flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-elevated/40 px-3 py-2"
+							className="flex items-center justify-between gap-2 rounded-[14px] border border-panel-border bg-panel-elevated/40 px-3 py-2"
 						>
-							<span
-								dir="ltr"
-								className="min-w-0 flex-1 truncate text-start text-sm text-panel-text [unicode-bidi:isolate]"
-							>
-								{item.label}
+							<span className="min-w-0 flex-1 truncate text-start text-sm text-panel-text">
+								<span
+									dir="ltr"
+									className="inline-block max-w-full truncate [unicode-bidi:isolate]"
+								>
+									{item.label}
+								</span>
 							</span>
 							<div className="flex shrink-0 items-center gap-0.5">
 								<Button
@@ -136,9 +144,12 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 									className="rounded-[10px] max-md:size-11"
 								>
 									{copiedKey === `config-${index}` ? (
-										<Check className="text-emerald-500" />
+										<Check
+											aria-hidden="true"
+											className="text-emerald-700 dark:text-emerald-400"
+										/>
 									) : (
-										<Copy />
+										<Copy aria-hidden="true" />
 									)}
 								</Button>
 								<Button
@@ -149,7 +160,7 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 									onClick={() => onOpenQr([item.link], null)}
 									className="rounded-[10px] max-md:size-11"
 								>
-									<QrCode />
+									<QrCode aria-hidden="true" />
 								</Button>
 							</div>
 						</div>

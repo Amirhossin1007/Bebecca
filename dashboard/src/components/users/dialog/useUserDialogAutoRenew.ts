@@ -81,6 +81,7 @@ export const useUserDialogAutoRenew = ({
 	};
 
 	const startRuleDraft = (index: number | null) => {
+		setError(null);
 		const rule = index === null ? null : (autoRenewRules[index] ?? null);
 		setAutoRenewOpen(true);
 		scrollBodyToEnd();
@@ -112,7 +113,7 @@ export const useUserDialogAutoRenew = ({
 		const parsedDays =
 			ruleDraft.days.trim() === ""
 				? null
-				: Number.parseFloat(ruleDraft.days.trim());
+				: parseDecimalInput(ruleDraft.days.trim());
 		if (
 			parsedDays !== null &&
 			(!Number.isFinite(parsedDays) ||

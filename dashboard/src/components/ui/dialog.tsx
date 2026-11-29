@@ -92,7 +92,7 @@ function EntityPageBackLink({ section }: { section: EntityPageSection }) {
       <button
         type="button"
         data-slot="entity-page-back"
-        className="inline-flex w-fit items-center gap-1.5 rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+        className="inline-flex w-fit touch-manipulation items-center gap-1.5 rounded-sm text-sm text-muted-foreground transition-colors min-[769px]:hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" />
         {t(`entityPages.${section}`, ENTITY_PAGE_LABELS[section])}
@@ -117,7 +117,7 @@ function EntityPageBody({
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="truncate text-xl font-semibold text-panel-text">{page.title}</h2>
           {page.subtitle ? (
-            <p className="truncate font-mono text-sm text-panel-text-secondary">{page.subtitle}</p>
+            <p className="truncate text-sm rb-tabular tabular-nums text-panel-text-secondary">{page.subtitle}</p>
           ) : null}
         </div>
         {page.status}
@@ -186,7 +186,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 end-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-3.5 end-3.5 flex size-8 touch-manipulation items-center justify-center rounded-lg opacity-70 ring-offset-background transition-opacity min-[769px]:hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground max-md:top-2 max-md:end-2 max-md:size-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Close</span>

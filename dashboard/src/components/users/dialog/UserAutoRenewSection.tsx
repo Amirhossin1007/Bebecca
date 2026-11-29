@@ -47,14 +47,17 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 			onOpenChange={onOpenChange}
 			className="flex flex-col gap-3 sm:col-span-2"
 		>
-			<CollapsibleTrigger className="flex items-center gap-2 text-sm font-medium text-panel-text">
-				{t("autoRenew.title")}
+			<CollapsibleTrigger className="flex min-h-9 max-md:min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] px-1 text-start text-sm font-medium text-panel-text select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent">
+				<span>{t("autoRenew.title")}</span>
 				{rules.length > 0 ? (
-					<Badge variant="secondary">{rules.length}</Badge>
+					<Badge variant="secondary" className="rb-tabular tabular-nums">
+						{rules.length}
+					</Badge>
 				) : null}
 				<ChevronDown
+					aria-hidden="true"
 					className={cn(
-						"size-4 transition-transform",
+						"size-4 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
 						open && "rotate-180",
 					)}
 				/>
@@ -67,11 +70,15 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 					const dayText = deriveDaysFromSeconds(rule.expire);
 					return (
 						<div key={rule.id} className="flex flex-col gap-1">
-							<div className="flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-elevated/40 px-3 py-2 text-sm">
-								<span className="font-mono tabular-nums text-panel-text">
-									{rule.dataLimit !== null && rule.dataLimit !== undefined
-										? `${rule.dataLimit} ${dataUnit}`
-										: t("userDialog.autoRenewUnlimited")}{" "}
+							<div className="flex items-center justify-between gap-2 rounded-[14px] border border-panel-border bg-panel-elevated/40 px-3 py-2 text-sm">
+								<span className="text-start rb-tabular tabular-nums text-panel-text">
+									{rule.dataLimit !== null && rule.dataLimit !== undefined ? (
+										<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+											{rule.dataLimit} {dataUnit}
+										</span>
+									) : (
+										t("userDialog.autoRenewUnlimited")
+									)}{" "}
 									·{" "}
 									{dayText !== null
 										? `${dayText} ${daysUnit}`
@@ -86,7 +93,7 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 										onClick={() => onStartRuleDraft(idx)}
 										className="rounded-[10px] max-md:size-11"
 									>
-										<Pencil />
+										<Pencil aria-hidden="true" />
 									</Button>
 									<Button
 										variant="ghost"
@@ -94,9 +101,9 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 										aria-label={t("delete")}
 										disabled={disabled}
 										onClick={() => onDeleteRule(idx)}
-										className="rounded-[10px] text-destructive max-md:size-11"
+										className="rounded-[10px] text-red-700 dark:text-red-400 max-md:size-11"
 									>
-										<Trash2 />
+										<Trash2 aria-hidden="true" />
 									</Button>
 								</div>
 							</div>
@@ -110,7 +117,7 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 				})}
 
 				{ruleDraft ? (
-					<div className="grid grid-cols-1 gap-3 rounded-xl border border-panel-border bg-panel-elevated/30 p-3 sm:grid-cols-2">
+					<div className="grid grid-cols-1 gap-3 rounded-[14px] border border-panel-border bg-panel-elevated/30 p-3 sm:grid-cols-2">
 						<FormField label={t("userDialog.autoRenewDataLimit")}>
 							<UnitInput
 								value={ruleDraft.data}
@@ -151,7 +158,7 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 									)
 								}
 								className={cn(
-									"rounded-[12px]",
+									"rounded-[12px] max-md:min-h-11",
 									ruleDraft.addRemaining &&
 										"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
 								)}
@@ -174,7 +181,7 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 									)
 								}
 								className={cn(
-									"rounded-[12px]",
+									"rounded-[12px] max-md:min-h-11",
 									ruleDraft.fireOnEither &&
 										"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
 								)}
@@ -209,7 +216,7 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 						onClick={() => onStartRuleDraft(null)}
 						className="self-start rounded-[12px] max-md:min-h-11"
 					>
-						<Plus />
+						<Plus aria-hidden="true" />
 						{t("add")}
 					</Button>
 				)}

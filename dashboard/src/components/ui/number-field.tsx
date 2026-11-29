@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
-import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FC, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "lib/cn";
 
 type NumberFieldProps = {
@@ -48,7 +48,7 @@ export const NumberField: FC<NumberFieldProps> = ({
 	const latest = useRef({ value, onChange, step, min, max, disabled });
 	latest.current = { value, onChange, step, min, max, disabled };
 
-	const stepBy = (direction: 1 | -1) => {
+	const stepBy = useCallback((direction: 1 | -1) => {
 		const current = latest.current;
 		if (current.disabled) return;
 		const parsed = Number.parseFloat(current.value);
@@ -60,7 +60,7 @@ export const NumberField: FC<NumberFieldProps> = ({
 		if (next < current.min) next = current.min;
 		if (current.max !== undefined && next > current.max) next = current.max;
 		current.onChange(String(next));
-	};
+	}, []);
 
 	useEffect(() => {
 		const element = inputRef.current;
@@ -76,12 +76,12 @@ export const NumberField: FC<NumberFieldProps> = ({
 		};
 		element.addEventListener("wheel", onWheel, { passive: false });
 		return () => element.removeEventListener("wheel", onWheel);
-	}, []);
+	}, [stepBy]);
 
 	return (
 		<div
 			className={cn(
-				"flex h-9 w-full min-w-0 items-stretch overflow-hidden rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
+				"flex h-9 max-md:min-h-11 w-full min-w-0 items-stretch overflow-hidden rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
 				invalid && "border-destructive",
 				disabled && "opacity-50",
 			)}
@@ -103,7 +103,7 @@ export const NumberField: FC<NumberFieldProps> = ({
 					event.preventDefault();
 					stepBy(event.key === "ArrowUp" ? 1 : -1);
 				}}
-				className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+				className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed max-md:text-base rb-tabular tabular-nums"
 			/>
 			{doneLabel && focused && !disabled ? (
 				<button
@@ -113,7 +113,7 @@ export const NumberField: FC<NumberFieldProps> = ({
 					title={doneLabel}
 					onPointerDown={(event) => event.preventDefault()}
 					onClick={() => inputRef.current?.blur()}
-					className="flex w-8 shrink-0 items-center justify-center text-primary transition-colors hover:bg-whiteAlpha-100"
+					className="flex w-8 max-md:w-10 shrink-0 touch-manipulation items-center justify-center text-primary transition-colors min-[769px]:hover:bg-panel-elevated"
 				>
 					<Check className="size-4" />
 				</button>
@@ -123,14 +123,14 @@ export const NumberField: FC<NumberFieldProps> = ({
 					{unit}
 				</span>
 			) : null)}
-			<div className="flex w-6 shrink-0 flex-col border-s border-input">
+			<div className="flex w-7 max-md:w-9 shrink-0 flex-col border-s border-input">
 				<button
 					type="button"
 					tabIndex={-1}
 					aria-hidden="true"
 					disabled={disabled}
 					onClick={() => stepBy(1)}
-					className="flex flex-1 items-center justify-center text-muted-foreground transition-colors hover:bg-whiteAlpha-100 hover:text-panel-text disabled:pointer-events-none"
+					className="flex flex-1 touch-manipulation items-center justify-center text-muted-foreground transition-colors min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text disabled:pointer-events-none"
 				>
 					<ChevronUp className="size-3" />
 				</button>
@@ -140,7 +140,7 @@ export const NumberField: FC<NumberFieldProps> = ({
 					aria-hidden="true"
 					disabled={disabled}
 					onClick={() => stepBy(-1)}
-					className="flex flex-1 items-center justify-center border-t border-input text-muted-foreground transition-colors hover:bg-whiteAlpha-100 hover:text-panel-text disabled:pointer-events-none"
+					className="flex flex-1 touch-manipulation items-center justify-center border-t border-input text-muted-foreground transition-colors min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text disabled:pointer-events-none"
 				>
 					<ChevronDown className="size-3" />
 				</button>

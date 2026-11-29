@@ -1,5 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "components/ui/sonner";
+import { getApiErrorMessage } from "components/users/apiError";
 import { useDashboard } from "contexts/DashboardContext";
 import { useServicesStore } from "contexts/ServicesContext";
 import useGetUser from "hooks/useGetUser";
@@ -95,7 +96,10 @@ export const useUserDialogForm = () => {
 		);
 	};
 
-	const formSchema = useMemo(() => buildUserDialogSchema(isEditing), [isEditing]);
+	const formSchema = useMemo(
+		() => buildUserDialogSchema(isEditing, t),
+		[isEditing, t],
+	);
 	const { data: knownUserTags = [] } = useTags("user");
 	const invalidateLabels = useInvalidateLabels();
 
@@ -295,6 +299,7 @@ export const useUserDialogForm = () => {
 
 	const onClose = () => {
 		clearSubmitTimers();
+		setError(null);
 		onCreateUser(false);
 		onEditingUser(null);
 	};
@@ -338,6 +343,7 @@ export const useUserDialogForm = () => {
 		};
 
 		if (
+			!isEditing &&
 			usersLimit &&
 			usersLimit > 0 &&
 			activeUsersCount !== null &&
@@ -456,6 +462,7 @@ export const useUserDialogForm = () => {
 	const handleDeleteUser = async () => {
 		if (!canDeleteUsersVisible || !editingUser) return;
 		setDeleteLoading(true);
+		setError(null);
 		try {
 			await deleteUser(editingUser as unknown as UserListItem);
 			toast.success(
@@ -463,6 +470,10 @@ export const useUserDialogForm = () => {
 				{ duration: 3000 },
 			);
 			onClose();
+		} catch (err) {
+			const message = getApiErrorMessage(err, t("error"));
+			setError(message);
+			toast.error(message, { duration: 3000 });
 		} finally {
 			setDeleteLoading(false);
 		}

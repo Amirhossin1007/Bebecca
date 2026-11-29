@@ -1,5 +1,4 @@
 import { Alert, AlertDescription } from "components/ui/alert";
-import { Badge } from "components/ui/badge";
 import { Button } from "components/ui/button";
 import { DataSizeField } from "components/ui/data-size-field";
 import { DateTimeField } from "components/ui/date-time-field";
@@ -16,6 +15,7 @@ import {
 	SelectValue,
 } from "components/ui/select";
 import { Switch } from "components/ui/switch";
+import { UserStatusLabel } from "components/users/table/UserTableCells";
 import { resetStrategy } from "constants/UserSettings";
 import dayjs from "dayjs";
 import { cn } from "lib/cn";
@@ -29,7 +29,11 @@ import { addQuickExpiry } from "utils/expiry";
 import { UnitInput } from "./UnitInput";
 import { UserAutoRenewSection } from "./UserAutoRenewSection";
 import { UserOtherInfoSection } from "./UserOtherInfoSection";
-import { isDecimalDraft, ON_HOLD_QUICK_DAYS } from "./userDialog.helpers";
+import {
+	isDecimalDraft,
+	ON_HOLD_QUICK_DAYS,
+	parseDecimalInput,
+} from "./userDialog.helpers";
 import type { AutoRenewRule, FormType, RuleDraft } from "./userDialog.types";
 
 type QuickExpiryOption = {
@@ -170,32 +174,37 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 				label={t("username")}
 				htmlFor="user-username"
 				error={errors.username?.message}
-				description={`${usernameValue?.length ?? 0}/32`}
+				description={
+					<span dir="ltr" className="rb-tabular tabular-nums [unicode-bidi:isolate]">
+						{usernameValue?.length ?? 0}/32
+					</span>
+				}
 				className={cn(!isEditing && "sm:col-span-2")}
 			>
-				<div className="relative">
+				<div className="flex items-center gap-1.5">
 					<Input
 						id="user-username"
-						dir={isRTL ? "rtl" : "ltr"}
+						dir="ltr"
 						disabled={disabled || isEditing}
 						aria-invalid={!!errors.username || undefined}
-						className={cn(!isEditing && "pe-10")}
+						className={cn("min-w-0 flex-1", isRTL && "text-right")}
 						{...form.register("username")}
 					/>
 					{!isEditing ? (
 						<Button
-							variant="ghost"
-							size="icon-sm"
+							type="button"
+							variant="outline"
+							size="icon"
 							aria-label={t("userDialog.generateUsername")}
 							title={t("userDialog.generateUsername")}
 							disabled={disabled || randomUsernameLoading}
 							onClick={onGenerateUsername}
-							className="absolute inset-y-0.5 end-0.5 rounded-[10px]"
+							className="size-9 shrink-0 rounded-[12px] max-md:size-11"
 						>
 							{randomUsernameLoading ? (
-								<LoaderCircle className="size-4 animate-spin" />
+								<LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
 							) : (
-								<Sparkles className="size-4" />
+								<Sparkles aria-hidden="true" className="size-4" />
 							)}
 						</Button>
 					) : null}
@@ -204,8 +213,8 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 
 			{isEditing ? (
 				<FormField label={t("status")}>
-					<div className="flex h-9 items-center justify-between rounded-md border border-panel-border px-3">
-						<Badge variant="outline">{t(`status.${userStatus}`)}</Badge>
+					<div className="flex h-9 max-md:min-h-11 items-center justify-between rounded-md border border-panel-border px-3">
+						<UserStatusLabel status={userStatus} />
 						<Controller
 							name="status"
 							control={form.control}
@@ -230,11 +239,20 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 				render={({ field }) => (
 					<FormField
 						label={t("userDialog.dataLimit")}
+						htmlFor="user-data-limit"
 						className={cn(!ipLimitEditable && "sm:col-span-2")}
 						description={
-							remainingDataInfo
-								? `${t("userDialog.remainingDataLabel")}: ${remainingDataInfo}`
-								: undefined
+							remainingDataInfo ? (
+								<span className="inline-flex items-center gap-1">
+									<span>{t("userDialog.remainingDataLabel")}:</span>
+									<span
+										dir="ltr"
+										className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+									>
+										{remainingDataInfo}
+									</span>
+								</span>
+							) : undefined
 						}
 						error={errors.data_limit?.message}
 					>
@@ -264,6 +282,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 					render={({ field }) => (
 						<FormField
 							label={t("userDialog.ipLimitLabel")}
+							htmlFor="user-ip-limit"
 							error={errors.ip_limit?.message}
 						>
 							<NumberField
@@ -283,8 +302,8 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 										field.onChange(null);
 										return;
 									}
-									const parsed = Number(trimmed);
-									if (Number.isNaN(parsed)) return;
+									const parsed = parseDecimalInput(trimmed);
+									if (parsed === null || Number.isNaN(parsed)) return;
 									field.onChange(parsed < 0 ? 0 : Math.floor(parsed));
 								}}
 							/>
@@ -309,9 +328,9 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 										: ""
 								}
 								onChange={(raw) => {
-									const parsed = Number(raw.trim());
+									const parsed = parseDecimalInput(raw);
 									field.onChange(
-										Number.isFinite(parsed) && parsed > 0
+										parsed !== null && Number.isFinite(parsed) && parsed > 0
 											? Math.round(parsed * 100) / 100
 											: null,
 									);
@@ -354,8 +373,9 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 												return;
 											}
 											if (!isDecimalDraft(raw)) return;
-											const parsed = Number(raw);
-											if (Number.isNaN(parsed) || parsed < 0) return;
+											const parsed = parseDecimalInput(raw);
+											if (parsed === null || Number.isNaN(parsed) || parsed < 0)
+												return;
 											field.onChange(Math.round(parsed));
 										}}
 									/>
@@ -402,7 +422,10 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 												</p>
 											) : null}
 											{errors.expire?.message ? (
-												<p role="alert" className="mt-1 text-xs text-destructive">
+												<p
+													role="alert"
+													className="mt-1 text-xs text-red-700 dark:text-red-400"
+												>
 													{errors.expire.message}
 												</p>
 											) : null}
@@ -426,7 +449,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 					</Button>
 				</div>
 				{isOnHold ? (
-					<div className="grid grid-cols-6 gap-1 [&>button]:w-full [&>button]:px-0">
+					<div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6 [&>button]:w-full [&>button]:px-0">
 						{ON_HOLD_QUICK_DAYS.map((days) => (
 							<Button
 								key={days}
@@ -440,15 +463,17 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 										shouldValidate: true,
 									});
 								}}
-								className="rounded-[10px] font-mono tabular-nums max-md:min-h-11"
+								className="rounded-[12px] rb-tabular tabular-nums max-md:min-h-11"
 							>
-								{days}D
+								<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+									{days}D
+								</span>
 							</Button>
 						))}
 					</div>
 				) : null}
 				{isOnHold && errors.on_hold_expire_duration?.message ? (
-					<p role="alert" className="text-xs text-destructive">
+					<p role="alert" className="text-xs text-red-700 dark:text-red-400">
 						{errors.on_hold_expire_duration.message}
 					</p>
 				) : null}
@@ -475,6 +500,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 					}
 				>
 					<Select
+						dir={isRTL ? "rtl" : "ltr"}
 						value={selectedServiceId ? String(selectedServiceId) : ""}
 						onValueChange={(value) => onSelectServiceId(Number(value))}
 						disabled={serviceSelectionDisabled || servicesLoading}
@@ -482,6 +508,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 						<SelectTrigger
 							id="user-service"
 							aria-label={t("userDialog.selectServiceLabel")}
+							className="max-md:min-h-11 max-md:text-base"
 						>
 							<SelectValue placeholder={t("userDialog.selectService")} />
 						</SelectTrigger>
@@ -526,11 +553,15 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 							className={cn(!showServiceSelector && "sm:col-span-2")}
 						>
 							<Select
+								dir={isRTL ? "rtl" : "ltr"}
 								value={field.value}
 								onValueChange={field.onChange}
 								disabled={disabled || !canConfigurePeriodicUsageReset}
 							>
-								<SelectTrigger id="user-reset">
+								<SelectTrigger
+									id="user-reset"
+									className="max-md:min-h-11 max-md:text-base"
+								>
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
@@ -554,7 +585,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 						name="manual_key_entry"
 						control={form.control}
 						render={({ field }) => (
-							<label className="flex items-center justify-between gap-3 text-sm text-panel-text">
+							<label className="flex min-h-9 max-md:min-h-11 cursor-pointer touch-manipulation items-center justify-between gap-3 text-sm text-panel-text select-none">
 								<span>{t("userDialog.allowManualKeyEntry")}</span>
 								<Switch
 									checked={field.value}
@@ -578,7 +609,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 										placeholder="35e4e39c7d5c4f4b8b71558e4f37ff53"
 										maxLength={32}
 										dir="ltr"
-										className="font-mono"
+										className="rb-tabular tabular-nums"
 										value={field.value ?? ""}
 										disabled={disabled}
 										onChange={(event) => field.onChange(event.target.value)}
