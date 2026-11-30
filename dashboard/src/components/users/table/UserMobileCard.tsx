@@ -164,10 +164,10 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 					type="button"
 					aria-expanded={expanded}
 					onClick={() => onToggleExpand(user.username)}
-					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation items-center justify-between gap-2.5 rounded-[12px] px-1.5 py-2 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
+					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation flex-col justify-center gap-1.5 rounded-[12px] px-1.5 py-2 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
 				>
-					<div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-						<div className="flex max-w-full min-w-0 items-center gap-1.5">
+					<div className="flex w-full min-w-0 items-center justify-between gap-2">
+						<div className="flex min-w-0 flex-1 items-center gap-1.5">
 							<MobileUserOnlineDot user={user} />
 							<span
 								dir="ltr"
@@ -176,20 +176,27 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 								{formatUsernamePreview(user.username)}
 							</span>
 						</div>
-						<div className="flex max-w-full min-w-0 items-center gap-1.5">
-							<UserStatusLabel status={user.status} className="text-xs" />
+						<ChevronDown
+							aria-hidden="true"
+							className={cn(
+								"size-4 shrink-0 text-panel-text-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+								expanded && "rotate-180",
+							)}
+						/>
+					</div>
+
+					<div className="flex w-full min-w-0 items-center justify-between gap-2">
+						<div className="flex min-w-0 flex-1 items-center gap-1.5">
+							<UserStatusLabel status={user.status} className="shrink-0 text-xs" />
 							{user.service_name ? (
-								<span className="truncate text-xs text-panel-text-muted">
+								<span className="min-w-0 truncate text-xs text-panel-text-muted">
 									{" · "}
 									<AppleEmojiText>{user.service_name}</AppleEmojiText>
 								</span>
 							) : null}
 						</div>
-					</div>
-
-					<div className="flex shrink-0 items-center gap-2">
 						{canViewTraffic && (
-							<div className="w-[108px] shrink-0">
+							<div className="w-[104px] shrink-0">
 								<UserUsageBar
 									variant="compact"
 									used={user.used_traffic}
@@ -198,13 +205,6 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 								/>
 							</div>
 						)}
-						<ChevronDown
-							aria-hidden="true"
-							className={cn(
-								"size-4 shrink-0 text-panel-text-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-								expanded && "rotate-180",
-							)}
-						/>
 					</div>
 				</button>
 

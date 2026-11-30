@@ -228,16 +228,25 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					active={selection.usage}
 					onSelect={() => onSelect({ kind: "usage" })}
 				>
-					<div className="flex w-full items-center justify-between gap-2">
+					<span
+						className={cn(
+							"w-full truncate text-xs font-medium",
+							selection.usage
+								? "text-panel-accent"
+								: "text-panel-text-secondary",
+						)}
+					>
+						{usageLabel ?? t("usersTable.listUsage")}
+					</span>
+					<div className="flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
 						<span
+							dir="ltr"
 							className={cn(
-								"truncate text-xs font-medium",
-								selection.usage
-									? "text-panel-accent"
-									: "text-panel-text-secondary",
+								"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
+								selection.usage ? "text-panel-accent" : "text-panel-text",
 							)}
 						>
-							{usageLabel ?? t("usersTable.listUsage")}
+							{usage === null ? "—" : formatBytes(usage)}
 						</span>
 						{avgUsage ? (
 							<span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-panel-text-muted">
@@ -252,15 +261,6 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							</span>
 						) : null}
 					</div>
-					<span
-						dir="ltr"
-						className={cn(
-							"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
-							selection.usage ? "text-panel-accent" : "text-panel-text",
-						)}
-					>
-						{usage === null ? "—" : formatBytes(usage)}
-					</span>
 				</OverviewCellButton>
 			</div>
 

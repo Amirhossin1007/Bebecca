@@ -293,28 +293,15 @@ export const QRCodeDialog: FC = () => {
 								</Tabs>
 							) : null}
 
-							<div
-								aria-hidden={!showingConfigs}
-								className={cn(
-									"grid transition-[grid-template-rows,margin-bottom] duration-220 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-									showingConfigs
-										? "mb-4 grid-rows-[1fr]"
-										: "mb-0 grid-rows-[0fr] pointer-events-none",
-								)}
-							>
-								<div className="overflow-hidden">
-									<div
-										className={cn(
-											"flex items-center justify-between gap-2 rounded-[12px] border border-panel-border/75 bg-panel-elevated/35 p-1.5 transition-transform duration-220 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-											showingConfigs ? "translate-y-0" : "-translate-y-2",
-										)}
-									>
+							<div className="mb-4 flex min-h-[56px] items-center justify-between gap-2 rounded-[12px] border border-panel-border/75 bg-panel-elevated/35 p-1.5">
+								{showingConfigs && activeConfig ? (
+									<>
 										<Button
 											type="button"
 											variant="outline"
 											size="icon"
 											aria-label={t("a11y.previous")}
-											disabled={!showingConfigs || configItems.length < 2}
+											disabled={configItems.length < 2}
 											onClick={() => stepConfig(-1)}
 											className="size-8 shrink-0 rounded-[9px] border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 										>
@@ -323,11 +310,12 @@ export const QRCodeDialog: FC = () => {
 												className="size-4 rtl:rotate-180"
 											/>
 										</Button>
-										<div className="min-w-0 flex-1 text-center">
+										<div
+											key={`configs-${activeIndex}`}
+											className="min-w-0 flex-1 text-center animate-in fade-in-0 duration-150"
+										>
 											<p className="truncate text-[13px] font-semibold text-panel-text">
-												{activeConfig ? (
-													<AppleEmojiText>{activeConfig.label}</AppleEmojiText>
-												) : null}
+												<AppleEmojiText>{activeConfig.label}</AppleEmojiText>
 											</p>
 											{configItems.length > 0 ? (
 												<p className="text-[11px] text-panel-text-muted rb-tabular tabular-nums">
@@ -345,7 +333,7 @@ export const QRCodeDialog: FC = () => {
 											variant="outline"
 											size="icon"
 											aria-label={t("a11y.next")}
-											disabled={!showingConfigs || configItems.length < 2}
+											disabled={configItems.length < 2}
 											onClick={() => stepConfig(1)}
 											className="size-8 shrink-0 rounded-[9px] border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 										>
@@ -354,8 +342,20 @@ export const QRCodeDialog: FC = () => {
 												className="size-4 rtl:rotate-180"
 											/>
 										</Button>
+									</>
+								) : (
+									<div
+										key="subscription"
+										className="min-w-0 flex-1 px-2 text-center animate-in fade-in-0 duration-150"
+									>
+										<p className="truncate text-[13px] font-semibold text-panel-text">
+											{t("userDialog.links.subscription")}
+										</p>
+										<p className="truncate text-[11px] text-panel-text-muted">
+											{t("qrcodeDialog.clickToCopy")}
+										</p>
 									</div>
-								</div>
+								)}
 							</div>
 
 							<QRCopyPanel

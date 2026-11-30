@@ -103,16 +103,26 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 		}));
 	}, [slices, totalUsageBytes]);
 
-	const usage = useMemo(
-		() =>
-			createUsageConfig(
-				colorMode,
-				t("userDialog.total"),
-				slices.map((item) => item.bytes),
-				slices.map((item) => item.nodeName),
-			),
-		[colorMode, slices, t],
-	);
+	const usage = useMemo(() => {
+		const config = createUsageConfig(
+			colorMode,
+			t("userDialog.total"),
+			slices.map((item) => item.bytes),
+			slices.map((item) => item.nodeName),
+		);
+		return {
+			...config,
+			options: {
+				...config.options,
+				title: { text: undefined },
+				legend: { show: false },
+				chart: {
+					...config.options.chart,
+					height: 220,
+				},
+			},
+		};
+	}, [colorMode, slices, t]);
 
 	return {
 		usageFilter,

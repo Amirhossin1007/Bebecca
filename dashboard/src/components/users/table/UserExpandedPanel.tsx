@@ -288,6 +288,9 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		);
 	};
 
+	const qrAction = accessActions.find((action) => action.id === "qr");
+	const copyActions = accessActions.filter((action) => action.id !== "qr");
+
 	const hasFooter = isMobile
 		? Boolean(
 				editAction ||
@@ -349,16 +352,35 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 				>
 					{isMobile ? (
 						<div className="flex flex-col gap-2">
-							{editAction
-								? renderButton(editAction, {
-										primary: true,
-										className: "w-full justify-center",
-									})
-								: null}
+							{editAction || qrAction ? (
+								<div className="flex items-center gap-1.5">
+									{editAction
+										? renderButton(editAction, {
+												primary: true,
+												className: "min-w-0 flex-1 justify-center",
+											})
+										: null}
+									{qrAction
+										? renderButton(qrAction, {
+												className: editAction
+													? "shrink-0 justify-center px-3.5"
+													: "w-full justify-center",
+											})
+										: null}
+								</div>
+							) : null}
 
-							{accessActions.length > 0 ? (
-								<div className="grid grid-cols-3 gap-1.5">
-									{accessActions.map((action) => renderButton(action))}
+							{copyActions.length > 0 ? (
+								<div className="grid grid-cols-2 gap-1.5">
+									{copyActions.map((action, index) =>
+										renderButton(action, {
+											className:
+												copyActions.length % 2 === 1 &&
+												index === copyActions.length - 1
+													? "col-span-2 justify-center px-2.5"
+													: "justify-center px-2.5",
+										}),
+									)}
 								</div>
 							) : null}
 

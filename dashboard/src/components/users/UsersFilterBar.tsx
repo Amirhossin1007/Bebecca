@@ -15,11 +15,6 @@ import {
 	SheetTitle,
 	SheetTrigger,
 } from "components/ui/sheet";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "components/ui/tooltip";
 import { useAdminsStore } from "contexts/AdminsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { useServicesStore } from "contexts/ServicesContext";
@@ -325,8 +320,8 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					loading={loading && search.trim().length > 0}
 					onClear={clearSearch}
 					rightElement={
-						<Tooltip>
-							<TooltipTrigger asChild>
+						<Popover>
+							<PopoverTrigger asChild>
 								<Button
 									type="button"
 									variant="ghost"
@@ -336,9 +331,18 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 								>
 									<CircleHelp aria-hidden="true" className="size-3.5" />
 								</Button>
-							</TooltipTrigger>
-							<TooltipContent>{t("users.searchHelp")}</TooltipContent>
-						</Tooltip>
+							</PopoverTrigger>
+							<PopoverContent
+								dir={isRTL ? "rtl" : "ltr"}
+								align="end"
+								sideOffset={6}
+								collisionPadding={12}
+								onCloseAutoFocus={(event) => event.preventDefault()}
+								className="z-[2000] w-[264px] max-w-[calc(100vw-24px)] rounded-[14px] border border-panel-border bg-panel-surface p-3 text-xs leading-5 text-panel-text-secondary shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+							>
+								{t("users.searchHelp")}
+							</PopoverContent>
+						</Popover>
 					}
 				/>
 
@@ -349,11 +353,12 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 							<PopoverContent
 								dir={isRTL ? "rtl" : "ltr"}
 								align="end"
+								sideOffset={6}
 								collisionPadding={12}
 								onCloseAutoFocus={(event) => event.preventDefault()}
-								className="w-[340px] max-w-[calc(100vw-24px)] rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+								className="z-[2000] flex max-h-[min(var(--radix-popover-content-available-height,calc(100dvh-24px)),calc(100dvh-48px))] w-[340px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 							>
-								<div className="flex items-center justify-between border-b border-panel-border/70 px-4 py-3">
+								<div className="flex shrink-0 items-center justify-between border-b border-panel-border/70 px-4 py-3">
 									<span className="text-sm font-semibold text-panel-text">
 										{t("filters.advancedTitle")}
 									</span>
@@ -369,7 +374,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 										</Button>
 									) : null}
 								</div>
-								<div className="max-h-[min(var(--radix-popover-content-available-height,calc(100dvh-24px)),calc(100dvh-96px))] overflow-y-auto overscroll-contain p-4">
+								<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
 									{filterFieldsContent}
 								</div>
 							</PopoverContent>

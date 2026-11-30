@@ -1,3 +1,4 @@
+import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { Alert, AlertDescription } from "components/ui/alert";
 import { Button } from "components/ui/button";
 import { DataSizeField } from "components/ui/data-size-field";
@@ -157,9 +158,13 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 					{isEditing && isServiceManagedUser ? (
 						<Alert>
 							<AlertDescription>
-								{t("userDialog.serviceManagedNotice", {
-									service: editingServiceName ?? "",
-								})}
+								<span>
+									<AppleEmojiText>
+										{t("userDialog.serviceManagedNotice", {
+											service: editingServiceName ?? "",
+										})}
+									</AppleEmojiText>
+								</span>
 							</AlertDescription>
 						</Alert>
 					) : null}
@@ -185,50 +190,54 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 					label={t("username")}
 					htmlFor="user-username"
 					error={errors.username?.message}
-					description={
-						<span
-							dir="ltr"
-							className="rb-tabular tabular-nums [unicode-bidi:isolate]"
-						>
-							{usernameValue?.length ?? 0}/32
-						</span>
-					}
 					className={cn(
 						!isEditing && !showServiceSelector && "sm:col-span-2",
 					)}
 				>
-					<div className="flex items-center gap-1.5">
-						<Input
-							id="user-username"
-							dir="ltr"
-							disabled={disabled || isEditing}
-							aria-invalid={!!errors.username || undefined}
-							className={cn(
-								"min-w-0 flex-1 bg-panel-elevated/35",
-								isRTL && "text-end",
-							)}
-							{...form.register("username")}
-						/>
-						{!isEditing ? (
-							<Button
-								type="button"
-								variant="outline"
-								size="icon"
-								aria-label={t("userDialog.generateUsername")}
-								title={t("userDialog.generateUsername")}
-								disabled={disabled || randomUsernameLoading}
-								onClick={onGenerateUsername}
-								className="size-9 shrink-0 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
-							>
-								{randomUsernameLoading ? (
-									<LoaderCircle
-										aria-hidden="true"
-										className="size-4 animate-spin"
-									/>
-								) : (
-									<Sparkles aria-hidden="true" className="size-4" />
+					<div className="flex flex-col gap-1">
+						<div className="flex items-center gap-1.5">
+							<Input
+								id="user-username"
+								dir="ltr"
+								disabled={disabled || isEditing}
+								aria-invalid={!!errors.username || undefined}
+								className={cn(
+									"min-w-0 flex-1 bg-panel-elevated/35",
+									isRTL && "text-end",
 								)}
-							</Button>
+								{...form.register("username")}
+							/>
+							{!isEditing ? (
+								<Button
+									type="button"
+									variant="outline"
+									size="icon"
+									aria-label={t("userDialog.generateUsername")}
+									title={t("userDialog.generateUsername")}
+									disabled={disabled || randomUsernameLoading}
+									onClick={onGenerateUsername}
+									className="size-9 shrink-0 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
+								>
+									{randomUsernameLoading ? (
+										<LoaderCircle
+											aria-hidden="true"
+											className="size-4 animate-spin"
+										/>
+									) : (
+										<Sparkles aria-hidden="true" className="size-4" />
+									)}
+								</Button>
+							) : null}
+						</div>
+						{!isEditing ? (
+							<p className="flex justify-end text-[11px] leading-none text-panel-text-muted">
+								<span
+									dir="ltr"
+									className="rb-tabular tabular-nums [unicode-bidi:isolate]"
+								>
+									{usernameValue?.length ?? 0}/32
+								</span>
+							</p>
 						) : null}
 					</div>
 				</FormField>

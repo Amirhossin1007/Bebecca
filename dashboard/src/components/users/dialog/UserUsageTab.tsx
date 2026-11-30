@@ -68,11 +68,12 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 				</div>
 			) : (
 				<>
-					<div className="mx-auto w-full max-w-[300px] py-1">
+					<div className="mx-auto w-full max-w-[240px]">
 						<ReactApexChart
 							options={usage.options}
 							series={usage.series}
 							type="donut"
+							height={220}
 						/>
 					</div>
 

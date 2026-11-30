@@ -103,11 +103,12 @@ export function DataTableColumnMenu<TData>({
 
 			<DropdownMenuContent
 				align="end"
+				sideOffset={6}
 				collisionPadding={12}
 				onCloseAutoFocus={(event) => event.preventDefault()}
-				className="z-[1800] min-w-[228px] max-w-[calc(100vw-24px)] rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+				className="z-[1800] flex max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-48px))] min-w-[228px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
-				<div className="border-b border-panel-border/70 px-4 py-3 text-xs font-semibold text-panel-text-secondary">
+				<div className="shrink-0 border-b border-panel-border/70 px-4 py-3 text-xs font-semibold text-panel-text-secondary">
 					<span>{t("next.table.toggleColumns")}</span>
 					<span className="ms-1.5 rb-tabular tabular-nums text-panel-text-muted">
 						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
@@ -115,7 +116,7 @@ export function DataTableColumnMenu<TData>({
 						</span>
 					</span>
 				</div>
-				<div className="flex max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-96px))] flex-col gap-1 overflow-y-auto overscroll-contain p-2">
+				<div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain p-2">
 					{choosable.map((column) => {
 						const id = `column-${column.id}`;
 						const isUnavailable = Boolean(disabledColumnIds?.has(column.id));

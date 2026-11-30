@@ -11,7 +11,14 @@ import {
 	DialogTitle,
 } from "components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "components/ui/tabs";
-import { Ban, Check, Pencil, RotateCcw, Trash2, UserPlus } from "lucide-react";
+import {
+	Check,
+	Pencil,
+	RotateCcw,
+	Trash2,
+	Unlink,
+	UserPlus,
+} from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { UserDetailsTab } from "./users/dialog/UserDetailsTab";
@@ -238,7 +245,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									onClick={dialog.handleRevokeSubscription}
 									className="h-9 rounded-[10px] px-2.5 text-xs font-medium text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 								>
-									<Ban aria-hidden="true" className="size-3.5" />
+									<Unlink aria-hidden="true" className="size-3.5" />
 									{t("userDialog.revokeSubscription")}
 								</Button>
 							) : null}
