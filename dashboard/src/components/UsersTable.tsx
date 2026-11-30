@@ -1,5 +1,4 @@
 import type { SortingState } from "@tanstack/react-table";
-import { AddTrafficDialog } from "components/AddTrafficDialog";
 import {
 	ConfirmDialog,
 	DeleteConfirmDialog,
@@ -116,8 +115,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 	const canToggleUserStatus =
 		!isAdminDisabled &&
 		(canCreateUsers || hasFullAccess || userManagementLocked);
-	const canMutateUsers =
-		!isAdminDisabled && canCreateUsers && !userManagementLocked;
 	const canDeleteUserActions = !isAdminDisabled && canDeleteUsers;
 	const canResetUsageActions =
 		!isAdminDisabled &&
@@ -180,26 +177,21 @@ export const UsersTable: FC<UsersTableProps> = ({
 
 	const {
 		contextAction,
-		trafficUser,
-		setTrafficUser,
 		ipDialog,
 		setIPDialog,
 		pendingConfirmAction,
 		setPendingConfirmAction,
 		confirmActionBusy,
 		executePendingConfirmAction,
-		handleAddTraffic,
 		handleCopyIPs,
 		handleDeleteUser,
 		getUserRowActions,
 	} = useUserRowActions({
 		userData,
 		canOpenUserDialog,
-		canViewTraffic,
 		canToggleUserStatus,
 		canResetUsageActions,
 		canRevokeSubActions,
-		canMutateUsers,
 		canDeleteUserActions,
 		notify,
 		onRequestDelete: setUserPendingDelete,
@@ -260,6 +252,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 			canOpenUserDialog && !isUserManagementLocked(userData, user.service_id),
 		[canOpenUserDialog, userData],
 	);
+
+	const canCreateDisabled =
+		isAdminDisabled || !canCreateUsers || userManagementLocked;
 
 	const canDeleteRow = useCallback(
 		(user: UserListItem) =>
@@ -332,11 +327,16 @@ export const UsersTable: FC<UsersTableProps> = ({
 	);
 
 	const renderExpandedRow = useCallback(
-		(user: UserListItem, hiddenColumnIds: Set<string>) => (
+		(
+			user: UserListItem,
+			hiddenColumnIds: Set<string>,
+			compactActions: boolean,
+		) => (
 			<UserExpandedRow
 				user={user}
 				columns={userColumns}
 				hiddenColumnIds={hiddenColumnIds}
+				compactActions={compactActions}
 				rowActions={getUserRowActions(user)}
 				isRTL={isRTL}
 				onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}
@@ -360,12 +360,10 @@ export const UsersTable: FC<UsersTableProps> = ({
 		() => (
 			<UsersEmptyState
 				isFiltered={isFiltered}
-				isCreateDisabled={
-					isAdminDisabled || !canCreateUsers || userManagementLocked
-				}
+				isCreateDisabled={canCreateDisabled}
 			/>
 		),
-		[canCreateUsers, isAdminDisabled, isFiltered, userManagementLocked],
+		[canCreateDisabled, isFiltered],
 	);
 
 	const filteredUsageTotal = usersResponse.usage_total ?? null;
@@ -385,18 +383,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 				selectedUsers.length > 0 ? "pb-32 md:pb-24" : "pb-0",
 			)}
 		>
-			<AddTrafficDialog
-				target={
-					trafficUser ? { kind: "user", name: trafficUser.username } : null
-				}
-				onClose={() => setTrafficUser(null)}
-				onApply={(deltaBytes) =>
-					trafficUser
-						? handleAddTraffic(trafficUser, deltaBytes)
-						: Promise.resolve()
-				}
-			/>
-
 			<UsersOverviewBand
 				selection={overviewSelection}
 				onSelect={handleOverviewSelect}
@@ -421,36 +407,35 @@ export const UsersTable: FC<UsersTableProps> = ({
 				locale={locale}
 			/>
 
-			<div className="rounded-[20px] border border-panel-border bg-panel-surface p-2 shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_0_rgba(255,255,255,0.06)] sm:p-2.5">
-				{renderToolbar ? (
-					renderToolbar(
+			{renderToolbar ? (
+				renderToolbar(
+					<DataTableColumnMenu
+						columns={userColumns}
+						visibility={columnVisibility}
+						disabledColumnIds={unavailableColumns}
+						onChange={setColumnVisibility}
+						showLabel
+						triggerClassName="border-panel-border bg-panel-surface shadow-2xs max-sm:w-full"
+					/>,
+				)
+			) : (
+				<div className="flex flex-wrap items-center gap-2">
+					<div className="min-w-0 max-sm:contents sm:flex-[1_1_240px]">
+						{toolbar}
+					</div>
+					<div className="flex shrink-0 flex-row items-center gap-1.5">
 						<DataTableColumnMenu
 							columns={userColumns}
 							visibility={columnVisibility}
 							disabledColumnIds={unavailableColumns}
 							onChange={setColumnVisibility}
 							showLabel
-							triggerClassName="max-sm:w-full"
-						/>,
-					)
-				) : (
-					<div className="flex flex-wrap items-center gap-2">
-						<div className="min-w-0 max-sm:contents sm:flex-[1_1_240px]">
-							{toolbar}
-						</div>
-						<div className="flex shrink-0 flex-row items-center gap-1.5">
-							<DataTableColumnMenu
-								columns={userColumns}
-								visibility={columnVisibility}
-								disabledColumnIds={unavailableColumns}
-								onChange={setColumnVisibility}
-								showLabel
-							/>
-							{headerActions}
-						</div>
+							triggerClassName="border-panel-border bg-panel-surface shadow-2xs"
+						/>
+						{headerActions}
 					</div>
-				)}
-			</div>
+				</div>
+			)}
 
 			<div className="relative">
 				<div
@@ -648,9 +633,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				title={
 					pendingConfirmAction?.type === "disable"
 						? t("usersTable.disableUser")
-						: pendingConfirmAction?.type === "enable"
-							? t("usersTable.enableUser")
-							: t("usersTable.add30Days")
+						: t("usersTable.enableUser")
 				}
 				description={
 					pendingConfirmAction ? (
@@ -661,9 +644,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 								{t(
 									pendingConfirmAction.type === "disable"
 										? "usersTable.disableUserPrompt"
-										: pendingConfirmAction.type === "enable"
-											? "usersTable.enableUserPrompt"
-											: "usersTable.extendExpirePrompt",
+										: "usersTable.enableUserPrompt",
 									{ username: pendingConfirmAction.user.username },
 								)}
 							</Trans>

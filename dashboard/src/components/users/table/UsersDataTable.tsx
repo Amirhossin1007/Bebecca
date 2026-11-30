@@ -136,12 +136,14 @@ type UsersDesktopRowProps = {
 	visibleColumnCount: number;
 	containerWidth: number;
 	hiddenDesktopColumnIds: Set<string>;
+	isCompactActions: boolean;
 	isRTL: boolean;
 	onToggleExpand: (username: string) => void;
 	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
 	renderExpandedRow: (
 		user: UserListItem,
 		hiddenColumnIds: Set<string>,
+		compactActions: boolean,
 	) => ReactNode;
 };
 
@@ -155,6 +157,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		visibleColumnCount,
 		containerWidth,
 		hiddenDesktopColumnIds,
+		isCompactActions,
 		isRTL,
 		onToggleExpand,
 		getUserRowActions,
@@ -196,7 +199,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 								isSelected &&
 									"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
 								(isExpanded || expandedMounted) &&
-									"border-b-0 bg-panel-elevated/25",
+									"border-b-0 bg-panel-elevated/35",
 							)}
 						>
 							{row.getVisibleCells().map((cell) => {
@@ -310,11 +313,15 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 									<div className="min-h-0 overflow-hidden">
 										<div
 											className={cn(
-												"p-3 pt-1 transition-transform duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none sm:p-4 sm:pt-1",
+												"transition-transform duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
 												expandedRevealed ? "translate-y-0" : "-translate-y-1.5",
 											)}
 										>
-											{renderExpandedRow(user, hiddenDesktopColumnIds)}
+											{renderExpandedRow(
+												user,
+												hiddenDesktopColumnIds,
+												isCompactActions,
+											)}
 										</div>
 									</div>
 								</div>
@@ -334,6 +341,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		prev.visibleColumnCount === next.visibleColumnCount &&
 		prev.containerWidth === next.containerWidth &&
 		prev.hiddenDesktopColumnIds === next.hiddenDesktopColumnIds &&
+		prev.isCompactActions === next.isCompactActions &&
 		prev.isRTL === next.isRTL &&
 		prev.onToggleExpand === next.onToggleExpand &&
 		prev.getUserRowActions === next.getUserRowActions &&
@@ -358,6 +366,7 @@ type UsersDataTableProps = {
 	renderExpandedRow: (
 		user: UserListItem,
 		hiddenColumnIds: Set<string>,
+		compactActions: boolean,
 	) => ReactNode;
 	canEditUser: (user: UserListItem) => boolean;
 	canDeleteUser: (user: UserListItem) => boolean;
@@ -886,6 +895,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										visibleColumnCount={visibleColumnCount}
 										containerWidth={containerWidth}
 										hiddenDesktopColumnIds={hiddenDesktopColumnIds}
+										isCompactActions={isCompactActions}
 										isRTL={isRTL}
 										onToggleExpand={onToggleExpand}
 										getUserRowActions={getUserRowActions}

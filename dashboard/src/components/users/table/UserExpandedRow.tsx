@@ -7,6 +7,7 @@ type UserExpandedRowProps = {
 	user: UserListItem;
 	columns: DataTableColumn<UserListItem>[];
 	hiddenColumnIds?: Set<string>;
+	compactActions?: boolean;
 	rowActions: DataTableRowAction<UserListItem>[];
 	isRTL: boolean;
 	onEdit?: () => void;
@@ -17,6 +18,7 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 	user,
 	columns,
 	hiddenColumnIds,
+	compactActions,
 	rowActions,
 	isRTL,
 	onEdit,
@@ -26,6 +28,7 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 		user={user}
 		columns={columns}
 		hiddenColumnIds={hiddenColumnIds}
+		compactActions={compactActions}
 		rowActions={rowActions}
 		variant="desktop"
 		dir={isRTL ? "rtl" : "ltr"}

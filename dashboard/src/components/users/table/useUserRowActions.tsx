@@ -3,13 +3,8 @@ import { getApiErrorMessage } from "components/users/apiError";
 import { useDashboard } from "contexts/DashboardContext";
 import {
 	Ban,
-	CalendarDays,
-	ChartColumn,
 	Check,
-	CirclePlus,
-	Clock,
 	Copy,
-	Database,
 	Globe,
 	Link2,
 	Pencil,
@@ -44,11 +39,9 @@ type NotifyFn = (
 type UseUserRowActionsOptions = {
 	userData: UserApi;
 	canOpenUserDialog: boolean;
-	canViewTraffic: boolean;
 	canToggleUserStatus: boolean;
 	canResetUsageActions: boolean;
 	canRevokeSubActions: boolean;
-	canMutateUsers: boolean;
 	canDeleteUserActions: boolean;
 	notify: NotifyFn;
 	onRequestDelete: (user: UserListItem) => void;
@@ -61,17 +54,14 @@ const formatUserLink = (link?: string | null) => {
 
 export type PendingUserRowConfirmAction =
 	| { type: "disable"; user: UserListItem }
-	| { type: "enable"; user: UserListItem }
-	| { type: "extend-expire"; user: UserListItem };
+	| { type: "enable"; user: UserListItem };
 
 export const useUserRowActions = ({
 	userData,
 	canOpenUserDialog,
-	canViewTraffic,
 	canToggleUserStatus,
 	canResetUsageActions,
 	canRevokeSubActions,
-	canMutateUsers,
 	canDeleteUserActions,
 	notify,
 	onRequestDelete,
@@ -85,7 +75,6 @@ export const useUserRowActions = ({
 	const linkTemplates = useDashboard((state) => state.linkTemplates);
 
 	const [contextAction, setContextAction] = useState<string | null>(null);
-	const [trafficUser, setTrafficUser] = useState<UserListItem | null>(null);
 	const [ipDialog, setIPDialog] = useState<UserIPDialogState | null>(null);
 	const [pendingConfirmAction, setPendingConfirmAction] =
 		useState<PendingUserRowConfirmAction | null>(null);
@@ -113,52 +102,6 @@ export const useUserRowActions = ({
 	const handleRevokeSub = useCallback((user: UserListItem) => {
 		useDashboard.setState({ revokeSubscriptionUser: user });
 	}, []);
-
-	const handleAddTraffic = useCallback(
-		async (user: UserListItem, deltaBytes: number) => {
-			const currentLimit = user.data_limit ?? 0;
-			if (currentLimit <= 0) return;
-			try {
-				await fetch(`/v2/users/${encodeURIComponent(user.username)}`, {
-					method: "PUT",
-					body: { data_limit: currentLimit + deltaBytes },
-				});
-				notify(t("usersTable.addTrafficSuccess"), "success");
-				refetchUsers(true);
-			} catch (error) {
-				notify(getApiErrorMessage(error, t("error")), "error");
-				throw error;
-			}
-		},
-		[notify, refetchUsers, t],
-	);
-
-	const handleExtendExpire = useCallback(
-		async (user: UserListItem, days: number) => {
-			if (
-				user.expire === null ||
-				user.expire === 0 ||
-				user.expire === undefined
-			) {
-				return;
-			}
-			setContextAction("expire");
-			try {
-				const nextExpire = Math.floor(user.expire + days * 86400);
-				await fetch(`/v2/users/${encodeURIComponent(user.username)}`, {
-					method: "PUT",
-					body: { expire: nextExpire },
-				});
-				notify(t("usersTable.extendExpireSuccess"), "success");
-				refetchUsers(true);
-			} catch (error) {
-				notify(getApiErrorMessage(error, t("error")), "error");
-			} finally {
-				setContextAction(null);
-			}
-		},
-		[notify, refetchUsers, t],
-	);
 
 	const updateUserStatus = useCallback(
 		async (user: UserListItem, nextStatus: "disabled" | "active") => {
@@ -204,38 +147,19 @@ export const useUserRowActions = ({
 		[canToggleUserStatus],
 	);
 
-	const requestExtendExpire = useCallback((user: UserListItem) => {
-		if (
-			user.expire === null ||
-			user.expire === 0 ||
-			user.expire === undefined
-		) {
-			return;
-		}
-		setPendingConfirmAction({ type: "extend-expire", user });
-	}, []);
-
 	const executePendingConfirmAction = useCallback(async () => {
 		if (!pendingConfirmAction || confirmActionBusy) return;
 		setConfirmActionBusy(true);
 		try {
-			if (pendingConfirmAction.type === "disable") {
-				await updateUserStatus(pendingConfirmAction.user, "disabled");
-			} else if (pendingConfirmAction.type === "enable") {
-				await updateUserStatus(pendingConfirmAction.user, "active");
-			} else if (pendingConfirmAction.type === "extend-expire") {
-				await handleExtendExpire(pendingConfirmAction.user, 30);
-			}
+			await updateUserStatus(
+				pendingConfirmAction.user,
+				pendingConfirmAction.type === "disable" ? "disabled" : "active",
+			);
 			setPendingConfirmAction(null);
 		} finally {
 			setConfirmActionBusy(false);
 		}
-	}, [
-		confirmActionBusy,
-		handleExtendExpire,
-		pendingConfirmAction,
-		updateUserStatus,
-	]);
+	}, [confirmActionBusy, pendingConfirmAction, updateUserStatus]);
 
 	const handleGetIPs = useCallback(
 		async (user: UserListItem) => {
@@ -305,7 +229,6 @@ export const useUserRowActions = ({
 				userData,
 				user.service_id,
 			);
-			const canMutateRow = canMutateUsers && !rowManagementLocked;
 			const subscriptionLink = formatUserLink(user.subscription_url);
 			const configLinks = generateUserLinks(user, linkTemplates);
 			const configLinksText = configLinks.join("\n");
@@ -319,58 +242,6 @@ export const useUserRowActions = ({
 					label: t("userDialog.editUser"),
 					icon: <Pencil className="size-4" />,
 					onClick: () => onEditingUser(user),
-				});
-			}
-
-			if (canMutateRow && user.data_limit !== null && user.data_limit !== 0) {
-				actions.push({
-					id: "add-traffic",
-					section: "manage",
-					label: t("services.userActions.traffic.add"),
-					icon: <CirclePlus className="size-4" />,
-					onClick: () => setTrafficUser(user),
-				});
-			}
-
-			if (canMutateRow) {
-				actions.push({
-					id: "set-data-limit",
-					section: "manage",
-					label: t("usersTable.setDataLimit"),
-					icon: <Database className="size-4" />,
-					onClick: () =>
-						useDashboard.setState({
-							quickEditUser: { user, field: "data_limit" },
-						}),
-				});
-			}
-
-			if (
-				canMutateRow &&
-				user.expire !== null &&
-				user.expire !== 0 &&
-				user.expire !== undefined
-			) {
-				actions.push({
-					id: "extend-expire",
-					section: "manage",
-					label: t("usersTable.add30Days"),
-					icon: <Clock className="size-4" />,
-					disabled: contextAction === "expire",
-					onClick: () => requestExtendExpire(user),
-				});
-			}
-
-			if (canMutateRow) {
-				actions.push({
-					id: "set-expiry",
-					section: "manage",
-					label: t("usersTable.setExpiry"),
-					icon: <CalendarDays className="size-4" />,
-					onClick: () =>
-						useDashboard.setState({
-							quickEditUser: { user, field: "expire" },
-						}),
 				});
 			}
 
@@ -408,35 +279,14 @@ export const useUserRowActions = ({
 				},
 			);
 
-			if (canViewTraffic) {
-				actions.push({
-					id: "usage-history",
-					section: "inspect",
-					label: t("usersTable.usageHistory"),
-					icon: <ChartColumn className="size-4" />,
-					onClick: () => onEditingUser(user, 1),
-				});
-			}
-
 			actions.push({
 				id: "get-ips",
-				section: "inspect",
+				section: "lifecycle",
 				label: t("usersTable.getIps"),
 				icon: <Globe className="size-4" />,
 				disabled: contextAction === "ips",
 				onClick: () => void handleGetIPs(user),
 			});
-
-			if (canRevokeSubActions && !rowManagementLocked) {
-				actions.push({
-					id: "revoke",
-					section: "lifecycle",
-					label: t("usersTable.revokeSub"),
-					icon: <Unlink className="size-4" />,
-					disabled: contextAction === "revoke",
-					onClick: () => handleRevokeSub(user),
-				});
-			}
 
 			if (
 				canToggleUserStatus &&
@@ -479,6 +329,17 @@ export const useUserRowActions = ({
 				});
 			}
 
+			if (canRevokeSubActions && !rowManagementLocked) {
+				actions.push({
+					id: "revoke",
+					section: "lifecycle",
+					label: t("usersTable.revokeSub"),
+					icon: <Unlink className="size-4" />,
+					disabled: contextAction === "revoke",
+					onClick: () => handleRevokeSub(user),
+				});
+			}
+
 			if (canDeleteUserActions && canDeleteUserByTrafficCap(userData, user)) {
 				actions.push({
 					id: "delete",
@@ -494,12 +355,10 @@ export const useUserRowActions = ({
 		},
 		[
 			canDeleteUserActions,
-			canMutateUsers,
 			canOpenUserDialog,
 			canResetUsageActions,
 			canRevokeSubActions,
 			canToggleUserStatus,
-			canViewTraffic,
 			contextAction,
 			copyUserText,
 			handleGetIPs,
@@ -510,7 +369,6 @@ export const useUserRowActions = ({
 			onRequestDelete,
 			requestDisableUser,
 			requestEnableUser,
-			requestExtendExpire,
 			setQRCode,
 			setSubLink,
 			t,
@@ -520,15 +378,12 @@ export const useUserRowActions = ({
 
 	return {
 		contextAction,
-		trafficUser,
-		setTrafficUser,
 		ipDialog,
 		setIPDialog,
 		pendingConfirmAction,
 		setPendingConfirmAction,
 		confirmActionBusy,
 		executePendingConfirmAction,
-		handleAddTraffic,
 		handleCopyIPs,
 		handleDeleteUser,
 		getUserRowActions,

@@ -18,10 +18,6 @@ const UserDialog = lazy(async () => ({
 const QRCodeDialog = lazy(async () => ({
 	default: (await import("components/QRCodeDialog")).QRCodeDialog,
 }));
-const UserQuickEditModal = lazy(async () => ({
-	default: (await import("components/users/UserQuickEditModal"))
-		.UserQuickEditModal,
-}));
 
 export const UsersPage: FC = () => {
 	const { t, i18n } = useTranslation();
@@ -34,7 +30,6 @@ export const UsersPage: FC = () => {
 	const isQRCodeDialogOpen = useDashboard(
 		(state) => state.QRcodeLinks !== null,
 	);
-	const isQuickEditOpen = useDashboard((state) => state.quickEditUser !== null);
 	const { userData, getUserIsPending } = useGetUser();
 	const isAdminDisabled = userData.status === AdminStatus.Disabled;
 
@@ -117,11 +112,6 @@ export const UsersPage: FC = () => {
 			)}
 			<UserActionDialog action="reset" />
 			<UserActionDialog action="revoke" />
-			{isQuickEditOpen && (
-				<Suspense fallback={null}>
-					<UserQuickEditModal />
-				</Suspense>
-			)}
 		</div>
 	);
 };

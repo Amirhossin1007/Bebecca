@@ -187,6 +187,7 @@ export const useUserColumns = ({
 				mobilePriority: 5,
 				mobileVisible: true,
 				mobileMetaLabel: t("tags.title"),
+				mobileDetailCell: (user) => <TagChips tags={user.tags} limit={12} />,
 				cell: (user) => <TagChips tags={user.tags} limit={2} />,
 			},
 		];

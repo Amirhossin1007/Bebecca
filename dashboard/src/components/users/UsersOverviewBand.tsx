@@ -1,5 +1,4 @@
 import { cn } from "lib/cn";
-import { HardDrive, Radio, ShieldCheck, Users } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatBytes } from "utils/formatByte";
@@ -102,9 +101,6 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 	const denominator = totals || total || 1;
 	const onlinePercent = share(online, denominator);
 	const activePercent = share(active, denominator);
-	const limitPercent = usersLimit
-		? Math.min(100, share(total, usersLimit))
-		: null;
 	const avgUsage =
 		usage !== null && total > 0 ? formatBytes(Math.round(usage / total)) : null;
 
@@ -113,8 +109,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 			data-slot="users-overview-band"
 			className={cn(
 				"flex flex-col overflow-hidden",
-				!bare &&
-					"rounded-[20px] border border-panel-border bg-panel-surface shadow-[0_1px_2px_rgba(0,0,0,0.03),inset_0_1px_0_0_rgba(255,255,255,0.06)]",
+				!bare && "rounded-[20px] border border-panel-border bg-panel-surface",
 			)}
 			aria-label={t("usersStatusBreakdown")}
 		>
@@ -125,14 +120,9 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					className="border-b border-e border-panel-border/65 lg:border-b-0"
 				>
 					<div className="flex w-full items-center justify-between gap-2">
-						<div className="flex min-w-0 items-center gap-2">
-							<span className="flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-panel-elevated/85 text-panel-text-secondary transition-colors min-[769px]:group-hover:bg-panel-elevated min-[769px]:group-hover:text-panel-text">
-								<Users aria-hidden="true" className="size-3.5" />
-							</span>
-							<span className="truncate text-xs font-medium text-panel-text-secondary">
-								{t("usersTable.total")}
-							</span>
-						</div>
+						<span className="truncate text-xs font-medium text-panel-text-secondary">
+							{t("usersTable.total")}
+						</span>
 						{usersLimit ? (
 							<span
 								dir="ltr"
@@ -144,28 +134,10 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					</div>
 					<span
 						dir="ltr"
-						className="text-[1.375rem] font-bold leading-none tracking-[-0.025em] text-panel-text rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]"
+						className="text-[1.375rem] font-semibold leading-none tracking-[-0.025em] text-panel-text rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]"
 					>
 						{count(total)}
 					</span>
-					{limitPercent !== null ? (
-						<div className="flex min-h-4 w-full items-center gap-2">
-							<div className="h-1 flex-1 overflow-hidden rounded-full bg-panel-elevated">
-								<div
-									className="h-full rounded-full bg-panel-accent transition-[width] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)]"
-									style={{ width: `${limitPercent}%` }}
-								/>
-							</div>
-							<span
-								dir="ltr"
-								className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
-							>
-								{percent(limitPercent)}%
-							</span>
-						</div>
-					) : (
-						<span aria-hidden="true" className="min-h-4" />
-					)}
 				</OverviewCellButton>
 
 				<OverviewCellButton
@@ -175,17 +147,16 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					className="border-b border-panel-border/65 lg:border-b-0 lg:border-e"
 				>
 					<div className="flex w-full items-center justify-between gap-2">
-						<div className="flex min-w-0 items-center gap-2">
+						<span className="inline-flex min-w-0 items-center gap-1.5">
 							<span
+								aria-hidden="true"
 								className={cn(
-									"flex size-7 shrink-0 items-center justify-center rounded-[9px] transition-colors",
-									selection.online
-										? "bg-panel-accent/15 text-panel-accent"
-										: "bg-panel-elevated/85 text-panel-text-secondary min-[769px]:group-hover:bg-panel-elevated min-[769px]:group-hover:text-panel-text",
+									"size-1.5 shrink-0 rounded-full",
+									online > 0
+										? "bg-emerald-600 dark:bg-emerald-400"
+										: "bg-panel-text-muted/60",
 								)}
-							>
-								<Radio aria-hidden="true" className="size-3.5" />
-							</span>
+							/>
 							<span
 								className={cn(
 									"truncate text-xs font-medium",
@@ -196,7 +167,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							>
 								{t("onlineStatus.online")}
 							</span>
-						</div>
+						</span>
 						<span
 							dir="ltr"
 							className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
@@ -207,22 +178,12 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					<span
 						dir="ltr"
 						className={cn(
-							"text-[1.375rem] font-bold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
+							"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
 							selection.online ? "text-panel-accent" : "text-panel-text",
 						)}
 					>
 						{count(online)}
 					</span>
-					<div className="flex min-h-4 w-full items-center">
-						<div className="h-1 w-full overflow-hidden rounded-full bg-panel-elevated">
-							<div
-								className="h-full rounded-full bg-panel-accent transition-[width] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)]"
-								style={{
-									width: `${online > 0 ? Math.max(3, onlinePercent) : 0}%`,
-								}}
-							/>
-						</div>
-					</div>
 				</OverviewCellButton>
 
 				<OverviewCellButton
@@ -232,28 +193,16 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					className="border-e border-panel-border/65"
 				>
 					<div className="flex w-full items-center justify-between gap-2">
-						<div className="flex min-w-0 items-center gap-2">
-							<span
-								className={cn(
-									"flex size-7 shrink-0 items-center justify-center rounded-[9px] transition-colors",
-									selection.status === "active"
-										? "bg-panel-accent/15 text-panel-accent"
-										: "bg-panel-elevated/85 text-panel-text-secondary min-[769px]:group-hover:bg-panel-elevated min-[769px]:group-hover:text-panel-text",
-								)}
-							>
-								<ShieldCheck aria-hidden="true" className="size-3.5" />
-							</span>
-							<span
-								className={cn(
-									"truncate text-xs font-medium",
-									selection.status === "active"
-										? "text-panel-accent"
-										: "text-panel-text-secondary",
-								)}
-							>
-								{t("status.active")}
-							</span>
-						</div>
+						<span
+							className={cn(
+								"truncate text-xs font-medium",
+								selection.status === "active"
+									? "text-panel-accent"
+									: "text-panel-text-secondary",
+							)}
+						>
+							{t("status.active")}
+						</span>
 						<span
 							dir="ltr"
 							className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
@@ -264,7 +213,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					<span
 						dir="ltr"
 						className={cn(
-							"text-[1.375rem] font-bold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
+							"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
 							selection.status === "active"
 								? "text-panel-accent"
 								: "text-panel-text",
@@ -272,16 +221,6 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					>
 						{count(active)}
 					</span>
-					<div className="flex min-h-4 w-full items-center">
-						<div className="h-1 w-full overflow-hidden rounded-full bg-panel-elevated">
-							<div
-								className="h-full rounded-full bg-emerald-500 transition-[width] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)]"
-								style={{
-									width: `${active > 0 ? Math.max(3, activePercent) : 0}%`,
-								}}
-							/>
-						</div>
-					</div>
 				</OverviewCellButton>
 
 				<OverviewCellButton
@@ -290,41 +229,18 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					onSelect={() => onSelect({ kind: "usage" })}
 				>
 					<div className="flex w-full items-center justify-between gap-2">
-						<div className="flex min-w-0 items-center gap-2">
-							<span
-								className={cn(
-									"flex size-7 shrink-0 items-center justify-center rounded-[9px] transition-colors",
-									selection.usage
-										? "bg-panel-accent/15 text-panel-accent"
-										: "bg-panel-elevated/85 text-panel-text-secondary min-[769px]:group-hover:bg-panel-elevated min-[769px]:group-hover:text-panel-text",
-								)}
-							>
-								<HardDrive aria-hidden="true" className="size-3.5" />
-							</span>
-							<span
-								className={cn(
-									"truncate text-xs font-medium",
-									selection.usage
-										? "text-panel-accent"
-										: "text-panel-text-secondary",
-								)}
-							>
-								{usageLabel ?? t("usersTable.listUsage")}
-							</span>
-						</div>
-					</div>
-					<span
-						dir="ltr"
-						className={cn(
-							"text-[1.375rem] font-bold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
-							selection.usage ? "text-panel-accent" : "text-panel-text",
-						)}
-					>
-						{usage === null ? "—" : formatBytes(usage)}
-					</span>
-					<p className="flex min-h-4 items-center gap-1 text-[11px] font-medium text-panel-text-muted">
+						<span
+							className={cn(
+								"truncate text-xs font-medium",
+								selection.usage
+									? "text-panel-accent"
+									: "text-panel-text-secondary",
+							)}
+						>
+							{usageLabel ?? t("usersTable.listUsage")}
+						</span>
 						{avgUsage ? (
-							<>
+							<span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-panel-text-muted">
 								<span
 									dir="ltr"
 									className="rb-tabular tabular-nums [unicode-bidi:isolate]"
@@ -333,19 +249,46 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 								</span>
 								<span>/</span>
 								<span>{t("user")}</span>
-							</>
-						) : (
-							<span>&nbsp;</span>
+							</span>
+						) : null}
+					</div>
+					<span
+						dir="ltr"
+						className={cn(
+							"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
+							selection.usage ? "text-panel-accent" : "text-panel-text",
 						)}
-					</p>
+					>
+						{usage === null ? "—" : formatBytes(usage)}
+					</span>
 				</OverviewCellButton>
 			</div>
 
-			<div className="border-t border-panel-border/65 bg-panel-main/30 p-2 sm:p-2.5">
-				<div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
+			<div className="flex flex-col gap-2.5 border-t border-panel-border/65 px-4 py-3 sm:px-5">
+				<div className="flex h-1 w-full gap-0.5 overflow-hidden rounded-full bg-panel-elevated/80">
+					{totals > 0
+						? STATUS_ORDER.map((key) => {
+								const value = breakdown[key] ?? 0;
+								if (value <= 0) return null;
+								const segmentPercent = share(value, totals);
+								return (
+									<span
+										key={key}
+										aria-hidden="true"
+										className={cn(
+											"h-full first:rounded-s-full last:rounded-e-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
+											USER_STATUS_TONES[key].dot,
+										)}
+										style={{ width: `${segmentPercent}%` }}
+									/>
+								);
+							})
+						: null}
+				</div>
+
+				<div className="flex flex-wrap items-center gap-1.5">
 					{STATUS_ORDER.map((key) => {
 						const value = breakdown[key] ?? 0;
-						const statusPercent = share(value, totals || total || 1);
 						const isSelected = selection.status === key;
 						return (
 							<button
@@ -355,61 +298,29 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 								aria-pressed={isSelected}
 								onClick={() => onSelect({ kind: "status", status: key })}
 								className={cn(
-									"group/status flex min-h-[52px] w-full cursor-pointer touch-manipulation flex-col justify-between gap-2 rounded-[12px] border px-3 py-2 text-start transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-[54px] last:max-sm:col-span-2",
+									"inline-flex min-h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-10",
 									isSelected
-										? "border-panel-accent/55 bg-panel-accent/[0.08] ring-1 ring-panel-accent/25 min-[769px]:hover:bg-panel-accent/[0.12]"
-										: "border-panel-border/55 bg-panel-surface/80 min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/60",
+										? "border-panel-accent/40 bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15"
+										: "border-transparent bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text",
 								)}
 							>
-								<div className="flex w-full items-center justify-between gap-2">
-									<div className="flex min-w-0 items-center gap-1.5">
-										<span
-											aria-hidden="true"
-											className={cn(
-												"size-2 shrink-0 rounded-full transition-transform duration-150 min-[769px]:group-hover/status:scale-110",
-												USER_STATUS_TONES[key].dot,
-											)}
-										/>
-										<span
-											className={cn(
-												"truncate text-[11px] font-medium transition-colors",
-												isSelected
-													? "font-semibold text-panel-accent"
-													: "text-panel-text-secondary min-[769px]:group-hover/status:text-panel-text",
-											)}
-										>
-											{t(`status.${key}`)}
-										</span>
-									</div>
-									<span
-										dir="ltr"
-										className={cn(
-											"shrink-0 text-[13px] font-bold leading-none rb-tabular tabular-nums [unicode-bidi:isolate]",
-											isSelected ? "text-panel-accent" : "text-panel-text",
-										)}
-									>
-										{count(value)}
-									</span>
-								</div>
-								<div className="flex w-full items-center gap-2">
-									<div className="h-[3px] flex-1 overflow-hidden rounded-full bg-panel-elevated/90">
-										<div
-											className={cn(
-												"h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
-												USER_STATUS_TONES[key].dot,
-											)}
-											style={{
-												width: `${value > 0 ? Math.max(4, statusPercent) : 0}%`,
-											}}
-										/>
-									</div>
-									<span
-										dir="ltr"
-										className="shrink-0 text-[10px] font-medium leading-none text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
-									>
-										{percent(statusPercent)}%
-									</span>
-								</div>
+								<span
+									aria-hidden="true"
+									className={cn(
+										"size-2 shrink-0 rounded-full",
+										USER_STATUS_TONES[key].dot,
+									)}
+								/>
+								<span className="font-medium">{t(`status.${key}`)}</span>
+								<span
+									dir="ltr"
+									className={cn(
+										"font-semibold leading-none rb-tabular tabular-nums [unicode-bidi:isolate]",
+										isSelected ? "text-panel-accent" : "text-panel-text",
+									)}
+								>
+									{count(value)}
+								</span>
 							</button>
 						);
 					})}

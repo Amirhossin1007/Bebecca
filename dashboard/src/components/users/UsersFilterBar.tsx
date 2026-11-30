@@ -257,7 +257,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			variant="outline"
 			size="sm"
 			className={cn(
-				"h-9 gap-1.5 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 px-2.5 text-xs font-medium text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 max-sm:w-full sm:px-3 sm:text-[13px]",
+				"h-9 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 max-sm:w-full sm:px-3 sm:text-[13px]",
 				hasClearableFilters &&
 					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
 			)}
@@ -309,7 +309,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 				<SearchInput
 					containerProps={{
 						className:
-							"min-w-0 flex-[1_1_220px] max-sm:basis-full sm:max-w-[420px]",
+							"min-w-0 flex-[1_1_220px] border-panel-border bg-panel-surface shadow-2xs focus-within:bg-panel-surface dark:bg-panel-surface max-sm:basis-full sm:max-w-[420px]",
 					}}
 					placeholder={t("search")}
 					value={search}
@@ -412,7 +412,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 						sorting={userSorting}
 						onSortingChange={handleUserSortChange}
 						showLabel
-						triggerClassName="max-sm:w-full"
+						triggerClassName="border-panel-border bg-panel-surface shadow-2xs max-sm:w-full"
 					/>
 
 					{endActions}
