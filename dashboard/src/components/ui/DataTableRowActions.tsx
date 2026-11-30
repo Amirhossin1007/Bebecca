@@ -31,6 +31,7 @@ const toneClass = (color?: string, isDanger?: boolean) => {
 export type RowActionSection =
 	| "access"
 	| "manage"
+	| "inspect"
 	| "quota"
 	| "lifecycle"
 	| "danger";

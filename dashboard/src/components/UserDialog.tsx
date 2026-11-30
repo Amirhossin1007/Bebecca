@@ -16,7 +16,6 @@ import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { UserDetailsTab } from "./users/dialog/UserDetailsTab";
 import { UserLinksTab } from "./users/dialog/UserLinksTab";
-import { UserUsageTab } from "./users/dialog/UserUsageTab";
 import type { UserDialogProps } from "./users/dialog/userDialog.types";
 import { useUserDialogForm } from "./users/dialog/useUserDialogForm";
 
@@ -90,14 +89,6 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									>
 										{t("details")}
 									</TabsTrigger>
-									{dialog.canViewTraffic ? (
-										<TabsTrigger
-											value="usage"
-											className="flex-1 rounded-[9px] text-xs font-semibold sm:text-[13px]"
-										>
-											{t("userDialog.tabs.usage")}
-										</TabsTrigger>
-									) : null}
 									<TabsTrigger
 										value="links"
 										className="flex-1 rounded-[9px] text-xs font-semibold sm:text-[13px]"
@@ -180,22 +171,6 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									error={dialog.error}
 								/>
 							</TabsContent>
-
-							{dialog.isEditing && dialog.canViewTraffic ? (
-								<TabsContent value="usage" className="mt-0">
-									<UserUsageTab
-										usageFilter={dialog.usageFilter}
-										usage={dialog.usage}
-										usageNodes={dialog.usageNodes}
-										totalUsageBytes={dialog.totalUsageBytes}
-										loading={dialog.usageLoading}
-										onFilterChange={(filter, query) => {
-											dialog.setUsageFilter(filter);
-											dialog.fetchUsageWithFilter(query);
-										}}
-									/>
-								</TabsContent>
-							) : null}
 
 							{dialog.isEditing ? (
 								<TabsContent value="links" className="mt-0">

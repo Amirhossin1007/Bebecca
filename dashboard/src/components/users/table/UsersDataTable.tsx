@@ -138,6 +138,7 @@ type UsersDesktopRowProps = {
 	hiddenDesktopColumnIds: Set<string>;
 	isCompactActions: boolean;
 	isRTL: boolean;
+	cellEnterClass?: string;
 	onToggleExpand: (username: string) => void;
 	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
 	renderExpandedRow: (
@@ -159,6 +160,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		hiddenDesktopColumnIds,
 		isCompactActions,
 		isRTL,
+		cellEnterClass,
 		onToggleExpand,
 		getUserRowActions,
 		renderExpandedRow,
@@ -230,7 +232,14 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 											config?.multiline && "whitespace-normal",
 										)}
 									>
-										{flexRender(cell.column.columnDef.cell, cell.getContext())}
+										<div
+											className={cn(
+												"min-w-0 max-w-full",
+												cellEnterClass,
+											)}
+										>
+											{flexRender(cell.column.columnDef.cell, cell.getContext())}
+										</div>
 									</TableCell>
 								);
 							})}
@@ -343,6 +352,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		prev.hiddenDesktopColumnIds === next.hiddenDesktopColumnIds &&
 		prev.isCompactActions === next.isCompactActions &&
 		prev.isRTL === next.isRTL &&
+		prev.cellEnterClass === next.cellEnterClass &&
 		prev.onToggleExpand === next.onToggleExpand &&
 		prev.getUserRowActions === next.getUserRowActions &&
 		prev.renderExpandedRow === next.renderExpandedRow,
@@ -355,6 +365,8 @@ type UsersDataTableProps = {
 	loading: boolean;
 	loadingRows?: number;
 	compactRowActions?: boolean;
+	pageSignature?: string;
+	pageDirection?: "next" | "prev" | "jump";
 	selectedUsernames: string[];
 	onSelectionChange: (usernames: string[]) => void;
 	expandedUsername: string | null;
@@ -387,6 +399,8 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	loading,
 	loadingRows = 5,
 	compactRowActions = false,
+	pageSignature = "0:20",
+	pageDirection = "jump",
 	selectedUsernames,
 	onSelectionChange,
 	expandedUsername,
@@ -652,6 +666,45 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	};
 
 	const showLoadingState = loading && users.length === 0;
+	const settledPageSignatureRef = useRef(pageSignature);
+	const prevUsersRef = useRef(users);
+	const [pageTransitionKey, setPageTransitionKey] = useState(0);
+	const [activeEnterDirection, setActiveEnterDirection] = useState<
+		"next" | "prev" | "jump"
+	>("jump");
+
+	useEffect(() => {
+		const usersChanged = prevUsersRef.current !== users;
+		prevUsersRef.current = users;
+		if (settledPageSignatureRef.current === pageSignature) return;
+		if (!loading || usersChanged) {
+			settledPageSignatureRef.current = pageSignature;
+			setActiveEnterDirection(pageDirection);
+			setPageTransitionKey((current) => current + 1);
+		}
+	}, [loading, pageDirection, pageSignature, users]);
+
+	const isPageSwitching =
+		loading &&
+		users.length > 0 &&
+		settledPageSignatureRef.current !== pageSignature;
+
+	const enterAnimationClass =
+		pageTransitionKey === 0
+			? undefined
+			: cn(
+					activeEnterDirection === "next"
+						? isRTL
+							? "animate-rb-page-prev"
+							: "animate-rb-page-next"
+						: activeEnterDirection === "prev"
+							? isRTL
+								? "animate-rb-page-next"
+								: "animate-rb-page-prev"
+							: "animate-rb-fade-in",
+					"motion-reduce:animate-none",
+				);
+
 	const rows = table.getRowModel().rows;
 	const visibleColumnCount = table.getVisibleFlatColumns().length || 1;
 	const selectedSet = useMemo(
@@ -689,6 +742,15 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 
 		return (
 			<div className="flex flex-col gap-2.5">
+				{isPageSwitching ? (
+					<div
+						aria-hidden="true"
+						className="h-[2px] w-full overflow-hidden rounded-full bg-panel-accent/15"
+					>
+						<span className="block h-full w-2/5 rounded-full bg-panel-accent animate-rb-progress-indeterminate motion-reduce:animate-none" />
+					</div>
+				) : null}
+
 				<div className="flex items-center justify-between px-1.5">
 					<label className="flex cursor-pointer touch-manipulation items-center gap-2 text-xs font-medium text-panel-text-secondary select-none">
 						<span className="flex size-9 items-center justify-center">
@@ -716,25 +778,34 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					) : null}
 				</div>
 
-				{users.map((user) => (
-					<UserMobileCard
-						key={user.username}
-						user={user}
-						columns={activeColumns}
-						selected={selectedSet.has(user.username)}
-						expanded={expandedUsername === user.username}
-						canViewTraffic={canViewTraffic}
-						linkTemplates={linkTemplates}
-						getRowActions={getUserRowActions}
-						canEdit={canEditUser(user)}
-						canDelete={canDeleteUser(user)}
-						onSelectChange={handleMobileSelectChange}
-						onToggleExpand={onToggleExpand}
-						onEdit={onEditUser}
-						onDelete={onDeleteUser}
-						onOpenQr={onOpenQr}
-					/>
-				))}
+				<div
+					key={pageTransitionKey}
+					className={cn(
+						"flex flex-col gap-2.5 transition-opacity duration-150",
+						isPageSwitching && "pointer-events-none opacity-[0.58]",
+						enterAnimationClass,
+					)}
+				>
+					{users.map((user) => (
+						<UserMobileCard
+							key={user.username}
+							user={user}
+							columns={activeColumns}
+							selected={selectedSet.has(user.username)}
+							expanded={expandedUsername === user.username}
+							canViewTraffic={canViewTraffic}
+							linkTemplates={linkTemplates}
+							getRowActions={getUserRowActions}
+							canEdit={canEditUser(user)}
+							canDelete={canDeleteUser(user)}
+							onSelectChange={handleMobileSelectChange}
+							onToggleExpand={onToggleExpand}
+							onEdit={onEditUser}
+							onDelete={onDeleteUser}
+							onOpenQr={onOpenQr}
+						/>
+					))}
+				</div>
 			</div>
 		);
 	}
@@ -748,8 +819,16 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	return (
 		<div
 			ref={containerRef}
-			className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface"
+			className="relative overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface"
 		>
+			{isPageSwitching ? (
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] overflow-hidden bg-panel-accent/15"
+				>
+					<span className="block h-full w-2/5 rounded-full bg-panel-accent animate-rb-progress-indeterminate motion-reduce:animate-none" />
+				</div>
+			) : null}
 			<Table
 				aria-label={t("users")}
 				dir={isRTL ? "rtl" : "ltr"}
@@ -864,7 +943,13 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					))}
 				</TableHeader>
 
-				<TableBody>
+				<TableBody
+					key={pageTransitionKey}
+					className={cn(
+						"transition-opacity duration-150",
+						isPageSwitching && "pointer-events-none opacity-[0.58]",
+					)}
+				>
 					{showLoadingState
 						? Array.from({ length: loadingRows }, (_, rowIndex) => (
 								<TableRow
@@ -897,6 +982,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										hiddenDesktopColumnIds={hiddenDesktopColumnIds}
 										isCompactActions={isCompactActions}
 										isRTL={isRTL}
+										cellEnterClass={enterAnimationClass}
 										onToggleExpand={onToggleExpand}
 										getUserRowActions={getUserRowActions}
 										renderExpandedRow={renderExpandedRow}

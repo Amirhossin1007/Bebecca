@@ -4,9 +4,8 @@ import dayjs from "dayjs";
 import { useColorMode } from "lib/color-mode";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { User, UserListItem } from "types/User";
+import type { UserListItem } from "types/User";
 import { generateDistinctColors } from "utils/color";
-import type { TabValue } from "./userDialog.types";
 
 type UsageNodeSlice = {
 	nodeName: string;
@@ -18,36 +17,22 @@ export type UserUsageNodeRow = UsageNodeSlice & {
 	percent: number;
 };
 
-type UseUserDialogUsageOptions = {
-	editingUser: User | null;
-	isEditing: boolean;
-	canViewTraffic: boolean;
-	editingUserInitialTab: number | null;
-};
-
-export const useUserDialogUsage = ({
-	editingUser,
-	isEditing,
-	canViewTraffic,
-	editingUserInitialTab,
-}: UseUserDialogUsageOptions) => {
+export const useUserUsageHistory = (user: UserListItem | null) => {
 	const { t } = useTranslation();
 	const { colorMode } = useColorMode();
 	const fetchUserUsage = useDashboard((state) => state.fetchUserUsage);
 
-	const [tab, setTab] = useState<TabValue>("details");
 	const [usageFilter, setUsageFilter] = useState("1m");
-	const [usageFetched, setUsageFetched] = useState(false);
 	const [usageLoading, setUsageLoading] = useState(false);
 	const [slices, setSlices] = useState<UsageNodeSlice[]>([]);
 	const usageFetchSequence = useRef(0);
 
 	const fetchUsageWithFilter = useCallback(
-		(query: FilterUsageType) => {
-			if (!editingUser) return;
+		(query: FilterUsageType, targetUser: UserListItem | null = user) => {
+			if (!targetUser) return;
 			const requestId = ++usageFetchSequence.current;
 			setUsageLoading(true);
-			fetchUserUsage(editingUser as unknown as UserListItem, query)
+			fetchUserUsage(targetUser, query)
 				.then((data) => {
 					if (requestId !== usageFetchSequence.current) return;
 					const usages = (
@@ -83,41 +68,24 @@ export const useUserDialogUsage = ({
 					}
 				});
 		},
-		[editingUser, fetchUserUsage],
+		[fetchUserUsage, user],
 	);
 
 	useEffect(() => {
-		if (
-			!isEditing ||
-			!canViewTraffic ||
-			editingUserInitialTab !== 1 ||
-			usageFetched
-		) {
+		if (!user) {
+			usageFetchSequence.current += 1;
+			setSlices([]);
+			setUsageLoading(false);
 			return;
 		}
-		setUsageFetched(true);
-		setTab("usage");
-		fetchUsageWithFilter({
-			start: dayjs().utc().subtract(30, "day").format("YYYY-MM-DDTHH:mm:ss"),
-		});
-	}, [
-		isEditing,
-		canViewTraffic,
-		editingUserInitialTab,
-		usageFetched,
-		fetchUsageWithFilter,
-	]);
-
-	const handleTabChange = (value: string) => {
-		const next = value as TabValue;
-		setTab(next);
-		if (next === "usage" && isEditing && !usageFetched) {
-			setUsageFetched(true);
-			fetchUsageWithFilter({
+		setUsageFilter("1m");
+		fetchUsageWithFilter(
+			{
 				start: dayjs().utc().subtract(30, "day").format("YYYY-MM-DDTHH:mm:ss"),
-			});
-		}
-	};
+			},
+			user,
+		);
+	}, [fetchUsageWithFilter, user]);
 
 	const totalUsageBytes = useMemo(
 		() => slices.reduce((sum, item) => sum + item.bytes, 0),
@@ -147,7 +115,6 @@ export const useUserDialogUsage = ({
 	);
 
 	return {
-		tab,
 		usageFilter,
 		setUsageFilter,
 		usage,
@@ -155,6 +122,5 @@ export const useUserDialogUsage = ({
 		totalUsageBytes,
 		usageLoading,
 		fetchUsageWithFilter,
-		handleTabChange,
 	};
 };

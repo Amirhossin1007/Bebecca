@@ -1,3 +1,4 @@
+import { AppleEmojiText } from "components/common/AppleEmojiText";
 import {
 	type DataTableColumn,
 	type DataTableRowAction,
@@ -179,7 +180,8 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 							<UserStatusLabel status={user.status} className="text-xs" />
 							{user.service_name ? (
 								<span className="truncate text-xs text-panel-text-muted">
-									· {user.service_name}
+									{" · "}
+									<AppleEmojiText>{user.service_name}</AppleEmojiText>
 								</span>
 							) : null}
 						</div>

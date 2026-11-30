@@ -16,10 +16,13 @@ import { Ban, Check, Lock, RefreshCw, Trash2, Unlink } from "lucide-react";
 import {
 	type ComponentPropsWithoutRef,
 	type FC,
+	lazy,
 	type ReactNode,
+	Suspense,
 	useCallback,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { Trans, useTranslation } from "react-i18next";
@@ -52,6 +55,10 @@ type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 	renderToolbar?: (endActions: ReactNode) => ReactNode;
 	headerActions?: ReactNode;
 };
+
+const UserUsageModal = lazy(async () => ({
+	default: (await import("./users/table/UserUsageModal")).UserUsageModal,
+}));
 
 export const UsersTable: FC<UsersTableProps> = ({
 	toolbar,
@@ -125,8 +132,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 		!isAdminDisabled && canRevokeSub && !userManagementLocked;
 
 	const rowsToRender = filters.limit || 20;
+	const currentPageIndex = Math.floor(
+		(filters.offset ?? 0) / Math.max(rowsToRender, 1),
+	);
+	const pageSignature = `${currentPageIndex}:${rowsToRender}`;
 	const compactRowActions = rowsToRender > 20;
-	const isFiltered = usersResponse.users.length !== usersResponse.total;
 	const hasUsageScopeFilter = Boolean(
 		filters.search?.trim() ||
 			filters.status ||
@@ -134,11 +144,61 @@ export const UsersTable: FC<UsersTableProps> = ({
 			filters.owner ||
 			filters.serviceId,
 	);
+	const hasAnyActiveFilter = Boolean(
+		hasUsageScopeFilter ||
+			(filters.groups && filters.groups.length > 0) ||
+			(filters.tags && filters.tags.length > 0),
+	);
+	const isFiltered =
+		hasAnyActiveFilter || usersResponse.users.length !== usersResponse.total;
+
+	const tableSectionRef = useRef<HTMLDivElement>(null);
+	const previousPageRef = useRef({
+		index: currentPageIndex,
+		size: rowsToRender,
+	});
+	const [pageDirection, setPageDirection] = useState<
+		"next" | "prev" | "jump"
+	>("jump");
 
 	const [expandedUsername, setExpandedUsername] = useState<string | null>(null);
 	const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
 	const [userPendingDelete, setUserPendingDelete] =
 		useState<UserListItem | null>(null);
+
+	useEffect(() => {
+		const previous = previousPageRef.current;
+		if (
+			previous.index === currentPageIndex &&
+			previous.size === rowsToRender
+		) {
+			return;
+		}
+		const direction =
+			previous.size === rowsToRender
+				? currentPageIndex > previous.index
+					? "next"
+					: "prev"
+				: "jump";
+		previousPageRef.current = {
+			index: currentPageIndex,
+			size: rowsToRender,
+		};
+		setPageDirection(direction);
+		setExpandedUsername(null);
+		const element = tableSectionRef.current;
+		if (!element || typeof window === "undefined") return;
+		const rect = element.getBoundingClientRect();
+		if (rect.top < 72) {
+			const reduceMotion = window.matchMedia?.(
+				"(prefers-reduced-motion: reduce)",
+			).matches;
+			window.scrollTo({
+				top: Math.max(0, window.scrollY + rect.top - 72),
+				behavior: reduceMotion ? "auto" : "smooth",
+			});
+		}
+	}, [currentPageIndex, rowsToRender]);
 
 	const visibleUsernameSet = useMemo(
 		() => new Set(usersResponse.users.map((user) => user.username)),
@@ -179,6 +239,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 		contextAction,
 		ipDialog,
 		setIPDialog,
+		usageDialogUser,
+		setUsageDialogUser,
 		pendingConfirmAction,
 		setPendingConfirmAction,
 		confirmActionBusy,
@@ -189,6 +251,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 	} = useUserRowActions({
 		userData,
 		canOpenUserDialog,
+		canViewTraffic,
 		canToggleUserStatus,
 		canResetUsageActions,
 		canRevokeSubActions,
@@ -356,14 +419,36 @@ export const UsersTable: FC<UsersTableProps> = ({
 		],
 	);
 
+	const handleClearFiltersFromEmpty = useCallback(() => {
+		onFilterChange({
+			search: "",
+			status: undefined,
+			advancedFilters: [],
+			serviceId: undefined,
+			owner: undefined,
+			groups: [],
+			tags: [],
+			tagMatchAll: false,
+			offset: 0,
+		});
+	}, [onFilterChange]);
+
 	const emptyStateNode = useMemo(
 		() => (
 			<UsersEmptyState
 				isFiltered={isFiltered}
 				isCreateDisabled={canCreateDisabled}
+				onClearFilters={
+					hasAnyActiveFilter ? handleClearFiltersFromEmpty : undefined
+				}
 			/>
 		),
-		[canCreateDisabled, isFiltered],
+		[
+			canCreateDisabled,
+			handleClearFiltersFromEmpty,
+			hasAnyActiveFilter,
+			isFiltered,
+		],
 	);
 
 	const filteredUsageTotal = usersResponse.usage_total ?? null;
@@ -437,7 +522,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				</div>
 			)}
 
-			<div className="relative">
+			<div ref={tableSectionRef} className="relative">
 				<div
 					aria-hidden={isAdminDisabled ? true : undefined}
 					className={cn(
@@ -452,6 +537,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 						loading={loading}
 						loadingRows={rowsToRender}
 						compactRowActions={compactRowActions}
+						pageSignature={pageSignature}
+						pageDirection={pageDirection}
 						selectedUsernames={selectedUsernames}
 						onSelectionChange={setSelectedUsernames}
 						expandedUsername={expandedUsername}
@@ -509,7 +596,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						variant="outline"
 						size="sm"
 						loading={bulk.bulkAction === "disable"}
-						className="rounded-[12px] max-md:min-h-11"
+						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 					>
 						<Ban aria-hidden="true" className="size-4" />
 						<span>{t("usersTable.disableUser")}</span>
@@ -526,7 +613,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						variant="outline"
 						size="sm"
 						loading={bulk.bulkAction === "enable"}
-						className="rounded-[12px] max-md:min-h-11"
+						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 					>
 						<Check aria-hidden="true" className="size-4" />
 						<span>{t("usersTable.enableUser")}</span>
@@ -543,7 +630,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						variant="outline"
 						size="sm"
 						loading={bulk.bulkAction === "reset"}
-						className="rounded-[12px] max-md:min-h-11"
+						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 					>
 						<RefreshCw aria-hidden="true" className="size-4" />
 						<span>{t("usersTable.resetUsage")}</span>
@@ -560,7 +647,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						variant="outline"
 						size="sm"
 						loading={bulk.bulkAction === "revoke"}
-						className="rounded-[12px] max-md:min-h-11"
+						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 					>
 						<Unlink aria-hidden="true" className="size-4" />
 						<span>{t("usersTable.revokeSub")}</span>
@@ -579,7 +666,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 							variant="outline"
 							size="sm"
 							loading={bulk.bulkAction === "delete"}
-							className="rounded-[12px] border-destructive/50 bg-transparent text-red-700 min-[769px]:hover:bg-panel-danger/12 dark:text-red-400 max-md:min-h-11"
+							className="rounded-[12px] border-red-500/40 bg-red-500/[0.06] text-red-700 dark:border-red-400/35 dark:bg-red-500/[0.08] dark:text-red-400 min-[769px]:hover:border-red-500/55 min-[769px]:hover:bg-red-500/14 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300 max-md:min-h-11"
 						>
 							<Trash2 aria-hidden="true" className="size-4" />
 							<span>{t("delete")}</span>
@@ -594,6 +681,15 @@ export const UsersTable: FC<UsersTableProps> = ({
 				onClose={() => setIPDialog(null)}
 				onCopyIPs={handleCopyIPs}
 			/>
+
+			{usageDialogUser ? (
+				<Suspense fallback={null}>
+					<UserUsageModal
+						user={usageDialogUser}
+						onClose={() => setUsageDialogUser(null)}
+					/>
+				</Suspense>
+			) : null}
 
 			<ConfirmDialog
 				open={Boolean(userPendingDelete)}
@@ -639,7 +735,14 @@ export const UsersTable: FC<UsersTableProps> = ({
 					pendingConfirmAction ? (
 						<p className="text-[13px] leading-relaxed text-panel-text-secondary">
 							<Trans
-								components={{ b: <b className="font-semibold text-panel-text" /> }}
+								components={{
+									b: (
+										<b
+											dir="ltr"
+											className="inline-block font-semibold text-panel-text [unicode-bidi:isolate]"
+										/>
+									),
+								}}
 							>
 								{t(
 									pendingConfirmAction.type === "disable"

@@ -73,8 +73,14 @@ const sampleActions: DataTableRowAction<UserListItem>[] = [
 	},
 	{ id: "qr", section: "access", label: "QR Code", onClick: () => {} },
 	{
+		id: "usage-history",
+		section: "inspect",
+		label: "Usage history",
+		onClick: () => {},
+	},
+	{
 		id: "get-ips",
-		section: "lifecycle",
+		section: "inspect",
 		label: "View IP addresses",
 		onClick: () => {},
 	},
@@ -118,7 +124,11 @@ describe("UserExpandedPanel", () => {
 		expect(markup).toContain("6.36 MB / 1 GB");
 		expect(markup).toContain("jadid");
 		expect(markup).toContain("userDialog.periodicUsageReset");
+		expect(markup).toContain("Usage history");
 		expect(markup).toContain("View IP addresses");
+		expect(markup.indexOf("Usage history")).toBeLessThan(
+			markup.indexOf("View IP addresses"),
+		);
 		expect(markup).toContain("Disable user");
 		expect(markup).toContain("Reset usage");
 		expect(markup).toContain("Revoke subscription");

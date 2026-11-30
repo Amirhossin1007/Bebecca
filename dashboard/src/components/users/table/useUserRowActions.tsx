@@ -3,6 +3,7 @@ import { getApiErrorMessage } from "components/users/apiError";
 import { useDashboard } from "contexts/DashboardContext";
 import {
 	Ban,
+	BarChart3,
 	Check,
 	Copy,
 	Globe,
@@ -39,6 +40,7 @@ type NotifyFn = (
 type UseUserRowActionsOptions = {
 	userData: UserApi;
 	canOpenUserDialog: boolean;
+	canViewTraffic: boolean;
 	canToggleUserStatus: boolean;
 	canResetUsageActions: boolean;
 	canRevokeSubActions: boolean;
@@ -59,6 +61,7 @@ export type PendingUserRowConfirmAction =
 export const useUserRowActions = ({
 	userData,
 	canOpenUserDialog,
+	canViewTraffic,
 	canToggleUserStatus,
 	canResetUsageActions,
 	canRevokeSubActions,
@@ -76,6 +79,9 @@ export const useUserRowActions = ({
 
 	const [contextAction, setContextAction] = useState<string | null>(null);
 	const [ipDialog, setIPDialog] = useState<UserIPDialogState | null>(null);
+	const [usageDialogUser, setUsageDialogUser] = useState<UserListItem | null>(
+		null,
+	);
 	const [pendingConfirmAction, setPendingConfirmAction] =
 		useState<PendingUserRowConfirmAction | null>(null);
 	const [confirmActionBusy, setConfirmActionBusy] = useState(false);
@@ -279,9 +285,19 @@ export const useUserRowActions = ({
 				},
 			);
 
+			if (canViewTraffic) {
+				actions.push({
+					id: "usage-history",
+					section: "inspect",
+					label: t("usersTable.usageHistory"),
+					icon: <BarChart3 className="size-4" />,
+					onClick: () => setUsageDialogUser(user),
+				});
+			}
+
 			actions.push({
 				id: "get-ips",
-				section: "lifecycle",
+				section: "inspect",
 				label: t("usersTable.getIps"),
 				icon: <Globe className="size-4" />,
 				disabled: contextAction === "ips",
@@ -359,6 +375,7 @@ export const useUserRowActions = ({
 			canResetUsageActions,
 			canRevokeSubActions,
 			canToggleUserStatus,
+			canViewTraffic,
 			contextAction,
 			copyUserText,
 			handleGetIPs,
@@ -380,6 +397,8 @@ export const useUserRowActions = ({
 		contextAction,
 		ipDialog,
 		setIPDialog,
+		usageDialogUser,
+		setUsageDialogUser,
 		pendingConfirmAction,
 		setPendingConfirmAction,
 		confirmActionBusy,

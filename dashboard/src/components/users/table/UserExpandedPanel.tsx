@@ -39,6 +39,7 @@ const ACCESS_ACTION_IDS = new Set([
 	"qr",
 ]);
 const OPERATIONAL_ACTION_IDS = new Set([
+	"usage-history",
 	"get-ips",
 	"disable",
 	"enable",
@@ -173,6 +174,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		);
 
 		const resolvedOperational = [
+			"usage-history",
 			"get-ips",
 			"disable",
 			"enable",

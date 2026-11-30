@@ -36,10 +36,9 @@ import {
 	buildEditUserPayload,
 	validateUserDialogLimits,
 } from "./userDialog.submit";
-import type { FormType } from "./userDialog.types";
+import type { FormType, TabValue } from "./userDialog.types";
 import { useUserDialogAutoRenew } from "./useUserDialogAutoRenew";
 import { useUserDialogLinks } from "./useUserDialogLinks";
-import { useUserDialogUsage } from "./useUserDialogUsage";
 
 export const useUserDialogForm = () => {
 	const editingUser = useDashboard((state) => state.editingUser);
@@ -56,9 +55,7 @@ export const useUserDialogForm = () => {
 		(state) => state.users.active_total ?? null,
 	);
 	const isUserLimitReached = useDashboard((state) => state.isUserLimitReached);
-	const editingUserInitialTab = useDashboard(
-		(state) => state.editingUserInitialTab,
-	);
+	const [tab, setTab] = useState<TabValue>("details");
 
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
@@ -208,13 +205,6 @@ export const useUserDialogForm = () => {
 		scrollBodyToEnd,
 	});
 
-	const usageState = useUserDialogUsage({
-		editingUser: editingUser ?? null,
-		isEditing,
-		canViewTraffic,
-		editingUserInitialTab,
-	});
-
 	const linksState = useUserDialogLinks(editingUser ?? null);
 
 	const expireHelperText = useMemo(() => {
@@ -300,6 +290,7 @@ export const useUserDialogForm = () => {
 	const onClose = () => {
 		clearSubmitTimers();
 		setError(null);
+		setTab("details");
 		onCreateUser(false);
 		onEditingUser(null);
 	};
@@ -576,8 +567,9 @@ export const useUserDialogForm = () => {
 		handleDeleteUser,
 		handleResetUsage,
 		handleRevokeSubscription,
+		tab,
+		handleTabChange: (value: string) => setTab(value as TabValue),
 		...autoRenew,
-		...usageState,
 		...linksState,
 	};
 };

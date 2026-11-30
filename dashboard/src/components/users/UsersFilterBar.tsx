@@ -322,7 +322,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 							offset: 0,
 						})
 					}
-					loading={loading}
+					loading={loading && search.trim().length > 0}
 					onClear={clearSearch}
 					rightElement={
 						<Tooltip>
@@ -359,10 +359,11 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 									</span>
 									{hasClearableFilters ? (
 										<Button
+											type="button"
 											onClick={clearAdvancedFilters}
 											variant="ghost"
 											size="xs"
-											className="rounded-[10px] text-panel-text-secondary"
+											className="rounded-[10px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text"
 										>
 											{t("filters.advancedClear")}
 										</Button>
@@ -389,16 +390,18 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 								</div>
 								<SheetFooter className="flex-row gap-2 border-t border-panel-border px-5 py-3">
 									<Button
+										type="button"
 										onClick={clearAdvancedFilters}
 										disabled={!hasClearableFilters}
 										variant="outline"
-										className="min-h-11 flex-1 rounded-[12px]"
+										className="min-h-11 flex-1 rounded-[12px] border-panel-border/85 bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text"
 									>
 										{t("filters.advancedClear")}
 									</Button>
 									<Button
+										type="button"
 										onClick={() => setMobileSheetOpen(false)}
-										className="min-h-11 flex-1 rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover"
+										className="min-h-11 flex-1 rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
 									>
 										{t("close")}
 									</Button>
@@ -451,9 +454,10 @@ export const UsersCreateButton: FC = () => {
 
 	return (
 		<Button
+			type="button"
 			aria-label={t("createUser")}
 			onClick={() => onCreateUser(true)}
-			className="h-9 shrink-0 gap-1.5 rounded-[12px] bg-panel-accent px-3.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.14),inset_0_1px_0_0_rgba(255,255,255,0.22)] whitespace-nowrap min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
+			className="h-9 shrink-0 gap-1.5 rounded-[12px] bg-panel-accent px-3.5 text-[13px] font-semibold text-white shadow-[0_1px_2px_rgba(0,0,0,0.14),inset_0_1px_0_0_rgba(255,255,255,0.22)] whitespace-nowrap min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11"
 		>
 			<Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
 			<span>{t("createUser")}</span>

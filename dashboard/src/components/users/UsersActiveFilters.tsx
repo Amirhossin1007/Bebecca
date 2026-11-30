@@ -1,3 +1,4 @@
+import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { Button } from "components/ui/button";
 import { ADVANCED_FILTER_OPTIONS } from "constants/advancedFilters";
 import type { FilterType } from "contexts/DashboardContext";
@@ -202,13 +203,15 @@ export const UsersActiveFilters: FC<UsersActiveFiltersProps> = ({
 									className={cn("size-1.5 shrink-0 rounded-full", chip.dotClass)}
 								/>
 							) : null}
-							<span className="truncate">{chip.label}</span>
+							<span className="truncate">
+								<AppleEmojiText>{chip.label}</AppleEmojiText>
+							</span>
 							{chip.ltrValue ? (
 								<span
 									dir="ltr"
 									className="max-w-[160px] truncate font-semibold text-panel-text [unicode-bidi:isolate]"
 								>
-									{chip.ltrValue}
+									<AppleEmojiText>{chip.ltrValue}</AppleEmojiText>
 								</span>
 							) : null}
 							<X

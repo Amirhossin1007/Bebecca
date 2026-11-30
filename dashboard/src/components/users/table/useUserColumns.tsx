@@ -1,3 +1,4 @@
+import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { TagChips } from "components/labels/TagChips";
 import { OnlineStatus } from "components/OnlineStatus";
 import type { DataTableColumn } from "components/ui";
@@ -147,7 +148,11 @@ export const useUserColumns = ({
 							user.service_name ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
-						{user.service_name ?? t("usersTable.defaultService")}
+						{user.service_name ? (
+							<AppleEmojiText>{user.service_name}</AppleEmojiText>
+						) : (
+							t("usersTable.defaultService")
+						)}
 					</p>
 				),
 			},
@@ -172,7 +177,11 @@ export const useUserColumns = ({
 							user.group ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
-						{user.group?.name ?? "–"}
+						{user.group ? (
+							<AppleEmojiText>{user.group.name}</AppleEmojiText>
+						) : (
+							"–"
+						)}
 					</p>
 				),
 			},

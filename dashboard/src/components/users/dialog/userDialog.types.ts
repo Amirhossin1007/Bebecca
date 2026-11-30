@@ -30,7 +30,7 @@ export type FormType = Pick<
 	tags: string[];
 };
 
-export type TabValue = "details" | "usage" | "links";
+export type TabValue = "details" | "links";
 
 export type AutoRenewRule = {
 	id: string;

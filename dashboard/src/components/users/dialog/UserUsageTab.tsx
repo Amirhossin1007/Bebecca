@@ -1,4 +1,5 @@
 import type { ApexOptions } from "apexcharts";
+import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { UsageFilter } from "components/UsageFilter";
 import { Skeleton } from "components/ui/skeleton";
 import type { FilterUsageType } from "contexts/DashboardContext";
@@ -89,7 +90,7 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 											style={{ backgroundColor: node.color }}
 										/>
 										<span className="truncate text-xs font-medium text-panel-text sm:text-[13px]">
-											{node.nodeName}
+											<AppleEmojiText>{node.nodeName}</AppleEmojiText>
 										</span>
 									</span>
 									<span
