@@ -195,8 +195,9 @@ export const DataTableSortMenu = ({
 													size="xs"
 													className={cn(
 														"h-7 rounded-[10px] px-2 text-xs font-medium",
-														selected &&
-															"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+														selected
+															? "bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
+															: "border-panel-border/80 bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 													)}
 													variant={selected ? "default" : "outline"}
 												>

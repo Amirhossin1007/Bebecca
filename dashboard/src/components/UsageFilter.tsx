@@ -1,4 +1,3 @@
-import type { ColorMode } from "lib/color-mode";
 import type { ApexOptions } from "apexcharts";
 import {
 	DateRangePicker,
@@ -6,6 +5,7 @@ import {
 } from "components/common/DateRangePicker";
 import type { FilterUsageType } from "contexts/DashboardContext";
 import dayjs, { type ManipulateType } from "dayjs";
+import type { ColorMode } from "lib/color-mode";
 import { type FC, useMemo, useState } from "react";
 import { generateDistinctColors } from "utils/color";
 import { formatBytes } from "utils/formatByte";
@@ -13,6 +13,7 @@ import { formatBytes } from "utils/formatByte";
 export type UsageFilterProps = {
 	onChange: (filter: string, query: FilterUsageType) => void;
 	defaultValue: string;
+	className?: string;
 };
 
 const usagePresets = [
@@ -33,7 +34,8 @@ const parseRangeKey = (value: string) => {
 		m: "month",
 		y: "year",
 	} as const;
-	const unit = unitBySuffix[value[value.length - 1] as keyof typeof unitBySuffix];
+	const unit =
+		unitBySuffix[value[value.length - 1] as keyof typeof unitBySuffix];
 	return Number.isFinite(num) && unit ? { num, unit } : null;
 };
 
@@ -61,9 +63,18 @@ const toFilterQuery = (value: DateRangeValue): FilterUsageType => ({
 	end: dayjs(value.end).utc().format("YYYY-MM-DDTHH:mm:ss"),
 });
 
+const escapeHtml = (raw: string) =>
+	raw
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
+
 export const UsageFilter: FC<UsageFilterProps> = ({
 	onChange,
 	defaultValue,
+	className,
 	...props
 }) => {
 	const initialRange = useMemo(
@@ -73,14 +84,17 @@ export const UsageFilter: FC<UsageFilterProps> = ({
 	const [range, setRange] = useState<DateRangeValue>(initialRange);
 
 	return (
-		<div {...props}>
+		<div className={className} {...props}>
 			<DateRangePicker
 				value={range}
 				presets={usagePresets}
 				defaultPreset={defaultValue || "1m"}
 				onChange={(nextRange) => {
 					setRange(nextRange);
-					onChange(nextRange.key || nextRange.presetKey || "custom", toFilterQuery(nextRange));
+					onChange(
+						nextRange.key || nextRange.presetKey || "custom",
+						toFilterQuery(nextRange),
+					);
 				}}
 			/>
 		</div>
@@ -90,99 +104,97 @@ export const UsageFilter: FC<UsageFilterProps> = ({
 export function createUsageConfig(
 	colorMode: ColorMode,
 	title: string,
-	series: any = [],
-	labels: any = [],
+	series: number[] = [],
+	labels: string[] = [],
 ) {
-	const total = formatBytes((series as [number]).reduce((t, c) => t + c, 0));
+	const totalBytes = series.reduce((sum, item) => sum + (Number(item) || 0), 0);
+	const totalText = formatBytes(totalBytes);
+	const titleText =
+		title && !title.endsWith(" ") && !title.endsWith(":")
+			? `${title} ${totalText}`
+			: `${title}${totalText}`;
+	const textColor = colorMode === "dark" ? "#E2E8F0" : "#1E293B";
+	const legendColor = colorMode === "dark" ? "#94A3B8" : "#475569";
+
 	return {
-		series: series,
+		series,
 		options: {
-			labels: labels,
+			labels,
 			chart: {
 				width: "100%",
 				height: "100%",
 				type: "donut",
+				fontFamily: "inherit",
 				animations: {
 					enabled: false,
 				},
 			},
+			plotOptions: {
+				pie: {
+					donut: {
+						size: "68%",
+					},
+				},
+			},
 			title: {
-				text: `${title}${total}`,
+				text: titleText,
 				align: "center",
 				style: {
-					fontWeight: "500",
-					color:
-						colorMode === "dark" ? "var(--color-gray-300)" : undefined,
+					fontSize: "13px",
+					fontWeight: "600",
+					color: textColor,
 				},
 			},
 			legend: {
 				position: "bottom",
+				fontSize: "12px",
 				labels: {
-					colors: colorMode === "dark" ? "#CBD5E0" : undefined,
+					colors: legendColor,
 					useSeriesColors: false,
 				},
 			},
 			stroke: {
-				width: 1,
-				colors: undefined,
+				width: 2,
+				colors: [colorMode === "dark" ? "#242424" : "#ffffff"],
 			},
 			dataLabels: {
-				// ApexCharts 8 types these callbacks loosely; the runtime shape is
-				// unchanged, so the option object narrows them once here.
+				enabled: series.length <= 6,
 				formatter: (_val: unknown, opts: unknown) => {
 					const { seriesIndex, w } = opts as {
 						seriesIndex: number;
 						w: { config: { series: number[] } };
 					};
-					return formatBytes(w.config.series[seriesIndex], 1);
+					return formatBytes(w.config.series[seriesIndex] ?? 0, 1);
 				},
 			},
 			tooltip: {
 				custom: (opts: unknown) => {
-					const { series, seriesIndex, w } = opts as {
-						// One entry per series; a single-series chart flattens it to numbers.
+					const { series: rawSeries, seriesIndex, w } = opts as {
 						series: Array<number | number[]>;
 						seriesIndex: number;
 						w: {
 							globals: { colors: string[] };
-							config: { labels: string[] };
+							config: { labels: string[]; series: number[] };
 						};
 					};
-					const current = series[seriesIndex];
-					const value = typeof current === "number" ? current : 0;
-					const readable = formatBytes(value, 1);
-					const seriesList: any[] = Array.isArray(series)
-						? series
-						: Array.isArray((w as any)?.config?.series)
-							? (w as any).config.series
-							: [];
-					const sum = seriesList.reduce((acc: number, curr: any) => {
-						const val =
-							typeof curr === "number"
-								? curr
-								: Array.isArray(curr)
-									? Number(curr[0])
-									: 0;
-						return acc + (Number(val) || 0);
-					}, 0);
-					const total = Math.max(sum, 1);
-					const percent = `${Math.round((value / total) * 1000) / 10}%`;
-					return `
-            <div style="
-                    background-color: ${w.globals.colors[seriesIndex]};
-                    padding-left:12px;
-                    padding-right:12px;
-                    padding-top:6px;
-                    padding-bottom:6px;
-                    font-size:0.725rem;
-                  "
-            >
-              ${w.config.labels[seriesIndex]}: <b>${percent}, ${readable}</b>
-            </div>
-          `;
+					const list = Array.isArray(rawSeries)
+						? rawSeries
+						: (w?.config?.series ?? []);
+					const current = Number(list[seriesIndex]) || 0;
+					const sum = Math.max(
+						list.reduce<number>((acc, item) => acc + (Number(item) || 0), 0),
+						1,
+					);
+					const percent = `${Math.round((current / sum) * 1000) / 10}%`;
+					const readable = formatBytes(current, 1);
+					const label = escapeHtml(
+						String(w?.config?.labels?.[seriesIndex] ?? ""),
+					);
+					const color = w?.globals?.colors?.[seriesIndex] ?? "#3b82f6";
+					return `<div style="background:var(--rb-panel-surface,#242424);color:var(--rb-panel-text,#f8fafc);border:1px solid var(--rb-panel-border,rgba(255,255,255,0.14));border-radius:10px;padding:7px 11px;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,0.32);display:flex;align-items:center;gap:8px;font-family:inherit;"><span style="width:8px;height:8px;border-radius:999px;background:${color};flex-shrink:0;"></span><span>${label}</span><span dir="ltr" style="font-weight:600;unicode-bidi:isolate;">${readable} (${percent})</span></div>`;
 				},
 			},
-			colors: generateDistinctColors(series.length),
+			colors: series.length > 0 ? generateDistinctColors(series.length) : [],
 		} as ApexOptions,
 	};
 }

@@ -45,79 +45,96 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 		<Collapsible
 			open={open}
 			onOpenChange={onOpenChange}
-			className="flex flex-col gap-3 sm:col-span-2"
+			className="overflow-hidden rounded-[14px] border border-panel-border/80 bg-panel-elevated/25"
 		>
-			<CollapsibleTrigger className="flex min-h-9 max-md:min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] px-1 text-start text-sm font-medium text-panel-text select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent">
-				<span>{t("autoRenew.title")}</span>
-				{rules.length > 0 ? (
-					<Badge variant="secondary" className="rb-tabular tabular-nums">
-						{rules.length}
-					</Badge>
-				) : null}
+			<CollapsibleTrigger className="flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 px-3.5 py-2 text-start text-[13px] font-medium text-panel-text transition-colors duration-150 select-none min-[769px]:hover:bg-panel-elevated/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11">
+				<span className="flex items-center gap-2">
+					<span>{t("autoRenew.title")}</span>
+					{rules.length > 0 ? (
+						<Badge
+							variant="secondary"
+							className="h-5 rounded-full px-1.5 text-[11px] rb-tabular tabular-nums"
+						>
+							{rules.length}
+						</Badge>
+					) : null}
+				</span>
 				<ChevronDown
 					aria-hidden="true"
 					className={cn(
-						"size-4 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+						"size-4 shrink-0 text-panel-text-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
 						open && "rotate-180",
 					)}
 				/>
 			</CollapsibleTrigger>
-			<CollapsibleContent className="flex flex-col gap-3">
+			<CollapsibleContent className="flex flex-col gap-3 border-t border-panel-border/60 px-3.5 py-3">
 				{rules.length === 0 && !ruleDraft ? (
-					<p className="text-sm text-panel-text-muted">{t("autoRenew.empty")}</p>
+					<p className="text-[13px] text-panel-text-muted">
+						{t("autoRenew.empty")}
+					</p>
 				) : null}
-				{rules.map((rule, idx) => {
-					const dayText = deriveDaysFromSeconds(rule.expire);
-					return (
-						<div key={rule.id} className="flex flex-col gap-1">
-							<div className="flex items-center justify-between gap-2 rounded-[14px] border border-panel-border bg-panel-elevated/40 px-3 py-2 text-sm">
-								<span className="text-start rb-tabular tabular-nums text-panel-text">
-									{rule.dataLimit !== null && rule.dataLimit !== undefined ? (
-										<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-											{rule.dataLimit} {dataUnit}
+
+				{rules.length > 0 ? (
+					<div className="divide-y divide-panel-border/60 overflow-hidden rounded-[12px] border border-panel-border/75 bg-panel-surface/70">
+						{rules.map((rule, idx) => {
+							const dayText = deriveDaysFromSeconds(rule.expire);
+							return (
+								<div key={rule.id} className="flex flex-col gap-1 px-3 py-2">
+									<div className="flex items-center justify-between gap-2 text-[13px]">
+										<span className="text-start font-medium text-panel-text rb-tabular tabular-nums">
+											{rule.dataLimit !== null && rule.dataLimit !== undefined ? (
+												<span
+													dir="ltr"
+													className="inline-block [unicode-bidi:isolate]"
+												>
+													{rule.dataLimit} {dataUnit}
+												</span>
+											) : (
+												t("userDialog.autoRenewUnlimited")
+											)}{" "}
+											·{" "}
+											{dayText !== null
+												? `${dayText} ${daysUnit}`
+												: t("userDialog.autoRenewUnlimited")}
 										</span>
-									) : (
-										t("userDialog.autoRenewUnlimited")
-									)}{" "}
-									·{" "}
-									{dayText !== null
-										? `${dayText} ${daysUnit}`
-										: t("userDialog.autoRenewUnlimited")}
-								</span>
-								<div className="flex items-center gap-0.5">
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										aria-label={t("edit")}
-										disabled={disabled}
-										onClick={() => onStartRuleDraft(idx)}
-										className="rounded-[10px] max-md:size-11"
-									>
-										<Pencil aria-hidden="true" />
-									</Button>
-									<Button
-										variant="ghost"
-										size="icon-sm"
-										aria-label={t("delete")}
-										disabled={disabled}
-										onClick={() => onDeleteRule(idx)}
-										className="rounded-[10px] text-red-700 dark:text-red-400 max-md:size-11"
-									>
-										<Trash2 aria-hidden="true" />
-									</Button>
+										<div className="flex items-center gap-0.5">
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon-sm"
+												aria-label={t("edit")}
+												disabled={disabled}
+												onClick={() => onStartRuleDraft(idx)}
+												className="size-8 rounded-[9px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
+											>
+												<Pencil aria-hidden="true" className="size-3.5" />
+											</Button>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon-sm"
+												aria-label={t("delete")}
+												disabled={disabled}
+												onClick={() => onDeleteRule(idx)}
+												className="size-8 rounded-[9px] text-red-600 dark:text-red-400 min-[769px]:hover:bg-red-500/12 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300 max-md:size-11"
+											>
+												<Trash2 aria-hidden="true" className="size-3.5" />
+											</Button>
+										</div>
+									</div>
+									{idx > 0 ? (
+										<p className="text-xs text-panel-text-muted">
+											{t("autoRenew.queuedNote")}
+										</p>
+									) : null}
 								</div>
-							</div>
-							{idx > 0 ? (
-								<p className="text-xs text-panel-text-muted">
-									{t("autoRenew.queuedNote")}
-								</p>
-							) : null}
-						</div>
-					);
-				})}
+							);
+						})}
+					</div>
+				) : null}
 
 				{ruleDraft ? (
-					<div className="grid grid-cols-1 gap-3 rounded-[14px] border border-panel-border bg-panel-elevated/30 p-3 sm:grid-cols-2">
+					<div className="grid grid-cols-1 gap-3 rounded-[12px] border border-panel-border/80 bg-panel-surface/75 p-3 sm:grid-cols-2">
 						<FormField label={t("userDialog.autoRenewDataLimit")}>
 							<UnitInput
 								value={ruleDraft.data}
@@ -145,6 +162,7 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 						</FormField>
 						<div className="flex flex-wrap gap-2 sm:col-span-2">
 							<Button
+								type="button"
 								variant={ruleDraft.addRemaining ? "default" : "outline"}
 								size="sm"
 								disabled={disabled}
@@ -158,9 +176,10 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 									)
 								}
 								className={cn(
-									"rounded-[12px] max-md:min-h-11",
-									ruleDraft.addRemaining &&
-										"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+									"rounded-[10px] text-xs max-md:min-h-11",
+									ruleDraft.addRemaining
+										? "bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
+										: "border-panel-border/80 bg-panel-elevated/35 text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 								)}
 							>
 								{ruleDraft.addRemaining
@@ -168,6 +187,7 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 									: t("userDialog.autoRenewResetUsage")}
 							</Button>
 							<Button
+								type="button"
 								variant={ruleDraft.fireOnEither ? "default" : "outline"}
 								size="sm"
 								disabled={disabled}
@@ -181,9 +201,10 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 									)
 								}
 								className={cn(
-									"rounded-[12px] max-md:min-h-11",
-									ruleDraft.fireOnEither &&
-										"bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover",
+									"rounded-[10px] text-xs max-md:min-h-11",
+									ruleDraft.fireOnEither
+										? "bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
+										: "border-panel-border/80 bg-panel-elevated/35 text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 								)}
 							>
 								{t("userDialog.nextPlanFireOnEither")}
@@ -191,18 +212,20 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 						</div>
 						<div className="flex justify-end gap-2 sm:col-span-2">
 							<Button
+								type="button"
 								variant="outline"
 								size="sm"
 								onClick={() => setRuleDraft(null)}
-								className="rounded-[12px] max-md:min-h-11"
+								className="rounded-[10px] border-panel-border/80 bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 							>
 								{t("cancel")}
 							</Button>
 							<Button
+								type="button"
 								size="sm"
 								disabled={disabled}
 								onClick={onSaveRuleDraft}
-								className="rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
+								className="rounded-[10px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11"
 							>
 								{ruleDraft.index !== null ? t("save") : t("add")}
 							</Button>
@@ -210,13 +233,14 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 					</div>
 				) : (
 					<Button
+						type="button"
 						variant="outline"
 						size="sm"
 						disabled={disabled}
 						onClick={() => onStartRuleDraft(null)}
-						className="self-start rounded-[12px] max-md:min-h-11"
+						className="self-start rounded-[10px] border-panel-border/80 bg-panel-surface/70 text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 					>
-						<Plus aria-hidden="true" />
+						<Plus aria-hidden="true" className="size-3.5" />
 						{t("add")}
 					</Button>
 				)}

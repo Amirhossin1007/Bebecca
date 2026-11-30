@@ -35,19 +35,19 @@ export const UserOtherInfoSection: FC<UserOtherInfoSectionProps> = ({
 		<Collapsible
 			open={open}
 			onOpenChange={onOpenChange}
-			className="flex flex-col gap-3 sm:col-span-2"
+			className="overflow-hidden rounded-[14px] border border-panel-border/80 bg-panel-elevated/25"
 		>
-			<CollapsibleTrigger className="flex min-h-9 max-md:min-h-11 cursor-pointer touch-manipulation items-center gap-2 rounded-[12px] px-1 text-start text-sm font-medium text-panel-text select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent">
+			<CollapsibleTrigger className="flex min-h-10 w-full cursor-pointer touch-manipulation items-center justify-between gap-2 px-3.5 py-2 text-start text-[13px] font-medium text-panel-text transition-colors duration-150 select-none min-[769px]:hover:bg-panel-elevated/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11">
 				<span>{t("otherInfo.title")}</span>
 				<ChevronDown
 					aria-hidden="true"
 					className={cn(
-						"size-4 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+						"size-4 shrink-0 text-panel-text-muted transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
 						open && "rotate-180",
 					)}
 				/>
 			</CollapsibleTrigger>
-			<CollapsibleContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<CollapsibleContent className="grid grid-cols-1 gap-3.5 border-t border-panel-border/60 px-3.5 py-3 sm:grid-cols-2">
 				<FormField label={t("groups.group")}>
 					<Controller
 						control={form.control}
@@ -79,19 +79,30 @@ export const UserOtherInfoSection: FC<UserOtherInfoSectionProps> = ({
 					className="sm:col-span-2"
 					error={errors.note?.message}
 				>
-					<Textarea {...form.register("note")} />
+					<Textarea
+						className="bg-panel-surface/75"
+						{...form.register("note")}
+					/>
 				</FormField>
 				<FormField
 					label={t("fields.telegramId")}
 					error={errors.telegram_id?.message}
 				>
-					<Input dir="ltr" {...form.register("telegram_id")} />
+					<Input
+						dir="ltr"
+						className="bg-panel-surface/75 rb-tabular tabular-nums"
+						{...form.register("telegram_id")}
+					/>
 				</FormField>
 				<FormField
 					label={t("fields.contactNumber")}
 					error={errors.contact_number?.message}
 				>
-					<Input dir="ltr" {...form.register("contact_number")} />
+					<Input
+						dir="ltr"
+						className="bg-panel-surface/75 rb-tabular tabular-nums"
+						{...form.register("contact_number")}
+					/>
 				</FormField>
 			</CollapsibleContent>
 		</Collapsible>

@@ -5,9 +5,16 @@ import type {
 	RowActionItem,
 } from "components/ui";
 import { Button } from "components/ui/button";
+import { resetStrategy } from "constants/UserSettings";
 import { cn } from "lib/cn";
 import { Check, Pencil, Trash2 } from "lucide-react";
-import { type FC, useEffect, useMemo, useState } from "react";
+import {
+	type FC,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { toMenuItems } from "./UserRowActionButtons";
@@ -39,10 +46,31 @@ const OPERATIONAL_ACTION_IDS = new Set([
 	"revoke",
 ]);
 
+const DETAIL_ORDER = [
+	"used_traffic",
+	"remaining_traffic",
+	"lifetime_used_traffic",
+	"speed",
+	"expire",
+	"periodic_reset",
+	"service",
+	"group",
+	"admin",
+	"last_connection",
+	"id",
+	"tags",
+] as const;
+
+type DetailField = {
+	id: string;
+	label: ReactNode;
+	value: ReactNode;
+	wideOnMobile?: boolean;
+};
+
 export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 	user,
 	columns,
-	hiddenColumnIds,
 	compactActions = false,
 	rowActions,
 	variant,
@@ -60,21 +88,61 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		return () => window.clearTimeout(timer);
 	}, [copiedActionId]);
 
-	const detailColumns = useMemo(
-		() =>
-			columns.filter((column) => {
-				if (ROW_HEADER_IDS.has(column.id)) return false;
-				if (column.id === "admin" && !user.admin_username) return false;
-				if (isMobile) {
-					return column.mobileVisible !== false || column.id === "id";
-				}
-				return (
-					column.desktopVisible === false ||
-					Boolean(hiddenColumnIds?.has(column.id))
-				);
-			}),
-		[columns, hiddenColumnIds, isMobile, user.admin_username],
-	);
+	const detailFields = useMemo<DetailField[]>(() => {
+		const byId = new Map<string, DetailField>();
+		let hasTrafficColumn = false;
+
+		for (const column of columns) {
+			if (column.id === "used_traffic") {
+				hasTrafficColumn = true;
+			}
+			if (ROW_HEADER_IDS.has(column.id)) continue;
+			if (column.id === "admin" && !user.admin_username) continue;
+			byId.set(column.id, {
+				id: column.id,
+				label: column.mobileMetaLabel ?? column.mobileLabel ?? column.header,
+				value:
+					column.id === "id" ? (
+						<span
+							dir="ltr"
+							className="inline-block font-medium rb-tabular tabular-nums [unicode-bidi:isolate]"
+						>
+							#{user.id}
+						</span>
+					) : (
+						(column.mobileDetailCell?.(user) ?? column.cell?.(user))
+					),
+				wideOnMobile: column.id === "tags",
+			});
+		}
+
+		if (hasTrafficColumn) {
+			const matched = resetStrategy.find(
+				(item) => item.value === (user.data_limit_reset_strategy ?? "no_reset"),
+			);
+			const strategyLabel = matched
+				? t(`userDialog.resetStrategy${matched.title}`)
+				: t("userDialog.resetStrategyNo");
+			byId.set("periodic_reset", {
+				id: "periodic_reset",
+				label: t("userDialog.periodicUsageReset"),
+				value: <span className="truncate">{strategyLabel}</span>,
+			});
+		}
+
+		const ordered: DetailField[] = [];
+		for (const id of DETAIL_ORDER) {
+			const entry = byId.get(id);
+			if (entry) {
+				ordered.push(entry);
+				byId.delete(id);
+			}
+		}
+		for (const extra of byId.values()) {
+			ordered.push(extra);
+		}
+		return ordered;
+	}, [columns, t, user]);
 
 	const {
 		editAction,
@@ -157,6 +225,14 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		const isCopied = copiedActionId === action.id;
 		const labelText = isCopied ? t("copied") : String(action.label);
 
+		const stateClasses = isCopied
+			? "border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-500/15 dark:text-emerald-300 min-[769px]:hover:border-emerald-500/60 min-[769px]:hover:bg-emerald-500/18 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
+			: options?.danger
+				? "border-red-500/35 bg-red-500/[0.06] text-red-700 dark:border-red-400/35 dark:bg-red-500/[0.08] dark:text-red-400 min-[769px]:hover:border-red-500/55 min-[769px]:hover:bg-red-500/15 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300"
+				: options?.primary
+					? "border-panel-accent/40 bg-panel-accent/[0.08] font-semibold text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/[0.15] min-[769px]:hover:text-panel-accent"
+					: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text";
+
 		return (
 			<Button
 				key={action.id}
@@ -176,13 +252,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 					isMobile
 						? "min-h-11 rounded-[10px] px-3 text-xs"
 						: "h-8 rounded-[10px] px-2.5 text-xs",
-					options?.primary
-						? "border-panel-accent/40 bg-panel-accent/[0.08] font-semibold text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/[0.14] min-[769px]:hover:text-panel-accent"
-						: options?.danger
-							? "border-destructive/30 bg-transparent text-red-700 dark:text-red-400 min-[769px]:hover:border-destructive/50 min-[769px]:hover:bg-panel-danger/10"
-							: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
-					isCopied &&
-						"border-emerald-500/45 bg-emerald-500/[0.08] text-emerald-700 dark:text-emerald-400",
+					stateClasses,
 					options?.className,
 				)}
 			>
@@ -238,28 +308,28 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 				isMobile ? "gap-3 px-3.5 py-3" : "gap-3.5 px-4 py-3.5 sm:px-5 sm:py-4",
 			)}
 		>
-			{detailColumns.length > 0 && (
+			{detailFields.length > 0 && (
 				<dl
 					className={cn(
 						"m-0 grid",
 						isMobile
 							? "grid-cols-2 gap-x-4 gap-y-2.5"
-							: "grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]",
+							: "grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",
 					)}
 				>
-					{detailColumns.map((column) => (
+					{detailFields.map((field) => (
 						<div
-							key={column.id}
+							key={field.id}
 							className={cn(
 								"flex min-w-0 flex-col gap-0.5",
-								column.id === "tags" && isMobile && "col-span-2",
+								field.wideOnMobile && isMobile && "col-span-2",
 							)}
 						>
 							<dt className="truncate text-start text-[11px] font-medium leading-tight text-panel-text-muted">
-								{column.mobileMetaLabel ?? column.mobileLabel ?? column.header}
+								{field.label}
 							</dt>
 							<dd className="m-0 min-w-0 text-start text-[13px] font-medium text-panel-text">
-								{column.mobileDetailCell?.(user) ?? column.cell?.(user)}
+								{field.value}
 							</dd>
 						</div>
 					))}
@@ -272,8 +342,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 					onKeyDown={(event) => event.stopPropagation()}
 					className={cn(
 						"m-0 border-0 p-0",
-						detailColumns.length > 0 &&
-							"border-t border-panel-border/55 pt-3",
+						detailFields.length > 0 && "border-t border-panel-border/55 pt-3",
 					)}
 				>
 					{isMobile ? (

@@ -289,11 +289,11 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 							className="p-0 whitespace-normal"
 						>
 							<div
-								className="sticky start-0 max-w-full"
+								className="sticky start-0 w-full max-w-full"
 								style={
 									containerWidth > 0
 										? {
-												maxWidth: `${Math.max(containerWidth - 32, 260)}px`,
+												width: `${containerWidth}px`,
 											}
 										: undefined
 								}
@@ -439,7 +439,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	const effectiveWidth =
 		containerWidth > 0 ? containerWidth : DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
 	const isCompactActions = compactRowActions || effectiveWidth < 880;
-	const actionsWidthPx = isCompactActions ? 56 : 196;
+	const actionsWidthPx = isCompactActions ? 56 : 228;
 
 	useEffect(() => {
 		if (users.length === 0) return;

@@ -41,22 +41,22 @@ export const UserDialog: FC<UserDialogProps> = () => {
 		>
 			<DialogContent
 				dir={dialog.isRTL ? "rtl" : "ltr"}
-				className="flex max-h-[min(640px,calc(100dvh-10rem))] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-xl max-md:inset-x-3 max-md:top-[4.5rem] max-md:bottom-24 max-md:w-auto max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0"
+				className="flex max-h-[min(680px,calc(100dvh-6rem))] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-xl max-md:inset-x-3 max-md:top-[4.5rem] max-md:bottom-24 max-md:w-auto max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0"
 			>
 				<form
 					onSubmit={dialog.form.handleSubmit(dialog.submit)}
 					className="flex min-h-0 flex-1 flex-col"
 				>
 					<DialogHeader className="flex-row items-center gap-3 border-b border-panel-border/70 px-5 py-3.5 pe-12 text-start sm:text-start">
-						<div className="flex size-8 shrink-0 items-center justify-center rounded-[12px] bg-panel-accent text-white shadow-xs">
+						<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-accent/12 text-panel-accent">
 							{dialog.isEditing ? (
 								<Pencil aria-hidden="true" className="size-4" />
 							) : (
 								<UserPlus aria-hidden="true" className="size-4" />
 							)}
 						</div>
-						<div className="min-w-0">
-							<DialogTitle className="truncate text-[15px] font-bold text-start text-panel-text">
+						<div className="min-w-0 flex-1">
+							<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-start text-panel-text">
 								{dialog.title}
 							</DialogTitle>
 							{dialog.isEditing &&
@@ -66,7 +66,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									{t("userDialog.createdBy")}:{" "}
 									<span
 										dir="ltr"
-										className="inline-block font-semibold [unicode-bidi:isolate]"
+										className="inline-block font-semibold text-panel-text [unicode-bidi:isolate]"
 									>
 										{dialog.editingUser.admin_username}
 									</span>
@@ -82,15 +82,26 @@ export const UserDialog: FC<UserDialogProps> = () => {
 						className="flex min-h-0 flex-1 flex-col"
 					>
 						{dialog.isEditing ? (
-							<div className="border-b border-panel-border/70 bg-panel-surface px-5 pt-2.5 pb-2.5">
-								<TabsList className="w-full rounded-[12px]">
-									<TabsTrigger value="details">{t("details")}</TabsTrigger>
+							<div className="border-b border-panel-border/70 bg-panel-surface px-5 py-2.5">
+								<TabsList className="w-full rounded-[12px] bg-panel-elevated/65 p-1">
+									<TabsTrigger
+										value="details"
+										className="flex-1 rounded-[9px] text-xs font-semibold sm:text-[13px]"
+									>
+										{t("details")}
+									</TabsTrigger>
 									{dialog.canViewTraffic ? (
-										<TabsTrigger value="usage">
+										<TabsTrigger
+											value="usage"
+											className="flex-1 rounded-[9px] text-xs font-semibold sm:text-[13px]"
+										>
 											{t("userDialog.tabs.usage")}
 										</TabsTrigger>
 									) : null}
-									<TabsTrigger value="links">
+									<TabsTrigger
+										value="links"
+										className="flex-1 rounded-[9px] text-xs font-semibold sm:text-[13px]"
+									>
 										{t("userDialog.tabs.links")}
 									</TabsTrigger>
 								</TabsList>
@@ -175,6 +186,9 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									<UserUsageTab
 										usageFilter={dialog.usageFilter}
 										usage={dialog.usage}
+										usageNodes={dialog.usageNodes}
+										totalUsageBytes={dialog.totalUsageBytes}
+										loading={dialog.usageLoading}
 										onFilterChange={(filter, query) => {
 											dialog.setUsageFilter(filter);
 											dialog.fetchUsageWithFilter(query);
@@ -206,7 +220,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 					</Tabs>
 
 					<DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 bg-panel-surface px-5 py-3.5">
-						<div className="flex flex-wrap items-center gap-1.5">
+						<div className="flex flex-wrap items-center gap-1">
 							{dialog.isEditing && dialog.canDeleteUsersVisible ? (
 								<DeleteConfirmDialog
 									description={t("deleteUser.prompt", {
@@ -216,63 +230,75 @@ export const UserDialog: FC<UserDialogProps> = () => {
 									onConfirm={dialog.handleDeleteUser}
 								>
 									<Button
+										type="button"
 										variant="ghost"
 										size="icon-sm"
 										aria-label={t("delete")}
 										disabled={dialog.disabled}
-										className="rounded-[10px] max-md:size-11"
+										className="size-9 rounded-[10px] text-red-600 dark:text-red-400 min-[769px]:hover:bg-red-500/12 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300 max-md:size-11"
 									>
-										<Trash2
-											aria-hidden="true"
-											className="text-red-700 dark:text-red-400"
-										/>
+										<Trash2 aria-hidden="true" className="size-4" />
 									</Button>
 								</DeleteConfirmDialog>
 							) : null}
 							{dialog.isEditing && dialog.canResetUsageVisible ? (
 								<Button
+									type="button"
 									variant="ghost"
 									size="sm"
 									disabled={dialog.disabled}
 									onClick={dialog.handleResetUsage}
-									className="rounded-[10px] max-md:min-h-11"
+									className="h-9 rounded-[10px] px-2.5 text-xs font-medium text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 								>
-									<RotateCcw aria-hidden="true" />
+									<RotateCcw aria-hidden="true" className="size-3.5" />
 									{t("userDialog.resetUsage")}
 								</Button>
 							) : null}
 							{dialog.isEditing && dialog.canRevokeSubscriptionVisible ? (
 								<Button
+									type="button"
 									variant="ghost"
 									size="sm"
 									disabled={dialog.disabled}
 									onClick={dialog.handleRevokeSubscription}
-									className="rounded-[10px] max-md:min-h-11"
+									className="h-9 rounded-[10px] px-2.5 text-xs font-medium text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 								>
-									<Ban aria-hidden="true" />
+									<Ban aria-hidden="true" className="size-3.5" />
 									{t("userDialog.revokeSubscription")}
 								</Button>
 							) : null}
 						</div>
 
-						<Button
-							type="submit"
-							size="sm"
-							disabled={dialog.submitDisabled}
-							loading={dialog.loading}
-							className="ms-auto rounded-[12px] bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11"
-						>
-							{dialog.submitStatus === "success" ? (
-								<>
-									<Check aria-hidden="true" />
-									{t("userDialog.submitSuccess")}
-								</>
-							) : dialog.isEditing ? (
-								t("userDialog.editUser")
-							) : (
-								t("createUser")
-							)}
-						</Button>
+						<div className="ms-auto flex items-center gap-2">
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={dialog.loading}
+								onClick={dialog.onClose}
+								className="h-9 rounded-[12px] border-panel-border/85 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 sm:text-[13px]"
+							>
+								{t("cancel")}
+							</Button>
+							<Button
+								type="submit"
+								size="sm"
+								disabled={dialog.submitDisabled}
+								loading={dialog.loading}
+								className="h-9 rounded-[12px] bg-panel-accent px-4 text-xs font-semibold text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11 sm:text-[13px]"
+							>
+								{dialog.submitStatus === "success" ? (
+									<>
+										<Check aria-hidden="true" className="size-3.5" />
+										{t("userDialog.submitSuccess")}
+									</>
+								) : dialog.isEditing ? (
+									t("userDialog.editUser")
+								) : (
+									t("createUser")
+								)}
+							</Button>
+						</div>
 					</DialogFooter>
 				</form>
 			</DialogContent>

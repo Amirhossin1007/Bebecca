@@ -38,6 +38,11 @@ const sampleColumns: DataTableColumn<UserListItem>[] = [
 		cell: (user) => <span>#{user.id}</span>,
 	},
 	{
+		id: "used_traffic",
+		header: "Traffic",
+		cell: () => <span>6.36 MB / 1 GB</span>,
+	},
+	{
 		id: "service",
 		header: "Service",
 		mobileVisible: true,
@@ -67,10 +72,25 @@ const sampleActions: DataTableRowAction<UserListItem>[] = [
 		onClick: () => {},
 	},
 	{ id: "qr", section: "access", label: "QR Code", onClick: () => {} },
-	{ id: "get-ips", section: "lifecycle", label: "View IP addresses", onClick: () => {} },
-	{ id: "disable", section: "lifecycle", label: "Disable user", onClick: () => {} },
+	{
+		id: "get-ips",
+		section: "lifecycle",
+		label: "View IP addresses",
+		onClick: () => {},
+	},
+	{
+		id: "disable",
+		section: "lifecycle",
+		label: "Disable user",
+		onClick: () => {},
+	},
 	{ id: "reset", section: "lifecycle", label: "Reset usage", onClick: () => {} },
-	{ id: "revoke", section: "lifecycle", label: "Revoke subscription", onClick: () => {} },
+	{
+		id: "revoke",
+		section: "lifecycle",
+		label: "Revoke subscription",
+		onClick: () => {},
+	},
 	{
 		id: "delete",
 		section: "danger",
@@ -81,7 +101,7 @@ const sampleActions: DataTableRowAction<UserListItem>[] = [
 ];
 
 describe("UserExpandedPanel", () => {
-	it("shows only supplementary/hidden metadata and operational actions on wide desktop", () => {
+	it("shows complete user stats and operational actions on wide desktop", () => {
 		const markup = renderToStaticMarkup(
 			<UserExpandedPanel
 				user={sampleUser}
@@ -94,8 +114,10 @@ describe("UserExpandedPanel", () => {
 
 		expect(markup).toContain("<dl");
 		expect(markup).toContain("#5219");
+		expect(markup).toContain("Test-Tunnel");
+		expect(markup).toContain("6.36 MB / 1 GB");
 		expect(markup).toContain("jadid");
-		expect(markup).not.toContain("Test-Tunnel");
+		expect(markup).toContain("userDialog.periodicUsageReset");
 		expect(markup).toContain("View IP addresses");
 		expect(markup).toContain("Disable user");
 		expect(markup).toContain("Reset usage");
@@ -105,7 +127,7 @@ describe("UserExpandedPanel", () => {
 		expect(markup).not.toContain("Delete user");
 	});
 
-	it("exposes quick access, edit, and delete buttons in compact desktop and mobile modes", () => {
+	it("exposes quick access, edit, and color-safe delete buttons in compact desktop and mobile modes", () => {
 		const compactDesktop = renderToStaticMarkup(
 			<UserExpandedPanel
 				user={sampleUser}
@@ -118,6 +140,7 @@ describe("UserExpandedPanel", () => {
 		expect(compactDesktop).toContain("Copy Subscription Link");
 		expect(compactDesktop).toContain("Edit user");
 		expect(compactDesktop).toContain("Delete user");
+		expect(compactDesktop).toContain("min-[769px]:hover:text-red-700");
 
 		const mobile = renderToStaticMarkup(
 			<UserExpandedPanel

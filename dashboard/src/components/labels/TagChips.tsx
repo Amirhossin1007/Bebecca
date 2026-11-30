@@ -1,3 +1,4 @@
+import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { Badge } from "components/ui/badge";
 import { cn } from "lib/cn";
 import type { FC } from "react";
@@ -22,7 +23,7 @@ export const TagChips: FC<TagChipsProps> = ({ tags, limit = 3, className }) => {
 					variant="secondary"
 					className="max-w-[9rem] truncate font-normal"
 				>
-					{tag}
+					<AppleEmojiText>{tag}</AppleEmojiText>
 				</Badge>
 			))}
 			{hidden > 0 && (

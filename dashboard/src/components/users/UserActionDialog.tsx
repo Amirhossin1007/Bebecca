@@ -76,27 +76,54 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 					event.preventDefault();
 					onSubmit();
 				}}
-				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-[440px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[440px]"
+				className="flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-1.5rem)] max-w-[420px] flex-col gap-5 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-5 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[420px]"
 			>
-				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
-					<div className="flex min-w-0 items-center gap-2.5">
-						<div
-							className={cn(
-								"flex size-8 shrink-0 items-center justify-center rounded-[10px]",
-								isRevoke
-									? "bg-amber-500/12 text-amber-700 dark:bg-amber-400/16 dark:text-amber-400"
-									: "bg-panel-accent/12 text-panel-accent",
-							)}
-						>
-							{isRevoke ? (
-								<Unlink aria-hidden="true" className="size-4" />
-							) : (
-								<RefreshCw aria-hidden="true" className="size-4" />
-							)}
-						</div>
+				<DialogHeader className="flex flex-row items-start gap-3 space-y-0 text-start sm:text-start">
+					<div
+						className={cn(
+							"flex size-9 shrink-0 items-center justify-center rounded-[11px]",
+							isRevoke
+								? "bg-amber-500/12 text-amber-600 dark:bg-amber-400/16 dark:text-amber-400"
+								: "bg-panel-accent/12 text-panel-accent",
+						)}
+					>
+						{isRevoke ? (
+							<Unlink aria-hidden="true" className="size-4" />
+						) : (
+							<RefreshCw aria-hidden="true" className="size-4" />
+						)}
+					</div>
+					<div className="min-w-0 flex-1 pt-0.5 text-start">
 						<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
 							{t(isRevoke ? "revokeUserSub.title" : "resetUserUsage.title")}
 						</DialogTitle>
+						{user ? (
+							<DialogDescription className="mt-1.5 text-start text-[13px] leading-relaxed text-panel-text-secondary">
+								<Trans
+									components={{
+										b: (
+											<b
+												dir="ltr"
+												className="inline-block font-semibold text-panel-text [unicode-bidi:isolate]"
+											/>
+										),
+									}}
+								>
+									{t(
+										isRevoke
+											? "revokeUserSub.prompt"
+											: "resetUserUsage.prompt",
+										{
+											username: user.username,
+										},
+									)}
+								</Trans>
+							</DialogDescription>
+						) : (
+							<DialogDescription className="sr-only">
+								{t("common.confirmAction")}
+							</DialogDescription>
+						)}
 					</div>
 					<Button
 						type="button"
@@ -111,44 +138,14 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 					</Button>
 				</DialogHeader>
 
-				<div className="flex flex-col gap-3 px-5 py-4">
-					{user && (
-						<DialogDescription className="text-start text-[13px] leading-relaxed text-panel-text-secondary">
-							<Trans components={{ b: <b className="font-semibold text-panel-text" /> }}>
-								{t(
-									isRevoke
-										? "revokeUserSub.prompt"
-										: "resetUserUsage.prompt",
-									{
-										username: user.username,
-									},
-								)}
-							</Trans>
-						</DialogDescription>
-					)}
-					{user && (
-						<div className="flex items-center justify-between gap-3 rounded-[12px] border border-panel-border/60 bg-panel-elevated/55 px-3.5 py-2.5 text-xs">
-							<span className="font-medium text-panel-text-muted">
-								{t("username")}
-							</span>
-							<span
-								dir="ltr"
-								className="truncate font-semibold text-panel-text [unicode-bidi:isolate]"
-							>
-								{user.username}
-							</span>
-						</div>
-					)}
-				</div>
-
-				<DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5">
+				<DialogFooter className="flex flex-row items-center justify-end gap-2">
 					<Button
 						type="button"
 						onClick={onClose}
 						disabled={loading}
 						variant="outline"
 						size="sm"
-						className="h-9 min-w-[82px] rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11 sm:text-sm"
+						className="h-9 min-w-[82px] rounded-[12px] border-panel-border/85 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 sm:text-[13px]"
 					>
 						{t("cancel")}
 					</Button>
@@ -157,7 +154,7 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 						onClick={onSubmit}
 						size="sm"
 						loading={loading}
-						className="h-9 min-w-[88px] rounded-[12px] bg-panel-accent px-5 text-xs font-semibold text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover max-md:min-h-11 sm:text-sm"
+						className="h-9 min-w-[88px] rounded-[12px] bg-panel-accent px-5 text-xs font-semibold text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11 sm:text-[13px]"
 					>
 						{t(isRevoke ? "revoke" : "reset")}
 					</Button>
