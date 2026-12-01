@@ -114,12 +114,12 @@ export const DataTableSortMenu = ({
 			variant="outline"
 			size={showLabel ? "sm" : "icon"}
 			className={cn(
-				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11",
+				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:min-h-11",
 				showLabel
 					? "gap-1.5 px-2.5 text-xs font-medium sm:px-3 sm:text-[13px]"
 					: "w-9 p-0 max-md:w-11",
 				activeSort &&
-					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent",
+					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent dark:border-panel-accent/45 dark:bg-panel-accent/14 min-[769px]:hover:border-panel-accent/65 min-[769px]:hover:bg-panel-accent/18 min-[769px]:hover:text-panel-accent-hover dark:min-[769px]:hover:border-panel-accent/65 dark:min-[769px]:hover:bg-panel-accent/22 dark:min-[769px]:hover:text-panel-accent-hover",
 				triggerClassName,
 			)}
 		>

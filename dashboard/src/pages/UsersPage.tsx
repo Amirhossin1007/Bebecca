@@ -99,7 +99,7 @@ export const UsersPage: FC = () => {
 					<UsersFilterBar endActions={columnMenu} />
 				)}
 			/>
-			<Pagination />
+			<Pagination loading={loading} />
 			{isUserDialogOpen && (
 				<Suspense fallback={null}>
 					<UserDialog />

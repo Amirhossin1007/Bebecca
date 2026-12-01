@@ -1,11 +1,16 @@
 import { cn } from "lib/cn";
-import { memo, type ReactNode } from "react";
+import { type CSSProperties, memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatBytes } from "utils/formatByte";
 import type {
 	UsersOverviewSelection,
 	UsersOverviewTarget,
 } from "utils/usersOverview";
+import {
+	handleSpotlightLeave,
+	handleSpotlightMove,
+	spotlightRef,
+} from "./pointerSpotlight";
 import { USER_STATUS_TONES } from "./userColors";
 
 const latinNumber = new Intl.NumberFormat("en-US", {
@@ -67,14 +72,20 @@ const OverviewCellButton = ({
 		aria-pressed={active}
 		title={label}
 		onClick={onSelect}
+		onMouseMove={handleSpotlightMove}
+		onMouseLeave={handleSpotlightLeave}
+		style={{ "--rb-spotlight-size": "280px" } as CSSProperties}
 		className={cn(
-			"group flex h-full w-full cursor-pointer touch-manipulation flex-col justify-between gap-2.5 px-4 py-3.5 text-start transition-[background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:bg-panel-elevated/60 min-[769px]:hover:bg-panel-elevated/35 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent sm:px-5 sm:py-4",
+			"group relative flex h-full w-full cursor-pointer touch-manipulation flex-col justify-between gap-2.5 overflow-hidden px-4 py-3.5 text-start transition-[background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:bg-panel-elevated/60 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent sm:px-5 sm:py-4",
 			active &&
 				"bg-panel-accent/[0.06] shadow-[inset_0_2px_0_0_var(--rb-panel-accent)] min-[769px]:hover:bg-panel-accent/[0.09]",
 			className,
 		)}
 	>
-		{children}
+		<div aria-hidden="true" className="rb-spotlight-overlay" />
+		<div className="relative z-[1] flex w-full flex-1 flex-col justify-between gap-2.5">
+			{children}
+		</div>
 	</button>
 );
 
@@ -106,14 +117,17 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 
 	return (
 		<section
+			ref={spotlightRef}
 			data-slot="users-overview-band"
+			style={{ "--rb-spotlight-size": "460px" } as CSSProperties}
 			className={cn(
-				"flex flex-col overflow-hidden",
-				!bare && "rounded-[20px] border border-panel-border bg-panel-surface",
+				"relative flex flex-col overflow-hidden",
+				!bare && "rb-stat-card",
 			)}
 			aria-label={t("usersStatusBreakdown")}
 		>
-			<div className="grid grid-cols-2 lg:grid-cols-4">
+			<div aria-hidden="true" className="rb-stat-spotlight" />
+			<div className="relative z-[1] grid grid-cols-2 lg:grid-cols-4">
 				<OverviewCellButton
 					label={t("usersTable.total")}
 					onSelect={() => onSelect({ kind: "all" })}
@@ -264,7 +278,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 				</OverviewCellButton>
 			</div>
 
-			<div className="flex flex-col gap-2.5 border-t border-panel-border/65 px-4 py-3 sm:px-5">
+			<div className="relative z-[1] flex flex-col gap-2.5 border-t border-panel-border/65 px-4 py-3 sm:px-5">
 				<div className="flex h-1 w-full gap-0.5 overflow-hidden rounded-full bg-panel-elevated/80">
 					{totals > 0
 						? STATUS_ORDER.map((key) => {
@@ -297,25 +311,31 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 								aria-label={`${t(`status.${key}`)}: ${count(value)}`}
 								aria-pressed={isSelected}
 								onClick={() => onSelect({ kind: "status", status: key })}
+								onMouseMove={handleSpotlightMove}
+								onMouseLeave={handleSpotlightLeave}
+								style={{ "--rb-spotlight-size": "140px" } as CSSProperties}
 								className={cn(
-									"inline-flex min-h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-10",
+									"relative inline-flex min-h-8 cursor-pointer touch-manipulation items-center gap-1.5 overflow-hidden rounded-[10px] border px-2.5 py-1 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-10",
 									isSelected
 										? "border-panel-accent/40 bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15"
-										: "border-transparent bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text",
+										: "border-transparent bg-transparent text-panel-text-secondary min-[769px]:hover:border-panel-border/60 min-[769px]:hover:bg-panel-elevated/60 min-[769px]:hover:text-panel-text",
 								)}
 							>
+								<span aria-hidden="true" className="rb-spotlight-overlay" />
 								<span
 									aria-hidden="true"
 									className={cn(
-										"size-2 shrink-0 rounded-full",
+										"relative z-[1] size-2 shrink-0 rounded-full",
 										USER_STATUS_TONES[key].dot,
 									)}
 								/>
-								<span className="font-medium">{t(`status.${key}`)}</span>
+								<span className="relative z-[1] font-medium">
+									{t(`status.${key}`)}
+								</span>
 								<span
 									dir="ltr"
 									className={cn(
-										"font-semibold leading-none rb-tabular tabular-nums [unicode-bidi:isolate]",
+										"relative z-[1] font-semibold leading-none rb-tabular tabular-nums [unicode-bidi:isolate]",
 										isSelected ? "text-panel-accent" : "text-panel-text",
 									)}
 								>

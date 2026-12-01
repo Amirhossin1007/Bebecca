@@ -157,6 +157,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 		index: currentPageIndex,
 		size: rowsToRender,
 	});
+	const pendingPageScrollRef = useRef(false);
 	const [pageDirection, setPageDirection] = useState<
 		"next" | "prev" | "jump"
 	>("jump");
@@ -169,23 +170,25 @@ export const UsersTable: FC<UsersTableProps> = ({
 	useEffect(() => {
 		const previous = previousPageRef.current;
 		if (
-			previous.index === currentPageIndex &&
-			previous.size === rowsToRender
+			previous.index !== currentPageIndex ||
+			previous.size !== rowsToRender
 		) {
-			return;
+			const direction =
+				previous.size === rowsToRender
+					? currentPageIndex > previous.index
+						? "next"
+						: "prev"
+					: "jump";
+			previousPageRef.current = {
+				index: currentPageIndex,
+				size: rowsToRender,
+			};
+			setPageDirection(direction);
+			setExpandedUsername(null);
+			pendingPageScrollRef.current = true;
 		}
-		const direction =
-			previous.size === rowsToRender
-				? currentPageIndex > previous.index
-					? "next"
-					: "prev"
-				: "jump";
-		previousPageRef.current = {
-			index: currentPageIndex,
-			size: rowsToRender,
-		};
-		setPageDirection(direction);
-		setExpandedUsername(null);
+		if (!pendingPageScrollRef.current || loading) return;
+		pendingPageScrollRef.current = false;
 		const element = tableSectionRef.current;
 		if (!element || typeof window === "undefined") return;
 		const rect = element.getBoundingClientRect();
@@ -198,7 +201,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				behavior: reduceMotion ? "auto" : "smooth",
 			});
 		}
-	}, [currentPageIndex, rowsToRender]);
+	}, [currentPageIndex, loading, rowsToRender]);
 
 	const visibleUsernameSet = useMemo(
 		() => new Set(usersResponse.users.map((user) => user.username)),

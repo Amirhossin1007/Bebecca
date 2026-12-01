@@ -22,7 +22,6 @@ import {
 import { QRCodeCanvas } from "qrcode.react";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { getSwipeTargetIndex } from "utils/carousel";
 import { copyTextToClipboard } from "utils/clipboard";
 import { getConfigLabelFromLink } from "utils/configLabel";
 import { useDashboard } from "../contexts/DashboardContext";
@@ -32,7 +31,9 @@ type QRCopyPanelProps = {
 	size: number;
 	label: string;
 	copiedToastMessage: string;
-	onSwipe?: (delta: number) => void;
+	slideKey?: string;
+	slideClassName?: string;
+	onSwipeStep?: (step: number) => void;
 };
 
 const QRCopyPanel = ({
@@ -40,25 +41,35 @@ const QRCopyPanel = ({
 	size,
 	label,
 	copiedToastMessage,
-	onSwipe,
+	slideKey,
+	slideClassName,
+	onSwipeStep,
 }: QRCopyPanelProps) => {
 	const { t } = useTranslation();
-	const [copiedValue, setCopiedValue] = useState<string | null>(null);
-	const copied = copiedValue === value;
+	const [copiedTextValue, setCopiedTextValue] = useState<string | null>(null);
+	const [copiedImageValue, setCopiedImageValue] = useState<string | null>(null);
+	const copiedText = copiedTextValue === value;
+	const copiedImage = copiedImageValue === value;
 	const qrRef = useRef<HTMLButtonElement>(null);
 	const touchStartX = useRef<number | null>(null);
 	const swiped = useRef(false);
 
 	useEffect(() => {
-		if (!copiedValue) return undefined;
-		const timer = window.setTimeout(() => setCopiedValue(null), 1800);
+		if (!copiedTextValue) return undefined;
+		const timer = window.setTimeout(() => setCopiedTextValue(null), 1800);
 		return () => window.clearTimeout(timer);
-	}, [copiedValue]);
+	}, [copiedTextValue]);
+
+	useEffect(() => {
+		if (!copiedImageValue) return undefined;
+		const timer = window.setTimeout(() => setCopiedImageValue(null), 2200);
+		return () => window.clearTimeout(timer);
+	}, [copiedImageValue]);
 
 	const copyText = () =>
 		copyTextToClipboard(value)
 			.then(() => {
-				setCopiedValue(value);
+				setCopiedTextValue(value);
 				toast.success(copiedToastMessage, { duration: 1800 });
 			})
 			.catch(() =>
@@ -75,7 +86,7 @@ const QRCopyPanel = ({
 		await navigator.clipboard
 			.write([new ClipboardItem({ "image/png": blob })])
 			.then(() => {
-				setCopiedValue(value);
+				setCopiedImageValue(value);
 				toast.success(t("usersTable.qrCopied"), { duration: 1800 });
 			})
 			.catch(() =>
@@ -84,41 +95,58 @@ const QRCopyPanel = ({
 	};
 
 	return (
-		<div className="flex w-full flex-col items-center gap-4">
-			<button
-				ref={qrRef}
-				type="button"
-				aria-label={label}
-				title={t("qrcodeDialog.clickToCopy")}
-				onClick={() => {
-					if (swiped.current) {
+		<div className="flex w-full flex-col items-center gap-3.5">
+			<div className="relative flex justify-center overflow-hidden p-1">
+				<button
+					key={slideKey ?? value}
+					ref={qrRef}
+					type="button"
+					aria-label={label}
+					title={t("qrcodeDialog.clickToCopy")}
+					onClick={() => {
+						if (swiped.current) {
+							swiped.current = false;
+							return;
+						}
+						void copyQrImage();
+					}}
+					onTouchStart={(event) => {
+						touchStartX.current = event.touches[0]?.clientX ?? null;
 						swiped.current = false;
-						return;
-					}
-					void copyQrImage();
-				}}
-				onTouchStart={(event) => {
-					touchStartX.current = event.touches[0]?.clientX ?? null;
-					swiped.current = false;
-				}}
-				onTouchEnd={(event) => {
-					const startX = touchStartX.current;
-					touchStartX.current = null;
-					if (startX === null || !onSwipe) return;
-					const delta = (event.changedTouches[0]?.clientX ?? startX) - startX;
-					if (Math.abs(delta) < 40) return;
-					swiped.current = true;
-					onSwipe(delta);
-				}}
-				className="cursor-pointer touch-manipulation rounded-[18px] bg-white p-3.5 shadow-sm ring-1 ring-black/10 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] min-[769px]:hover:ring-black/20 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-panel-accent"
-			>
-				<QRCodeCanvas
-					value={value}
-					size={size}
-					level="M"
-					includeMargin={false}
-				/>
-			</button>
+					}}
+					onTouchEnd={(event) => {
+						const startX = touchStartX.current;
+						touchStartX.current = null;
+						if (startX === null || !onSwipeStep) return;
+						const delta = (event.changedTouches[0]?.clientX ?? startX) - startX;
+						if (Math.abs(delta) < 40) return;
+						swiped.current = true;
+						onSwipeStep(delta > 0 ? -1 : 1);
+					}}
+					className={cn(
+						"relative cursor-pointer touch-manipulation rounded-[18px] bg-white p-3.5 shadow-sm transition-[transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-panel-accent",
+						copiedImage
+							? "ring-2 ring-emerald-500/80 shadow-[0_8px_24px_-6px_rgba(16,185,129,0.28)]"
+							: "ring-1 ring-black/10 min-[769px]:hover:ring-black/20",
+						slideClassName,
+					)}
+				>
+					<QRCodeCanvas
+						value={value}
+						size={size}
+						level="M"
+						includeMargin={false}
+					/>
+					{copiedImage ? (
+						<span className="pointer-events-none absolute inset-x-3 bottom-2.5 flex items-center justify-center">
+							<span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-md animate-rb-pop-in motion-reduce:animate-none">
+								<Check aria-hidden="true" className="size-3 shrink-0" />
+								<span>{t("usersTable.qrImageCopied")}</span>
+							</span>
+						</span>
+					) : null}
+				</button>
+			</div>
 
 			<div className="flex w-full min-w-0 items-center gap-2 rounded-[12px] border border-panel-border/85 bg-panel-elevated/45 p-1.5 ps-3">
 				<p
@@ -135,17 +163,17 @@ const QRCopyPanel = ({
 					onClick={() => void copyText()}
 					className={cn(
 						"h-8 shrink-0 gap-1.5 rounded-[9px] px-3 text-xs font-semibold max-md:min-h-11",
-						copied
-							? "border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 min-[769px]:hover:border-emerald-500/60 min-[769px]:hover:bg-emerald-500/18 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
-							: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+						copiedText
+							? "border-emerald-600/40 bg-emerald-600/12 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-500/16 dark:text-emerald-300 min-[769px]:hover:border-emerald-500/60 min-[769px]:hover:bg-emerald-500/20 min-[769px]:hover:text-emerald-600 dark:min-[769px]:hover:border-emerald-400/70 dark:min-[769px]:hover:bg-emerald-400/25 dark:min-[769px]:hover:text-emerald-200"
+							: "border-panel-border/80 bg-panel-surface text-panel-text-secondary dark:border-panel-border/80 dark:bg-panel-surface dark:text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text",
 					)}
 				>
-					{copied ? (
+					{copiedText ? (
 						<Check aria-hidden="true" className="size-3.5 shrink-0" />
 					) : (
 						<Copy aria-hidden="true" className="size-3.5 shrink-0" />
 					)}
-					<span>{copied ? t("copied") : t("copy")}</span>
+					<span>{copiedText ? t("copied") : t("copy")}</span>
 				</Button>
 			</div>
 		</div>
@@ -161,6 +189,10 @@ export const QRCodeDialog: FC = () => {
 	const setSubLink = useDashboard((state) => state.setSubLink);
 	const subscribeUrl = useDashboard((state) => state.subscribeUrl);
 	const [configIndex, setConfigIndex] = useState(0);
+	const [slideState, setSlideState] = useState<{
+		version: number;
+		direction: "next" | "prev";
+	}>({ version: 0, direction: "next" });
 	const [selectedTab, setSelectedTab] = useState<"subscription" | "configs">(
 		() => (subscribeUrl ? "subscription" : "configs"),
 	);
@@ -199,6 +231,7 @@ export const QRCodeDialog: FC = () => {
 		if (lastSignatureRef.current === sourceSignature) return;
 		lastSignatureRef.current = sourceSignature;
 		setConfigIndex(0);
+		setSlideState({ version: 0, direction: "next" });
 		setSelectedTab(hasSubscription ? "subscription" : "configs");
 	}, [hasSubscription, sourceSignature]);
 
@@ -207,13 +240,32 @@ export const QRCodeDialog: FC = () => {
 		setSubLink(null);
 	};
 
-	const stepConfig = (step: number) =>
+	const stepConfig = (step: number) => {
+		if (configItems.length < 2) return;
 		setConfigIndex(
 			(current) => (current + step + configItems.length) % configItems.length,
 		);
+		setSlideState((current) => ({
+			version: current.version + 1,
+			direction: step >= 0 ? "next" : "prev",
+		}));
+	};
 
 	const showingConfigs = effectiveTab === "configs" && Boolean(activeConfig);
 	const qrValue = showingConfigs ? (activeConfig?.link ?? "") : subscribeQrLink;
+	const qrSlideClassName =
+		slideState.version > 0 && showingConfigs
+			? cn(
+					slideState.direction === "next"
+						? isRTL
+							? "animate-rb-qr-prev"
+							: "animate-rb-qr-next"
+						: isRTL
+							? "animate-rb-qr-next"
+							: "animate-rb-qr-prev",
+					"motion-reduce:animate-none",
+				)
+			: "animate-in fade-in-0 duration-150 motion-reduce:animate-none";
 
 	return (
 		<Dialog
@@ -234,7 +286,7 @@ export const QRCodeDialog: FC = () => {
 						</div>
 						<div className="min-w-0">
 							<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
-								{t("usersTable.qrCode")}
+								{t("qrcodeDialog.title")}
 							</DialogTitle>
 							{qrCodeUsername ? (
 								<DialogDescription className="truncate text-start text-xs text-panel-text-muted">
@@ -264,7 +316,7 @@ export const QRCodeDialog: FC = () => {
 					</Button>
 				</DialogHeader>
 
-				<div className="overflow-y-auto px-5 py-4">
+				<div className="overflow-y-auto px-5 py-3.5">
 					{hasSubscription || hasConfigs ? (
 						<div className="flex flex-col">
 							{hasSubscription && hasConfigs ? (
@@ -274,7 +326,7 @@ export const QRCodeDialog: FC = () => {
 									onValueChange={(next) =>
 										setSelectedTab(next as "subscription" | "configs")
 									}
-									className="mb-4 w-full"
+									className="mb-3 w-full"
 								>
 									<TabsList className="w-full rounded-[12px] bg-panel-elevated/65 p-1">
 										<TabsTrigger
@@ -293,7 +345,7 @@ export const QRCodeDialog: FC = () => {
 								</Tabs>
 							) : null}
 
-							<div className="mb-4 flex min-h-[56px] items-center justify-between gap-2 rounded-[12px] border border-panel-border/75 bg-panel-elevated/35 p-1.5">
+							<div className="mb-3 flex min-h-[56px] items-center justify-between gap-2 overflow-hidden rounded-[12px] border border-panel-border/75 bg-panel-elevated/35 p-1.5">
 								{showingConfigs && activeConfig ? (
 									<>
 										<Button
@@ -303,7 +355,7 @@ export const QRCodeDialog: FC = () => {
 											aria-label={t("a11y.previous")}
 											disabled={configItems.length < 2}
 											onClick={() => stepConfig(-1)}
-											className="size-8 shrink-0 rounded-[9px] border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
+											className="size-8 shrink-0 rounded-[9px] border-panel-border/80 bg-panel-surface text-panel-text-secondary dark:border-panel-border/80 dark:bg-panel-surface min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:size-11"
 										>
 											<ChevronLeft
 												aria-hidden="true"
@@ -311,8 +363,11 @@ export const QRCodeDialog: FC = () => {
 											/>
 										</Button>
 										<div
-											key={`configs-${activeIndex}`}
-											className="min-w-0 flex-1 text-center animate-in fade-in-0 duration-150"
+											key={`configs-${activeIndex}-${slideState.version}`}
+											className={cn(
+												"min-w-0 flex-1 text-center",
+												qrSlideClassName,
+											)}
 										>
 											<p className="truncate text-[13px] font-semibold text-panel-text">
 												<AppleEmojiText>{activeConfig.label}</AppleEmojiText>
@@ -335,7 +390,7 @@ export const QRCodeDialog: FC = () => {
 											aria-label={t("a11y.next")}
 											disabled={configItems.length < 2}
 											onClick={() => stepConfig(1)}
-											className="size-8 shrink-0 rounded-[9px] border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
+											className="size-8 shrink-0 rounded-[9px] border-panel-border/80 bg-panel-surface text-panel-text-secondary dark:border-panel-border/80 dark:bg-panel-surface min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:size-11"
 										>
 											<ChevronRight
 												aria-hidden="true"
@@ -361,6 +416,12 @@ export const QRCodeDialog: FC = () => {
 							<QRCopyPanel
 								value={qrValue}
 								size={qrSize}
+								slideKey={
+									showingConfigs
+										? `qr-${activeIndex}-${slideState.version}`
+										: "qr-subscription"
+								}
+								slideClassName={qrSlideClassName}
 								label={
 									showingConfigs
 										? t("a11y.copyConfig")
@@ -371,16 +432,9 @@ export const QRCodeDialog: FC = () => {
 										? t("usersTable.configCopied")
 										: t("usersTable.subscriptionCopied")
 								}
-								onSwipe={
+								onSwipeStep={
 									showingConfigs && configItems.length > 1
-										? (delta) =>
-												setConfigIndex((current) =>
-													getSwipeTargetIndex(
-														current,
-														configItems.length,
-														delta,
-													),
-												)
+										? stepConfig
 										: undefined
 								}
 							/>

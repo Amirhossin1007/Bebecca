@@ -1,4 +1,5 @@
 import { Button } from "components/ui/button";
+import { spotlightRef } from "components/users/pointerSpotlight";
 import { cn } from "lib/cn";
 import {
 	type ComponentPropsWithoutRef,
@@ -57,6 +58,7 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 
 	return (
 		<div
+			ref={spotlightRef}
 			data-slot="bulk-action-bar"
 			data-visible={isVisible ? "true" : undefined}
 			aria-hidden={!isVisible}
@@ -71,7 +73,8 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 				className,
 			)}
 		>
-			<div className="flex flex-wrap items-center justify-between gap-3">
+			<div aria-hidden="true" className="rb-spotlight-overlay" />
+			<div className="relative z-[1] flex flex-wrap items-center justify-between gap-3">
 				<div className="flex flex-row items-center gap-3">
 					<p className="text-sm font-semibold text-panel-text tabular-nums">
 						{selectedLabel ??

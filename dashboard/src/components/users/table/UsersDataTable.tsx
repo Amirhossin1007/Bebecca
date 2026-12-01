@@ -65,6 +65,11 @@ import {
 	fitUserColumnsToWidth,
 } from "./userColumnLayout";
 import { useExpandPresence } from "./ExpandReveal";
+import {
+	bindPointerSpotlight,
+	handleSpotlightLeave,
+	handleSpotlightMove,
+} from "../pointerSpotlight";
 import { UserMobileCard } from "./UserMobileCard";
 import { toMenuItems } from "./UserRowActionButtons";
 
@@ -138,7 +143,6 @@ type UsersDesktopRowProps = {
 	hiddenDesktopColumnIds: Set<string>;
 	isCompactActions: boolean;
 	isRTL: boolean;
-	cellEnterClass?: string;
 	onToggleExpand: (username: string) => void;
 	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
 	renderExpandedRow: (
@@ -160,7 +164,6 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		hiddenDesktopColumnIds,
 		isCompactActions,
 		isRTL,
-		cellEnterClass,
 		onToggleExpand,
 		getUserRowActions,
 		renderExpandedRow,
@@ -196,8 +199,10 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 							data-state={isSelected ? "selected" : undefined}
 							data-expanded={isExpanded ? "true" : undefined}
 							onClick={() => onToggleExpand(user.username)}
+							onMouseMove={handleSpotlightMove}
+							onMouseLeave={handleSpotlightLeave}
 							className={cn(
-								"cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
+								"rb-spotlight-row cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
 								isSelected &&
 									"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
 								(isExpanded || expandedMounted) &&
@@ -232,12 +237,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 											config?.multiline && "whitespace-normal",
 										)}
 									>
-										<div
-											className={cn(
-												"min-w-0 max-w-full",
-												cellEnterClass,
-											)}
-										>
+										<div className="min-w-0 max-w-full">
 											{flexRender(cell.column.columnDef.cell, cell.getContext())}
 										</div>
 									</TableCell>
@@ -352,7 +352,6 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		prev.hiddenDesktopColumnIds === next.hiddenDesktopColumnIds &&
 		prev.isCompactActions === next.isCompactActions &&
 		prev.isRTL === next.isRTL &&
-		prev.cellEnterClass === next.cellEnterClass &&
 		prev.onToggleExpand === next.onToggleExpand &&
 		prev.getUserRowActions === next.getUserRowActions &&
 		prev.renderExpandedRow === next.renderExpandedRow,
@@ -439,15 +438,20 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		if (!isDesktop) return undefined;
 		const element = containerRef.current;
 		if (!element) return undefined;
+		const detachSpotlight = bindPointerSpotlight(element);
 		const measure = () => {
-			const nextWidth = Math.round(element.getBoundingClientRect().width);
+			const nextWidth =
+				element.clientWidth || Math.round(element.getBoundingClientRect().width);
 			if (nextWidth > 0) setContainerWidth(nextWidth);
 		};
 		measure();
-		if (typeof ResizeObserver === "undefined") return undefined;
+		if (typeof ResizeObserver === "undefined") return detachSpotlight;
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
-		return () => observer.disconnect();
+		return () => {
+			observer.disconnect();
+			detachSpotlight();
+		};
 	}, [isDesktop]);
 
 	const effectiveWidth =
@@ -781,7 +785,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				<div
 					key={pageTransitionKey}
 					className={cn(
-						"flex flex-col gap-2.5 transition-opacity duration-150",
+						"flex flex-col gap-2.5 transition-opacity duration-200",
 						isPageSwitching && "pointer-events-none opacity-[0.58]",
 						enterAnimationClass,
 					)}
@@ -806,6 +810,15 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 						/>
 					))}
 				</div>
+
+				{isPageSwitching ? (
+					<div
+						aria-hidden="true"
+						className="h-[2px] w-full overflow-hidden rounded-full bg-panel-accent/15"
+					>
+						<span className="block h-full w-2/5 rounded-full bg-panel-accent animate-rb-progress-indeterminate motion-reduce:animate-none" />
+					</div>
+				) : null}
 			</div>
 		);
 	}
@@ -821,6 +834,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			ref={containerRef}
 			className="relative overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface"
 		>
+			<div aria-hidden="true" className="rb-spotlight-overlay" />
 			{isPageSwitching ? (
 				<div
 					aria-hidden="true"
@@ -832,7 +846,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			<Table
 				aria-label={t("users")}
 				dir={isRTL ? "rtl" : "ltr"}
-				className="w-full table-auto"
+				className="relative z-[1] w-full table-auto"
 			>
 				<TableHeader>
 					{table.getHeaderGroups().map((headerGroup) => (
@@ -946,8 +960,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				<TableBody
 					key={pageTransitionKey}
 					className={cn(
-						"transition-opacity duration-150",
-						isPageSwitching && "pointer-events-none opacity-[0.58]",
+						"transition-opacity duration-200",
+						isPageSwitching && "pointer-events-none opacity-[0.55]",
+						!showLoadingState && enterAnimationClass,
 					)}
 				>
 					{showLoadingState
@@ -982,7 +997,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										hiddenDesktopColumnIds={hiddenDesktopColumnIds}
 										isCompactActions={isCompactActions}
 										isRTL={isRTL}
-										cellEnterClass={enterAnimationClass}
 										onToggleExpand={onToggleExpand}
 										getUserRowActions={getUserRowActions}
 										renderExpandedRow={renderExpandedRow}
@@ -991,6 +1005,14 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 							})}
 				</TableBody>
 			</Table>
+			{isPageSwitching ? (
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2px] overflow-hidden bg-panel-accent/15"
+				>
+					<span className="block h-full w-2/5 rounded-full bg-panel-accent animate-rb-progress-indeterminate motion-reduce:animate-none" />
+				</div>
+			) : null}
 		</div>
 	);
 };

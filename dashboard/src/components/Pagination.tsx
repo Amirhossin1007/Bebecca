@@ -5,11 +5,23 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
+import {
+	handleSpotlightLeave,
+	handleSpotlightMove,
+	spotlightRef,
+} from "components/users/pointerSpotlight";
 import { useAdminsStore } from "contexts/AdminsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
 import { cn } from "lib/cn";
-import { Check, ChevronDown, MoveLeft, MoveRight } from "lucide-react";
+import {
+	Check,
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	LoaderCircle,
+	MoreHorizontal,
+} from "lucide-react";
 import { type FC, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -22,6 +34,7 @@ export type PaginationProps = {
 	total?: number;
 	limit?: number;
 	offset?: number;
+	loading?: boolean;
 	onPageChange?: (page: number) => void;
 	onPageSizeChange?: (pageSize: number) => void;
 };
@@ -66,6 +79,7 @@ export const Pagination: FC<PaginationProps> = ({
 	total: controlledTotal,
 	limit: controlledLimit,
 	offset: controlledOffset,
+	loading: isLoading = false,
 	onPageChange,
 	onPageSizeChange,
 }) => {
@@ -157,24 +171,33 @@ export const Pagination: FC<PaginationProps> = ({
 		[page, noPages],
 	);
 
-	const outlineButtonClass =
-		"border-panel-border/85 bg-panel-surface text-panel-text-secondary transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text";
+	const surfaceControlClass =
+		"relative h-9 max-md:h-11 overflow-hidden rounded-[12px] border border-panel-border bg-panel-surface text-panel-text-secondary shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]";
+
+	const innerButtonClass =
+		"h-7 max-md:h-9 rounded-[8px] border-0 bg-transparent text-xs font-medium text-panel-text-secondary shadow-none transition-[background-color,color,transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text disabled:opacity-35";
+
+	const PrevIcon = isRTL ? ChevronRight : ChevronLeft;
+	const NextIcon = isRTL ? ChevronLeft : ChevronRight;
 
 	return (
 		<nav
 			aria-label={t("pagination", "Pagination")}
-			className="rb-data-table-pagination mt-2 flex w-full max-w-full flex-col items-center justify-between gap-3.5 md:flex-row md:gap-4"
+			aria-busy={isLoading || undefined}
+			className="rb-data-table-pagination mt-2 flex w-full max-w-full flex-col items-center justify-between gap-3 md:flex-row md:gap-4"
 		>
-			<div className="order-2 flex w-full flex-wrap items-center justify-center gap-3 md:order-1 md:w-auto md:justify-start">
+			<div className="order-2 flex w-full flex-wrap items-center justify-center gap-2.5 md:order-1 md:w-auto md:justify-start">
 				<div className="flex min-w-0 flex-row items-center gap-2">
 					<DropdownMenu dir={isRTL ? "rtl" : "ltr"}>
 						<DropdownMenuTrigger asChild>
 							<Button
 								size="sm"
 								variant="outline"
+								onMouseMove={handleSpotlightMove}
+								onMouseLeave={handleSpotlightLeave}
 								className={cn(
-									outlineButtonClass,
-									"h-9 min-w-[84px] justify-between gap-2 rounded-[12px] px-3 text-panel-text rb-tabular tabular-nums max-md:min-h-11",
+									surfaceControlClass,
+									"min-w-[78px] justify-between gap-2 px-3 text-panel-text rb-tabular tabular-nums active:scale-[0.97] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 dark:bg-panel-surface dark:border-panel-border dark:min-[769px]:hover:bg-panel-elevated/70 dark:min-[769px]:hover:border-panel-border-strong",
 								)}
 							>
 								<span dir="ltr" className="[unicode-bidi:isolate]">
@@ -222,96 +245,135 @@ export const Pagination: FC<PaginationProps> = ({
 				</div>
 
 				{total > 0 ? (
-					<span
-						dir="ltr"
-						className="inline-flex items-center gap-1 rounded-[10px] border border-panel-border/65 bg-panel-elevated/35 px-2.5 py-1 text-xs font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+					<div
+						ref={spotlightRef}
+						className={cn(
+							surfaceControlClass,
+							"inline-flex items-center gap-2 px-3 text-xs font-medium",
+						)}
 					>
-						<span className="font-semibold text-panel-text-secondary">
-							{latinFormatter.format(rangeStart)}–{latinFormatter.format(rangeEnd)}
+						<div aria-hidden="true" className="rb-spotlight-overlay" />
+						{isLoading ? (
+							<LoaderCircle
+								aria-hidden="true"
+								className="relative z-[1] size-3.5 shrink-0 animate-spin text-panel-accent"
+							/>
+						) : null}
+						<span
+							dir="ltr"
+							className="relative z-[1] inline-flex items-center gap-1 text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+						>
+							<span className="font-semibold text-panel-text-secondary">
+								{latinFormatter.format(rangeStart)}–{latinFormatter.format(rangeEnd)}
+							</span>
+							<span>/</span>
+							<span>{latinFormatter.format(total)}</span>
 						</span>
-						<span>/</span>
-						<span>{latinFormatter.format(total)}</span>
-					</span>
+					</div>
 				) : null}
 			</div>
 
 			{noPages > 1 && (
-				<div className="order-1 inline-flex w-full max-w-full items-center gap-1.5 md:order-2 md:w-auto">
+				<div
+					ref={spotlightRef}
+					className={cn(
+						surfaceControlClass,
+						"order-1 inline-flex w-full max-w-full items-center gap-0.5 p-1 md:order-2 md:w-auto",
+					)}
+				>
+					<div aria-hidden="true" className="rb-spotlight-overlay" />
+					{isLoading ? (
+						<div
+							aria-hidden="true"
+							className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[2px] overflow-hidden bg-panel-accent/15"
+						>
+							<span className="block h-full w-2/5 rounded-full bg-panel-accent animate-rb-progress-indeterminate motion-reduce:animate-none" />
+						</div>
+					) : null}
+
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						size="sm"
 						onClick={() => changePage(page - 1)}
-						disabled={!canPrev}
+						disabled={!canPrev || isLoading}
 						className={cn(
-							outlineButtonClass,
-							"h-9 flex-[1_1_0] rounded-[12px] px-2.5 md:flex-[0_0_auto] md:px-3 max-md:min-h-11",
+							innerButtonClass,
+							"relative z-[1] flex-[1_1_0] gap-1 px-2.5 md:flex-[0_0_auto] md:px-2.5",
 						)}
 					>
-						{isRTL ? (
-							<MoveRight aria-hidden="true" className="size-3.5" />
-						) : (
-							<MoveLeft aria-hidden="true" className="size-3.5" />
-						)}
+						<PrevIcon aria-hidden="true" className="size-3.5 shrink-0" />
 						<span>{t("previous")}</span>
 					</Button>
 
 					{isCompactPagination ? (
-						<div className="flex h-9 flex-[0_0_auto] items-center justify-center rounded-[12px] border border-panel-border/80 bg-panel-surface px-3 text-xs font-semibold text-panel-text rb-tabular tabular-nums max-md:min-h-11">
+						<div className="relative z-[1] flex h-7 max-md:h-9 flex-[0_0_auto] items-center justify-center rounded-[8px] bg-panel-elevated/55 px-3 text-xs font-semibold text-panel-text rb-tabular tabular-nums">
+							{isLoading ? (
+								<LoaderCircle
+									aria-hidden="true"
+									className="me-1.5 size-3.5 animate-spin text-panel-accent"
+								/>
+							) : null}
 							<span dir="ltr" className="[unicode-bidi:isolate]">
 								{page + 1} / {noPages}
 							</span>
 						</div>
 					) : (
-						pages.map((pageIndex) =>
-							typeof pageIndex === "string" ? (
-								<span
-									key={pageIndex}
-									aria-hidden="true"
-									className="inline-flex h-9 min-w-7 items-center justify-center text-xs font-medium text-panel-text-muted select-none"
-								>
-									…
-								</span>
-							) : (
-								<Button
-									type="button"
-									size="sm"
-									key={pageIndex}
-									variant={pageIndex === page ? "default" : "outline"}
-									aria-current={pageIndex === page ? "page" : undefined}
-									onClick={() => changePage(pageIndex)}
-									className={cn(
-										"h-9 min-w-9 rounded-[12px] px-2.5 text-xs font-semibold rb-tabular tabular-nums transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96]",
-										pageIndex === page
-											? "bg-panel-accent text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
-											: outlineButtonClass,
-									)}
-								>
-									<span dir="ltr" className="[unicode-bidi:isolate]">
-										{pageIndex + 1}
+						<div className="relative z-[1] flex items-center gap-0.5">
+							{pages.map((pageIndex) =>
+								typeof pageIndex === "string" ? (
+									<span
+										key={pageIndex}
+										aria-hidden="true"
+										className="inline-flex h-7 w-7 items-center justify-center text-panel-text-muted select-none"
+									>
+										<MoreHorizontal className="size-3.5" />
 									</span>
-								</Button>
-							),
-						)
+								) : (
+									<Button
+										type="button"
+										size="sm"
+										key={pageIndex}
+										variant={pageIndex === page ? "default" : "ghost"}
+										aria-current={pageIndex === page ? "page" : undefined}
+										disabled={isLoading && pageIndex !== page}
+										onClick={() => changePage(pageIndex)}
+										className={cn(
+											"h-7 min-w-7 rounded-[8px] px-2 text-xs font-semibold rb-tabular tabular-nums shadow-none transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95]",
+											pageIndex === page
+												? "bg-blue-600 text-white shadow-2xs min-[769px]:hover:bg-blue-500 min-[769px]:hover:text-white dark:bg-blue-600 dark:min-[769px]:hover:bg-blue-500 dark:min-[769px]:hover:text-white"
+												: "border-0 bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text",
+										)}
+									>
+										{isLoading && pageIndex === page ? (
+											<LoaderCircle
+												aria-hidden="true"
+												className="size-3.5 animate-spin text-white"
+											/>
+										) : (
+											<span dir="ltr" className="[unicode-bidi:isolate]">
+												{pageIndex + 1}
+											</span>
+										)}
+									</Button>
+								),
+							)}
+						</div>
 					)}
 
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						size="sm"
 						onClick={() => changePage(page + 1)}
-						disabled={!canNext}
+						disabled={!canNext || isLoading}
 						className={cn(
-							outlineButtonClass,
-							"h-9 flex-[1_1_0] rounded-[12px] px-2.5 md:flex-[0_0_auto] md:px-3 max-md:min-h-11",
+							innerButtonClass,
+							"relative z-[1] flex-[1_1_0] gap-1 px-2.5 md:flex-[0_0_auto] md:px-2.5",
 						)}
 					>
 						<span>{t("next")}</span>
-						{isRTL ? (
-							<MoveLeft aria-hidden="true" className="size-3.5" />
-						) : (
-							<MoveRight aria-hidden="true" className="size-3.5" />
-						)}
+						<NextIcon aria-hidden="true" className="size-3.5 shrink-0" />
 					</Button>
 				</div>
 			)}

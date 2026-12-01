@@ -2503,6 +2503,47 @@ input[type="number"] {
 }
 
 @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .rb-spotlight-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: var(--mouse-opacity, 0);
+    transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    background: radial-gradient(
+      var(--rb-spotlight-size, 360px) circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      rgba(255, 255, 255, 0.068),
+      transparent 72%
+    );
+  }
+
+  .rb-theme-light .rb-spotlight-overlay,
+  .chakra-ui-light .rb-spotlight-overlay {
+    background: radial-gradient(
+      var(--rb-spotlight-size, 360px) circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      rgba(15, 23, 42, 0.055),
+      transparent 72%
+    );
+  }
+
+  .rb-spotlight-row {
+    background-image: radial-gradient(
+      360px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      rgba(255, 255, 255, calc(0.062 * var(--mouse-opacity, 0))),
+      transparent 70%
+    );
+  }
+
+  .rb-theme-light .rb-spotlight-row,
+  .chakra-ui-light .rb-spotlight-row {
+    background-image: radial-gradient(
+      360px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      rgba(15, 23, 42, calc(0.048 * var(--mouse-opacity, 0))),
+      transparent 70%
+    );
+  }
+
   .rb-stat-card:hover {
     border-color: var(--rb-panel-border-strong);
     box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);

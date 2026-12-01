@@ -270,8 +270,10 @@
   --animate-rb-slide-out-top: rb-slide-out-top 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
   --animate-rb-slide-in-bottom: rb-slide-in-bottom 300ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
   --animate-rb-slide-out-bottom: rb-slide-out-bottom 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
-  --animate-rb-page-next: rb-page-next 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  --animate-rb-page-prev: rb-page-prev 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-rb-page-next: rb-page-next 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-rb-page-prev: rb-page-prev 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-rb-qr-next: rb-qr-next 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-rb-qr-prev: rb-qr-prev 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
   --animate-rb-progress-indeterminate: rb-progress-indeterminate 1.05s cubic-bezier(0.23, 1, 0.32, 1) infinite;
 
   @keyframes rb-fade-in {
@@ -323,12 +325,20 @@
     to { transform: translate3d(0, 100%, 0); }
   }
   @keyframes rb-page-next {
-    from { opacity: 0.72; transform: translate3d(12px, 0, 0); }
+    from { opacity: 0.25; transform: translate3d(18px, 0, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); }
   }
   @keyframes rb-page-prev {
-    from { opacity: 0.72; transform: translate3d(-12px, 0, 0); }
+    from { opacity: 0.25; transform: translate3d(-18px, 0, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes rb-qr-next {
+    from { opacity: 0.2; transform: translate3d(20px, 0, 0) scale(0.97); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @keyframes rb-qr-prev {
+    from { opacity: 0.2; transform: translate3d(-20px, 0, 0) scale(0.97); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   }
   @keyframes rb-progress-indeterminate {
     0% { transform: translate3d(-100%, 0, 0); }

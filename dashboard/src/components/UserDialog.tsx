@@ -217,7 +217,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 										size="icon-sm"
 										aria-label={t("delete")}
 										disabled={dialog.disabled}
-										className="size-9 rounded-[10px] text-red-600 dark:text-red-400 min-[769px]:hover:bg-red-500/12 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300 max-md:size-11"
+										className="size-9 rounded-[10px] text-red-600 dark:text-red-400 min-[769px]:hover:bg-red-500/14 min-[769px]:hover:text-red-500 dark:min-[769px]:hover:bg-red-400/22 dark:min-[769px]:hover:text-red-300 max-md:size-11"
 									>
 										<Trash2 aria-hidden="true" className="size-4" />
 									</Button>
@@ -258,7 +258,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 								size="sm"
 								disabled={dialog.loading}
 								onClick={dialog.onClose}
-								className="h-9 rounded-[12px] border-panel-border/85 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 sm:text-[13px]"
+								className="h-9 rounded-[12px] border-panel-border/85 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary dark:border-panel-border/85 dark:bg-transparent min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:min-h-11 sm:text-[13px]"
 							>
 								{t("cancel")}
 							</Button>

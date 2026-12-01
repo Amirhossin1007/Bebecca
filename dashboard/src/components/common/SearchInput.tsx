@@ -22,6 +22,14 @@ type SearchInputProps = Omit<ComponentPropsWithoutRef<"input">, "size"> & {
 	rightElement?: ReactNode;
 };
 
+const matchToggleClass = (active: boolean) =>
+	cn(
+		"size-7 rounded-[8px] transition-[background-color,color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:size-10",
+		active
+			? "bg-blue-600/12 text-blue-700 ring-1 ring-inset ring-blue-600/35 dark:bg-blue-500/20 dark:text-blue-400 dark:ring-blue-400/45 min-[769px]:hover:bg-blue-600/22 min-[769px]:hover:text-blue-800 min-[769px]:hover:ring-blue-600/55 dark:min-[769px]:hover:bg-blue-400/30 dark:min-[769px]:hover:text-blue-300 dark:min-[769px]:hover:ring-blue-400/65"
+			: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text",
+	);
+
 export const SearchInput: FC<SearchInputProps> = ({
 	containerProps,
 	loading: isLoading,
@@ -86,12 +94,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 							type="button"
 							variant="ghost"
 							size="icon-xs"
-							className={cn(
-								"size-7 rounded-[8px] max-md:size-10",
-								matchOptions.matchCase
-									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
-									: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text",
-							)}
+							className={matchToggleClass(matchOptions.matchCase)}
 						>
 							<span className="text-xs font-semibold">Aa</span>
 						</Button>
@@ -107,12 +110,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 							type="button"
 							variant="ghost"
 							size="icon-xs"
-							className={cn(
-								"size-7 rounded-[8px] max-md:size-10",
-								matchOptions.matchWholeWord
-									? "bg-panel-accent/15 text-panel-accent ring-1 ring-inset ring-panel-accent/30 min-[769px]:hover:bg-panel-accent/20"
-									: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text",
-							)}
+							className={matchToggleClass(matchOptions.matchWholeWord)}
 						>
 							<span className="text-xs font-semibold underline">ab</span>
 						</Button>

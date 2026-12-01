@@ -2,18 +2,18 @@ import type { DataTableColumn } from "components/ui";
 import type { UserListItem } from "types/User";
 
 export const USER_COLUMN_FIT_WIDTHS: Record<string, number> = {
-	online: 76,
-	username: 150,
-	status: 98,
-	service: 106,
-	group: 92,
-	tags: 128,
-	used_traffic: 176,
-	expire: 102,
-	remaining_traffic: 116,
-	speed: 102,
-	lifetime_used_traffic: 96,
-	id: 68,
+	online: 90,
+	username: 176,
+	status: 120,
+	service: 142,
+	group: 122,
+	tags: 156,
+	used_traffic: 200,
+	expire: 122,
+	remaining_traffic: 130,
+	speed: 116,
+	lifetime_used_traffic: 112,
+	id: 82,
 };
 
 export const USER_ESSENTIAL_COLUMN_IDS = new Set([

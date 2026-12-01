@@ -5,6 +5,7 @@ import type {
 	RowActionItem,
 } from "components/ui";
 import { Button } from "components/ui/button";
+import { spotlightRef } from "components/users/pointerSpotlight";
 import { resetStrategy } from "constants/UserSettings";
 import { cn } from "lib/cn";
 import { Check, Pencil, Trash2 } from "lucide-react";
@@ -17,6 +18,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
+import { formatBytes } from "utils/formatByte";
 import { toMenuItems } from "./UserRowActionButtons";
 
 type UserExpandedPanelProps = {
@@ -38,28 +40,31 @@ const ACCESS_ACTION_IDS = new Set([
 	"copy-configs",
 	"qr",
 ]);
-const OPERATIONAL_ACTION_IDS = new Set([
-	"usage-history",
-	"get-ips",
+const INSPECT_ACTION_IDS = new Set(["usage-history", "get-ips"]);
+const LIFECYCLE_ACTION_IDS = new Set([
 	"disable",
 	"enable",
 	"reset",
 	"revoke",
 ]);
+const SKIPPED_EXPANDED_COLUMN_IDS = new Set([
+	"used_traffic",
+	"lifetime_used_traffic",
+]);
 
 const DETAIL_ORDER = [
-	"used_traffic",
+	"total_volume",
 	"remaining_traffic",
-	"lifetime_used_traffic",
+	"used_volume",
 	"speed",
 	"expire",
 	"periodic_reset",
 	"service",
-	"group",
 	"admin",
+	"group",
+	"tags",
 	"last_connection",
 	"id",
-	"tags",
 ] as const;
 
 type DetailField = {
@@ -97,8 +102,12 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			if (column.id === "used_traffic") {
 				hasTrafficColumn = true;
 			}
-			if (ROW_HEADER_IDS.has(column.id)) continue;
-			if (column.id === "admin" && !user.admin_username) continue;
+			if (
+				ROW_HEADER_IDS.has(column.id) ||
+				SKIPPED_EXPANDED_COLUMN_IDS.has(column.id)
+			) {
+				continue;
+			}
 			byId.set(column.id, {
 				id: column.id,
 				label: column.mobileMetaLabel ?? column.mobileLabel ?? column.header,
@@ -110,6 +119,8 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 						>
 							#{user.id}
 						</span>
+					) : column.id === "admin" && !user.admin_username ? (
+						<span className="text-panel-text-muted">–</span>
 					) : (
 						(column.mobileDetailCell?.(user) ?? column.cell?.(user))
 					),
@@ -124,6 +135,47 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			const strategyLabel = matched
 				? t(`userDialog.resetStrategy${matched.title}`)
 				: t("userDialog.resetStrategyNo");
+			byId.set("total_volume", {
+				id: "total_volume",
+				label: t("usersTable.totalVolume"),
+				value: (
+					<span
+						dir="ltr"
+						className={cn(
+							"inline-block rb-tabular tabular-nums [unicode-bidi:isolate]",
+							!user.data_limit
+								? "text-base font-semibold leading-none text-panel-text-muted"
+								: "font-medium text-panel-text",
+						)}
+					>
+						{!user.data_limit ? (
+							<>
+								<span aria-hidden="true">∞</span>
+								<span className="sr-only">{t("unlimited")}</span>
+							</>
+						) : (
+							formatBytes(user.data_limit)
+						)}
+					</span>
+				),
+			});
+			byId.set("used_volume", {
+				id: "used_volume",
+				label: t("usersTable.usedVolume"),
+				value: (
+					<span
+						dir="ltr"
+						title={
+							user.lifetime_used_traffic > user.used_traffic
+								? `${t("usersTable.lifetimeUsage")}: ${formatBytes(user.lifetime_used_traffic)}`
+								: undefined
+						}
+						className="inline-block font-medium rb-tabular tabular-nums text-panel-text [unicode-bidi:isolate]"
+					>
+						{formatBytes(user.used_traffic)}
+					</span>
+				),
+			});
 			byId.set("periodic_reset", {
 				id: "periodic_reset",
 				label: t("userDialog.periodicUsageReset"),
@@ -148,7 +200,8 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 	const {
 		editAction,
 		accessActions,
-		operationalActions,
+		inspectActions,
+		lifecycleActions,
 		deleteAction,
 		hasFallbackDelete,
 	} = useMemo(() => {
@@ -173,17 +226,17 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			},
 		);
 
-		const resolvedOperational = [
-			"usage-history",
-			"get-ips",
-			"disable",
-			"enable",
-			"reset",
-			"revoke",
-		].flatMap((id) => {
+		const resolvedInspect = ["usage-history", "get-ips"].flatMap((id) => {
 			const item = byId.get(id);
-			return item && OPERATIONAL_ACTION_IDS.has(item.id) ? [item] : [];
+			return item && INSPECT_ACTION_IDS.has(item.id) ? [item] : [];
 		});
+
+		const resolvedLifecycle = ["disable", "enable", "reset", "revoke"].flatMap(
+			(id) => {
+				const item = byId.get(id);
+				return item && LIFECYCLE_ACTION_IDS.has(item.id) ? [item] : [];
+			},
+		);
 
 		let fallbackDelete = false;
 		let resolvedDelete = byId.get("delete");
@@ -203,7 +256,8 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		return {
 			editAction: resolvedEdit,
 			accessActions: resolvedAccess,
-			operationalActions: resolvedOperational,
+			inspectActions: resolvedInspect,
+			lifecycleActions: resolvedLifecycle,
 			deleteAction: resolvedDelete,
 			hasFallbackDelete: fallbackDelete,
 		};
@@ -228,12 +282,12 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		const labelText = isCopied ? t("copied") : String(action.label);
 
 		const stateClasses = isCopied
-			? "border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-500/15 dark:text-emerald-300 min-[769px]:hover:border-emerald-500/60 min-[769px]:hover:bg-emerald-500/18 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
+			? "border-emerald-600/40 bg-emerald-600/12 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-500/16 dark:text-emerald-300 min-[769px]:hover:border-emerald-500/60 min-[769px]:hover:bg-emerald-500/20 min-[769px]:hover:text-emerald-600 dark:min-[769px]:hover:border-emerald-400/70 dark:min-[769px]:hover:bg-emerald-400/25 dark:min-[769px]:hover:text-emerald-200"
 			: options?.danger
-				? "border-red-500/35 bg-red-500/[0.06] text-red-700 dark:border-red-400/35 dark:bg-red-500/[0.08] dark:text-red-400 min-[769px]:hover:border-red-500/55 min-[769px]:hover:bg-red-500/15 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300"
+				? "border-red-600/35 bg-red-600/10 text-red-600 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-400 min-[769px]:hover:border-red-500/55 min-[769px]:hover:bg-red-500/18 min-[769px]:hover:text-red-500 dark:min-[769px]:hover:border-red-400/70 dark:min-[769px]:hover:bg-red-400/25 dark:min-[769px]:hover:text-red-300"
 				: options?.primary
-					? "border-panel-accent/40 bg-panel-accent/[0.08] font-semibold text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/[0.15] min-[769px]:hover:text-panel-accent"
-					: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text";
+					? "border-blue-600/35 bg-blue-600/10 font-semibold text-blue-600 dark:border-blue-500/45 dark:bg-blue-500/18 dark:text-blue-400 min-[769px]:hover:border-blue-500/55 min-[769px]:hover:bg-blue-500/18 min-[769px]:hover:text-blue-500 dark:min-[769px]:hover:border-blue-400/75 dark:min-[769px]:hover:bg-blue-400/28 dark:min-[769px]:hover:text-blue-300"
+					: "border-panel-border/80 bg-panel-surface text-panel-text-secondary dark:border-panel-border/80 dark:bg-panel-surface dark:text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text";
 
 		return (
 			<Button
@@ -290,36 +344,48 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 
 	const qrAction = accessActions.find((action) => action.id === "qr");
 	const copyActions = accessActions.filter((action) => action.id !== "qr");
+	const hasDesktopOperations = Boolean(
+		(compactActions && editAction) || lifecycleActions.length > 0,
+	);
+	const hasDesktopAccess = Boolean(compactActions && accessActions.length > 0);
+	const hasAnyFooterActions = Boolean(
+		inspectActions.length > 0 || lifecycleActions.length > 0,
+	);
 
 	const hasFooter = isMobile
 		? Boolean(
-				editAction ||
+				inspectActions.length > 0 ||
 					accessActions.length > 0 ||
-					operationalActions.length > 0 ||
+					editAction ||
+					lifecycleActions.length > 0 ||
 					deleteAction,
 			)
 		: Boolean(
-				operationalActions.length > 0 ||
+				hasAnyFooterActions ||
 					(compactActions &&
 						(accessActions.length > 0 || editAction || deleteAction)),
 			);
 
 	return (
 		<div
+			ref={isMobile ? undefined : spotlightRef}
 			dir={dir}
 			data-slot={isMobile ? "user-expanded-mobile" : "user-expanded-row"}
 			className={cn(
-				"flex flex-col border-t border-panel-border/65 bg-panel-elevated/25",
+				"relative flex flex-col overflow-hidden border-t border-panel-border/65 bg-panel-elevated/25",
 				isMobile ? "gap-3 px-3.5 py-3" : "gap-3.5 px-4 py-3.5 sm:px-5 sm:py-4",
 			)}
 		>
+			{!isMobile ? (
+				<div aria-hidden="true" className="rb-spotlight-overlay" />
+			) : null}
 			{detailFields.length > 0 && (
 				<dl
 					className={cn(
-						"m-0 grid",
+						"relative z-[1] m-0 grid",
 						isMobile
 							? "grid-cols-2 gap-x-4 gap-y-2.5"
-							: "grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",
+							: "grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 min-[900px]:grid-cols-6 xl:gap-x-6",
 					)}
 				>
 					{detailFields.map((field) => (
@@ -346,27 +412,23 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 					onClick={(event) => event.stopPropagation()}
 					onKeyDown={(event) => event.stopPropagation()}
 					className={cn(
-						"m-0 border-0 p-0",
+						"relative z-[1] m-0 border-0 p-0",
 						detailFields.length > 0 && "border-t border-panel-border/55 pt-3",
 					)}
 				>
 					{isMobile ? (
 						<div className="flex flex-col gap-2">
-							{editAction || qrAction ? (
-								<div className="flex items-center gap-1.5">
-									{editAction
-										? renderButton(editAction, {
-												primary: true,
-												className: "min-w-0 flex-1 justify-center",
-											})
-										: null}
-									{qrAction
-										? renderButton(qrAction, {
-												className: editAction
-													? "shrink-0 justify-center px-3.5"
-													: "w-full justify-center",
-											})
-										: null}
+							{inspectActions.length > 0 ? (
+								<div className="grid grid-cols-2 gap-1.5">
+									{inspectActions.map((action, index) =>
+										renderButton(action, {
+											className:
+												inspectActions.length % 2 === 1 &&
+												index === inspectActions.length - 1
+													? "col-span-2 justify-center px-2.5"
+													: "justify-center px-2.5",
+										}),
+									)}
 								</div>
 							) : null}
 
@@ -384,15 +446,33 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 								</div>
 							) : null}
 
-							{operationalActions.length > 0 ? (
+							{qrAction || editAction ? (
+								<div className="flex items-center gap-1.5">
+									{qrAction
+										? renderButton(qrAction, {
+												className: editAction
+													? "shrink-0 justify-center px-3.5"
+													: "w-full justify-center",
+											})
+										: null}
+									{editAction
+										? renderButton(editAction, {
+												primary: true,
+												className: "min-w-0 flex-1 justify-center",
+											})
+										: null}
+								</div>
+							) : null}
+
+							{lifecycleActions.length > 0 ? (
 								<div className="grid grid-cols-2 gap-1.5">
-									{operationalActions.map((action, index) =>
+									{lifecycleActions.map((action, index) =>
 										renderButton(action, {
 											className:
-												operationalActions.length % 2 === 1 &&
-												index === operationalActions.length - 1
-													? "col-span-2"
-													: undefined,
+												lifecycleActions.length % 2 === 1 &&
+												index === lifecycleActions.length - 1
+													? "col-span-2 justify-center px-2.5"
+													: "justify-center px-2.5",
 										}),
 									)}
 								</div>
@@ -401,18 +481,30 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 							{renderDeleteButton("w-full justify-center")}
 						</div>
 					) : (
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<div className="flex flex-wrap items-center gap-1.5">
-								{operationalActions.map((action) => renderButton(action))}
-							</div>
-							{compactActions ? (
-								<div className="flex flex-wrap items-center gap-1.5">
-									{accessActions.map((action) => renderButton(action))}
-									{editAction
-										? renderButton(editAction, { primary: true })
-										: null}
-									{renderDeleteButton()}
-								</div>
+						<div className="flex flex-wrap items-center gap-1.5">
+							{inspectActions.map((action) => renderButton(action))}
+							{hasDesktopAccess && inspectActions.length > 0 ? (
+								<span
+									aria-hidden="true"
+									className="mx-0.5 h-4 w-px shrink-0 bg-panel-border/70"
+								/>
+							) : null}
+							{compactActions
+								? accessActions.map((action) => renderButton(action))
+								: null}
+							{hasDesktopOperations &&
+							(inspectActions.length > 0 || hasDesktopAccess) ? (
+								<span
+									aria-hidden="true"
+									className="mx-0.5 h-4 w-px shrink-0 bg-panel-border/70"
+								/>
+							) : null}
+							{compactActions && editAction
+								? renderButton(editAction, { primary: true })
+								: null}
+							{lifecycleActions.map((action) => renderButton(action))}
+							{compactActions && deleteAction ? (
+								<div className="ms-auto shrink-0">{renderDeleteButton()}</div>
 							) : null}
 						</div>
 					)}
