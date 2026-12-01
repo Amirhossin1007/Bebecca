@@ -250,9 +250,9 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 		<Button
 			aria-label={t("filters.advancedButton")}
 			variant="outline"
-			size="sm"
+			size="default"
 			className={cn(
-				"h-9 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:min-h-11 max-sm:w-full sm:px-3 sm:text-[13px]",
+				"h-9 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:h-11 max-sm:w-full sm:px-3 sm:text-[13px]",
 				hasClearableFilters &&
 					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent dark:border-panel-accent/45 dark:bg-panel-accent/14 min-[769px]:hover:border-panel-accent/65 min-[769px]:hover:bg-panel-accent/18 min-[769px]:hover:text-panel-accent-hover dark:min-[769px]:hover:border-panel-accent/65 dark:min-[769px]:hover:bg-panel-accent/22 dark:min-[769px]:hover:text-panel-accent-hover",
 			)}
@@ -304,7 +304,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 				<SearchInput
 					containerProps={{
 						className:
-							"min-w-0 flex-[1_1_220px] border-panel-border bg-panel-surface shadow-2xs focus-within:bg-panel-surface dark:bg-panel-surface max-sm:basis-full sm:max-w-[420px]",
+							"min-w-0 flex-[1_1_220px] border-panel-border bg-panel-surface shadow-2xs focus-within:bg-panel-surface dark:bg-panel-surface max-sm:basis-full",
 					}}
 					placeholder={t("search")}
 					value={search}
@@ -327,7 +327,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 									variant="ghost"
 									size="icon-xs"
 									aria-label={t("users.searchHelpLabel")}
-									className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text max-md:size-10"
+									className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text max-md:size-9"
 								>
 									<CircleHelp aria-hidden="true" className="size-3.5" />
 								</Button>
@@ -346,7 +346,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					}
 				/>
 
-				<div className="ms-auto flex shrink-0 items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+				<div className="flex shrink-0 items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
 					{isDesktop ? (
 						<Popover>
 							<PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>

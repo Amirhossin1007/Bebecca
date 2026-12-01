@@ -2529,8 +2529,8 @@ input[type="number"] {
 
   .rb-spotlight-row {
     background-image: radial-gradient(
-      360px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
-      rgba(255, 255, 255, calc(0.062 * var(--mouse-opacity, 0))),
+      200px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      rgba(255, 255, 255, calc(0.055 * var(--mouse-opacity, 0))),
       transparent 70%
     );
   }
@@ -2538,8 +2538,8 @@ input[type="number"] {
   .rb-theme-light .rb-spotlight-row,
   .chakra-ui-light .rb-spotlight-row {
     background-image: radial-gradient(
-      360px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
-      rgba(15, 23, 42, calc(0.048 * var(--mouse-opacity, 0))),
+      200px circle at var(--mouse-x, -999px) var(--mouse-y, -999px),
+      rgba(15, 23, 42, calc(0.042 * var(--mouse-opacity, 0))),
       transparent 70%
     );
   }

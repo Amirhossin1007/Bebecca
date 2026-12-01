@@ -43,6 +43,7 @@ type UserMobileCardProps = {
 	onToggleExpand: (username: string) => void;
 	onEdit?: (user: UserListItem) => void;
 	onDelete?: (user: UserListItem) => Promise<void>;
+	onRequestDelete?: (user: UserListItem) => void;
 	onOpenQr: (links: string[], subLink: string, username: string) => void;
 };
 
@@ -66,6 +67,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 	onToggleExpand,
 	onEdit,
 	onDelete,
+	onRequestDelete,
 	onOpenQr,
 }) => {
 	const { t } = useTranslation();
@@ -133,7 +135,9 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 	}, [expanded, getRowActions, linkTemplates, onOpenQr, rowActions, t, user]);
 
 	const canTriggerEdit = Boolean(onEdit && (canEdit ?? true));
-	const canTriggerDelete = Boolean(onDelete && (canDelete ?? true));
+	const canTriggerDelete = Boolean(
+		(onRequestDelete || onDelete) && (canDelete ?? true),
+	);
 
 	return (
 		<article
@@ -210,6 +214,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 
 				<div className="shrink-0">
 					<RowActionsMenu
+						nativeTooltip
 						actions={() =>
 							toMenuItems(
 								getRowActions ? getRowActions(user) : (rowActions ?? []),
@@ -231,6 +236,11 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 					rowActions={resolvedRowActions}
 					variant="mobile"
 					onEdit={canTriggerEdit && onEdit ? () => onEdit(user) : undefined}
+					onRequestDelete={
+						canTriggerDelete && onRequestDelete
+							? () => onRequestDelete(user)
+							: undefined
+					}
 					onDelete={
 						canTriggerDelete && onDelete ? () => onDelete(user) : undefined
 					}

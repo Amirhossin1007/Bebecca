@@ -4,6 +4,26 @@ type GenerateUserLinksOptions = {
 	includeInactive?: boolean;
 };
 
+export const hasUserLinks = (
+	user: User | UserListItem,
+	linkTemplates?: Record<string, string[]>,
+	options: GenerateUserLinksOptions = {},
+): boolean => {
+	const linkDataList = (user as User).link_data;
+	if (
+		linkDataList &&
+		linkTemplates &&
+		(options.includeInactive || user.status === "active")
+	) {
+		for (const item of linkDataList) {
+			if ((linkTemplates[item.protocol]?.length ?? 0) > 0) {
+				return true;
+			}
+		}
+	}
+	return Boolean((user as Partial<User>).links?.length);
+};
+
 export const generateUserLinks = (
 	user: User | UserListItem,
 	linkTemplates?: Record<string, string[]>,

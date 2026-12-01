@@ -53,6 +53,7 @@ type RowActionsMenuProps = {
 	actions: RowActionItem[] | (() => RowActionItem[]);
 	hasActions?: boolean;
 	label?: string;
+	nativeTooltip?: boolean;
 };
 
 const SECTION_PRIORITY: Record<string, number> = {
@@ -121,6 +122,7 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	actions,
 	hasActions,
 	label = "Actions",
+	nativeTooltip = false,
 }) => {
 	const { i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
@@ -132,6 +134,24 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	const orderedActions = open ? orderRowActions(resolvedActions) : [];
 	const actionGroups = open ? groupRowActions(orderedActions) : [];
 
+	const triggerButton = (
+		<button
+			type="button"
+			aria-label={label}
+			title={nativeTooltip ? label : undefined}
+			onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
+				event.stopPropagation()
+			}
+			className={cn(
+				buttonVariants({ variant: "ghost", size: "icon-sm" }),
+				"rounded-[10px] text-panel-text-secondary focus:outline-none! focus-visible:ring-2! focus-visible:ring-panel-accent/60! min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11",
+				open && "bg-panel-elevated text-panel-text",
+			)}
+		>
+			<Ellipsis aria-hidden="true" />
+		</button>
+	);
+
 	return (
 		<DropdownMenu
 			dir={isRTL ? "rtl" : "ltr"}
@@ -139,27 +159,16 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 			open={open}
 			onOpenChange={setOpen}
 		>
-			<Tooltip open={open ? false : undefined}>
-				<TooltipTrigger asChild>
-					<DropdownMenuTrigger asChild>
-						<button
-							type="button"
-							aria-label={label}
-							onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
-								event.stopPropagation()
-							}
-							className={cn(
-								buttonVariants({ variant: "ghost", size: "icon-sm" }),
-								"rounded-[10px] text-panel-text-secondary focus:outline-none! focus-visible:ring-2! focus-visible:ring-panel-accent/60! min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11",
-								open && "bg-panel-elevated text-panel-text",
-							)}
-						>
-							<Ellipsis aria-hidden="true" />
-						</button>
-					</DropdownMenuTrigger>
-				</TooltipTrigger>
-				<TooltipContent>{label}</TooltipContent>
-			</Tooltip>
+			{nativeTooltip ? (
+				<DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+			) : (
+				<Tooltip open={open ? false : undefined}>
+					<TooltipTrigger asChild>
+						<DropdownMenuTrigger asChild>{triggerButton}</DropdownMenuTrigger>
+					</TooltipTrigger>
+					<TooltipContent>{label}</TooltipContent>
+				</Tooltip>
+			)}
 			<DropdownMenuContent
 				align="end"
 				collisionPadding={12}

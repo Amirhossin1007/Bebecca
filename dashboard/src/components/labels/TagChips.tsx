@@ -11,7 +11,7 @@ type TagChipsProps = {
 
 export const TagChips: FC<TagChipsProps> = ({ tags, limit = 3, className }) => {
 	if (!tags?.length) {
-		return <span className="text-panel-text-muted">–</span>;
+		return <span className="text-[13px] text-panel-text-muted">–</span>;
 	}
 	const shown = tags.slice(0, limit);
 	const hidden = tags.length - shown.length;

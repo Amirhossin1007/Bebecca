@@ -24,7 +24,7 @@ type SearchInputProps = Omit<ComponentPropsWithoutRef<"input">, "size"> & {
 
 const matchToggleClass = (active: boolean) =>
 	cn(
-		"size-7 rounded-[8px] transition-[background-color,color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:size-10",
+		"size-7 rounded-[8px] transition-[background-color,color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:size-9",
 		active
 			? "bg-blue-600/12 text-blue-700 ring-1 ring-inset ring-blue-600/35 dark:bg-blue-500/20 dark:text-blue-400 dark:ring-blue-400/45 min-[769px]:hover:bg-blue-600/22 min-[769px]:hover:text-blue-800 min-[769px]:hover:ring-blue-600/55 dark:min-[769px]:hover:bg-blue-400/30 dark:min-[769px]:hover:text-blue-300 dark:min-[769px]:hover:ring-blue-400/65"
 			: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text",
@@ -51,7 +51,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 		<div
 			{...containerProps}
 			className={cn(
-				"flex h-9 w-full min-w-0 items-center gap-1.5 rounded-[12px] border border-panel-border/80 bg-panel-main/55 px-2.5 text-panel-text shadow-xs transition-[border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] dark:bg-panel-main/45 focus-within:border-panel-accent focus-within:bg-panel-main focus-within:ring-[3px] focus-within:ring-panel-accent/15 min-[769px]:hover:border-panel-border-strong max-md:min-h-11",
+				"flex h-9 w-full min-w-0 items-center gap-1.5 rounded-[12px] border border-panel-border/80 bg-panel-main/55 px-2.5 text-panel-text shadow-xs transition-[border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] dark:bg-panel-main/45 focus-within:border-panel-accent focus-within:bg-panel-main focus-within:ring-[3px] focus-within:ring-panel-accent/15 min-[769px]:hover:border-panel-border-strong max-md:h-11",
 				containerProps?.className,
 				className,
 			)}
@@ -76,7 +76,7 @@ export const SearchInput: FC<SearchInputProps> = ({
 						type="button"
 						variant="ghost"
 						size="icon-xs"
-						className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text max-md:size-10"
+						className="size-7 rounded-[8px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated/80 min-[769px]:hover:text-panel-text max-md:size-9"
 					>
 						<X aria-hidden="true" className="size-3.5" />
 					</Button>

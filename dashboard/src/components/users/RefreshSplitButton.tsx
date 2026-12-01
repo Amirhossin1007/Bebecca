@@ -74,17 +74,12 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 						size="sm"
 						aria-label={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
 						title={`${t("usersTable.autoRefresh")}: ${intervalLabel}`}
-						className={cn(
-							"h-full gap-1.5 rounded-none px-2.5 transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:min-h-11 max-md:px-3",
-							active
-								? "bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/16 min-[769px]:hover:text-panel-accent-hover dark:bg-panel-accent/14 dark:min-[769px]:hover:bg-panel-accent/22 dark:min-[769px]:hover:text-panel-accent-hover"
-								: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated/70 dark:min-[769px]:hover:text-panel-text",
-						)}
+						className="h-full gap-1.5 rounded-none px-2.5 text-panel-text-secondary transition-[background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:min-h-11 max-md:px-3"
 					>
 						{active ? (
 							<Timer
 								aria-hidden="true"
-								className="size-3.5 text-current transition-colors"
+								className="size-3.5 text-panel-accent transition-colors"
 							/>
 						) : (
 							<TimerOff
@@ -94,10 +89,7 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 						)}
 						<ChevronDown
 							aria-hidden="true"
-							className={cn(
-								"size-3 transition-colors",
-								active ? "text-current opacity-80" : "text-panel-text-muted",
-							)}
+							className="size-3 text-panel-text-muted transition-colors"
 						/>
 					</Button>
 				</DropdownMenuTrigger>

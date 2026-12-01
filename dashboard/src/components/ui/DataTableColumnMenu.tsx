@@ -54,10 +54,10 @@ export function DataTableColumnMenu<TData>({
 	const triggerButton = (
 		<Button
 			aria-label={t("next.table.toggleColumns")}
-			size={showLabel ? "sm" : "icon"}
+			size={showLabel ? "default" : "icon"}
 			variant="outline"
 			className={cn(
-				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:min-h-11",
+				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:h-11",
 				showLabel
 					? "gap-1.5 px-2.5 text-xs font-medium sm:px-3 sm:text-[13px]"
 					: "w-9 p-0 max-md:w-11",

@@ -28,7 +28,7 @@ export const UserStatusLabel: FC<{
 			data-slot="user-status"
 			data-status={status}
 			className={cn(
-				"inline-flex items-center gap-1.5 text-sm font-semibold capitalize",
+				"inline-flex items-center gap-1.5 text-[13px] font-semibold capitalize",
 				tone.text,
 				className,
 			)}
@@ -55,10 +55,10 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 		user.download_speed ??
 		0;
 	if (upload === 0 && download === 0) {
-		return <p className="text-start text-panel-text-muted">—</p>;
+		return <p className="text-start text-[13px] text-panel-text-muted">—</p>;
 	}
 	return (
-		<div className="rb-stat-pair flex flex-col items-start gap-0.5 text-start text-xs leading-tight text-panel-text-secondary rb-tabular tabular-nums">
+		<div className="rb-stat-pair flex flex-col items-start gap-0.5 text-start text-[13px] font-medium leading-tight text-panel-text-secondary rb-tabular tabular-nums">
 			<p
 				dir="ltr"
 				className="inline-flex w-fit items-center gap-1 [unicode-bidi:isolate]"
@@ -115,7 +115,7 @@ export const MobileUserOnlineDot: FC<{ user: UserListItem }> = ({ user }) => {
 export const MobileLifetimeDetail: FC<{
 	totalUsedTraffic: number;
 }> = ({ totalUsedTraffic }) => (
-	<p className="truncate text-start text-sm font-medium rb-tabular tabular-nums text-panel-text">
+	<p className="truncate text-start text-[13px] font-medium rb-tabular tabular-nums text-panel-text">
 		<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
 			{formatBytes(totalUsedTraffic)}
 		</span>
@@ -126,7 +126,7 @@ export const MobileUsageDetail: FC<{
 	used: number;
 	total: number | null;
 }> = ({ used, total }) => (
-	<p className="truncate text-start text-sm font-medium rb-tabular tabular-nums text-panel-text">
+	<p className="truncate text-start text-[13px] font-medium rb-tabular tabular-nums text-panel-text">
 		<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
 			{formatUsagePair(used, total)}
 		</span>

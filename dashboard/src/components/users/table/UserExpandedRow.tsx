@@ -12,6 +12,7 @@ type UserExpandedRowProps = {
 	isRTL: boolean;
 	onEdit?: () => void;
 	onDelete?: () => Promise<void>;
+	onRequestDelete?: () => void;
 };
 
 export const UserExpandedRow: FC<UserExpandedRowProps> = ({
@@ -23,6 +24,7 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 	isRTL,
 	onEdit,
 	onDelete,
+	onRequestDelete,
 }) => (
 	<UserExpandedPanel
 		user={user}
@@ -34,5 +36,6 @@ export const UserExpandedRow: FC<UserExpandedRowProps> = ({
 		dir={isRTL ? "rtl" : "ltr"}
 		onEdit={onEdit}
 		onDelete={onDelete}
+		onRequestDelete={onRequestDelete}
 	/>
 );

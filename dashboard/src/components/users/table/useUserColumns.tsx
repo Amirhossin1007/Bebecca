@@ -107,7 +107,7 @@ export const useUserColumns = ({
 				cellAlign: "start",
 				mobileVisible: false,
 				cell: (user) => (
-					<p className="text-start text-sm rb-tabular tabular-nums text-panel-text">
+					<p className="text-start text-[13px] font-medium rb-tabular tabular-nums text-panel-text">
 						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
 							{user.id}
 						</span>
@@ -144,7 +144,7 @@ export const useUserColumns = ({
 				cell: (user) => (
 					<p
 						className={cn(
-							"max-w-full truncate text-start text-sm",
+							"max-w-full truncate text-start text-[13px] font-medium",
 							user.service_name ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
@@ -173,7 +173,7 @@ export const useUserColumns = ({
 				cell: (user) => (
 					<p
 						className={cn(
-							"max-w-full truncate text-start text-sm",
+							"max-w-full truncate text-start text-[13px] font-medium",
 							user.group ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
@@ -260,8 +260,8 @@ export const useUserColumns = ({
 							className={cn(
 								"text-start leading-none rb-tabular tabular-nums",
 								!user.data_limit
-									? "text-base font-semibold text-panel-text-muted"
-									: "text-sm text-panel-text",
+									? "text-[13px] font-semibold text-panel-text-muted"
+									: "text-[13px] font-medium text-panel-text",
 							)}
 						>
 							<span dir="ltr" className="inline-block [unicode-bidi:isolate]">

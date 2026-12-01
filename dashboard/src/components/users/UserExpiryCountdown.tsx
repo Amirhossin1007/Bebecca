@@ -191,7 +191,7 @@ const UserExpiryCountdownInner: FC<UserExpiryCountdownProps> = ({
 
 	if (status === "on_hold" || !expire || remaining === null) {
 		return (
-			<p className="text-start text-xl font-semibold leading-none text-panel-text-muted">
+			<p className="text-start text-[13px] font-semibold leading-none text-panel-text-muted">
 				<span aria-hidden="true">∞</span>
 				<span className="sr-only">{t("unlimited")}</span>
 			</p>
@@ -207,7 +207,7 @@ const UserExpiryCountdownInner: FC<UserExpiryCountdownProps> = ({
 				data-slot="user-expiry-countdown"
 				data-urgency={urgency}
 				className={cn(
-					"truncate text-start text-sm font-semibold",
+					"truncate text-start text-[13px] font-semibold",
 					URGENCY_TEXT_CLASSES[urgency],
 				)}
 			>
@@ -221,7 +221,7 @@ const UserExpiryCountdownInner: FC<UserExpiryCountdownProps> = ({
 			data-slot="user-expiry-countdown"
 			data-urgency={urgency}
 			className={cn(
-				"truncate text-start text-sm font-semibold rb-tabular tabular-nums",
+				"truncate text-start text-[13px] font-semibold rb-tabular tabular-nums",
 				URGENCY_TEXT_CLASSES[urgency],
 			)}
 		>

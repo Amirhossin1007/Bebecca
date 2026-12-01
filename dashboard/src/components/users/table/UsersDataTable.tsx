@@ -7,7 +7,6 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { AppleEmojiText } from "components/common/AppleEmojiText";
 import type {
 	DataTableColumn,
 	DataTableRowAction,
@@ -18,12 +17,12 @@ import {
 } from "components/ui/DataTableRowActions";
 import { Checkbox } from "components/ui/checkbox";
 import {
-	ContextMenu,
-	ContextMenuContent,
-	ContextMenuItem,
-	ContextMenuSeparator,
-	ContextMenuTrigger,
-} from "components/ui/context-menu";
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "components/ui/dropdown-menu";
 import { Skeleton } from "components/ui/skeleton";
 import {
 	Table,
@@ -33,11 +32,6 @@ import {
 	TableHeader,
 	TableRow,
 } from "components/ui/table";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "components/ui/tooltip";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
 import { cn } from "lib/cn";
 import {
@@ -50,6 +44,7 @@ import {
 	type CSSProperties,
 	type FC,
 	Fragment,
+	type MouseEvent as ReactMouseEvent,
 	memo,
 	type ReactNode,
 	useCallback,
@@ -65,11 +60,7 @@ import {
 	fitUserColumnsToWidth,
 } from "./userColumnLayout";
 import { useExpandPresence } from "./ExpandReveal";
-import {
-	bindPointerSpotlight,
-	handleSpotlightLeave,
-	handleSpotlightMove,
-} from "../pointerSpotlight";
+import { bindTableRowSpotlight } from "../pointerSpotlight";
 import { UserMobileCard } from "./UserMobileCard";
 import { toMenuItems } from "./UserRowActionButtons";
 
@@ -142,9 +133,11 @@ type UsersDesktopRowProps = {
 	containerWidth: number;
 	hiddenDesktopColumnIds: Set<string>;
 	isCompactActions: boolean;
-	isRTL: boolean;
 	onToggleExpand: (username: string) => void;
-	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
+	onRowContextMenu: (
+		event: ReactMouseEvent<HTMLTableRowElement>,
+		user: UserListItem,
+	) => void;
 	renderExpandedRow: (
 		user: UserListItem,
 		hiddenColumnIds: Set<string>,
@@ -163,128 +156,67 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		containerWidth,
 		hiddenDesktopColumnIds,
 		isCompactActions,
-		isRTL,
 		onToggleExpand,
-		getUserRowActions,
+		onRowContextMenu,
 		renderExpandedRow,
 	}) => {
 		const {
 			mounted: expandedMounted,
 			revealed: expandedRevealed,
+			revealRef,
 			handleTransitionEnd,
 		} = useExpandPresence(isExpanded);
-		const [contextMenuOpen, setContextMenuOpen] = useState(false);
-		const contextMenuGroups = contextMenuOpen
-			? groupRowActions(
-					orderRowActions(toMenuItems(getUserRowActions(user), user)),
-				)
-			: [];
 
 		return (
 			<Fragment>
-				<ContextMenu
-					dir={isRTL ? "rtl" : "ltr"}
-					modal={false}
-					onOpenChange={setContextMenuOpen}
+				<TableRow
+					data-state={isSelected ? "selected" : undefined}
+					data-expanded={isExpanded ? "true" : undefined}
+					onClick={() => onToggleExpand(user.username)}
+					onContextMenu={(event) => onRowContextMenu(event, user)}
+					className={cn(
+						"rb-spotlight-row cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
+						isSelected &&
+							"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
+						(isExpanded || expandedMounted) &&
+							"border-b-0 bg-panel-elevated/35",
+					)}
 				>
-					<ContextMenuTrigger
-						asChild
-						onContextMenu={(event) => {
-							if (getUserRowActions(user).length === 0) {
-								event.preventDefault();
-							}
-						}}
-					>
-						<TableRow
-							data-state={isSelected ? "selected" : undefined}
-							data-expanded={isExpanded ? "true" : undefined}
-							onClick={() => onToggleExpand(user.username)}
-							onMouseMove={handleSpotlightMove}
-							onMouseLeave={handleSpotlightLeave}
-							className={cn(
-								"rb-spotlight-row cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
-								isSelected &&
-									"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
-								(isExpanded || expandedMounted) &&
-									"border-b-0 bg-panel-elevated/35",
-							)}
-						>
-							{row.getVisibleCells().map((cell) => {
-								const isSelect = cell.column.id === "__select";
-								const isActions = cell.column.id === "__actions";
-								const config = cell.column.columnDef.meta as
-									| DataTableColumn<UserListItem>
-									| undefined;
-								const cellAlignClass =
-									config?.cellAlign === "center"
-										? "text-center"
-										: config?.cellAlign === "end"
-											? "text-end"
-											: "text-start";
-								const cellMaxWidth = resolveResponsiveSize(
-									config?.maxWidth ?? config?.maxSize,
-									activeBreakpoint,
-								);
-								return (
-									<TableCell
-										key={cell.id}
-										style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
-										className={cn(
-											"px-2.5 py-3 align-middle text-sm text-panel-text xl:px-3",
-											cellAlignClass,
-											isSelect && "px-2 text-center",
-											isActions && "text-end",
-											config?.multiline && "whitespace-normal",
-										)}
-									>
-										<div className="min-w-0 max-w-full">
-											{flexRender(cell.column.columnDef.cell, cell.getContext())}
-										</div>
-									</TableCell>
-								);
-							})}
-						</TableRow>
-					</ContextMenuTrigger>
-					<ContextMenuContent
-						data-users-context-menu=""
-						collisionPadding={12}
-						onCloseAutoFocus={(event) => event.preventDefault()}
-						onFocusOutside={(event) => {
-							const target = event.target as HTMLElement | null;
-							if (!target || target === document.body) {
-								event.preventDefault();
-							}
-						}}
-						onClick={(event) => event.stopPropagation()}
-						className="z-[2500] max-h-[min(var(--radix-context-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
-					>
-						{contextMenuGroups.map((group, groupIndex) => (
-							<Fragment key={group.map((item) => item.id).join("-")}>
-								{groupIndex > 0 ? (
-									<ContextMenuSeparator className="my-1 bg-panel-border/75" />
-								) : null}
-								{group.map((action) => (
-									<ContextMenuItem
-										key={action.id}
-										disabled={action.disabled}
-										onSelect={(event) => {
-											event.stopPropagation();
-											action.onClick?.();
-										}}
-										className={cn(
-											"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
-											action.isDanger &&
-												"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
-										)}
-									>
-										{action.icon}
-										<span className="truncate">{action.label}</span>
-									</ContextMenuItem>
-								))}
-							</Fragment>
-						))}
-					</ContextMenuContent>
-				</ContextMenu>
+					{row.getVisibleCells().map((cell) => {
+						const isSelect = cell.column.id === "__select";
+						const isActions = cell.column.id === "__actions";
+						const config = cell.column.columnDef.meta as
+							| DataTableColumn<UserListItem>
+							| undefined;
+						const cellAlignClass =
+							config?.cellAlign === "center"
+								? "text-center"
+								: config?.cellAlign === "end"
+									? "text-end"
+									: "text-start";
+						const cellMaxWidth = resolveResponsiveSize(
+							config?.maxWidth ?? config?.maxSize,
+							activeBreakpoint,
+						);
+						return (
+							<TableCell
+								key={cell.id}
+								style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
+								className={cn(
+									"px-2.5 py-3 align-middle text-[13px] text-panel-text xl:px-3",
+									cellAlignClass,
+									isSelect && "px-2 text-center",
+									isActions && "text-end",
+									config?.multiline && "whitespace-normal",
+								)}
+							>
+								<div className="min-w-0 max-w-full">
+									{flexRender(cell.column.columnDef.cell, cell.getContext())}
+								</div>
+							</TableCell>
+						);
+					})}
+				</TableRow>
 
 				{expandedMounted && (
 					<TableRow
@@ -308,6 +240,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 								}
 							>
 								<div
+									ref={revealRef}
 									inert={!isExpanded || undefined}
 									onTransitionEnd={(event) => {
 										if (event.propertyName === "grid-template-rows") {
@@ -351,9 +284,8 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		prev.containerWidth === next.containerWidth &&
 		prev.hiddenDesktopColumnIds === next.hiddenDesktopColumnIds &&
 		prev.isCompactActions === next.isCompactActions &&
-		prev.isRTL === next.isRTL &&
 		prev.onToggleExpand === next.onToggleExpand &&
-		prev.getUserRowActions === next.getUserRowActions &&
+		prev.onRowContextMenu === next.onRowContextMenu &&
 		prev.renderExpandedRow === next.renderExpandedRow,
 );
 
@@ -383,6 +315,7 @@ type UsersDataTableProps = {
 	canDeleteUser: (user: UserListItem) => boolean;
 	onEditUser: (user: UserListItem) => void;
 	onDeleteUser: (user: UserListItem) => Promise<void>;
+	onRequestDeleteUser?: (user: UserListItem) => void;
 	onOpenQr: (links: string[], subLink: string, username: string) => void;
 	linkTemplates?: Record<string, string[]>;
 	canViewTraffic: boolean;
@@ -413,6 +346,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	canDeleteUser,
 	onEditUser,
 	onDeleteUser,
+	onRequestDeleteUser,
 	onOpenQr,
 	linkTemplates,
 	canViewTraffic,
@@ -433,12 +367,20 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	const isDesktop = BREAKPOINT_ORDER[activeBreakpoint] >= BREAKPOINT_ORDER.md;
 	const containerRef = useRef<HTMLDivElement>(null);
 	const [containerWidth, setContainerWidth] = useState(0);
+	const [contextMenu, setContextMenu] = useState<{
+		user: UserListItem;
+		x: number;
+		y: number;
+	} | null>(null);
 
 	useEffect(() => {
-		if (!isDesktop) return undefined;
+		if (!isDesktop) {
+			setContextMenu(null);
+			return undefined;
+		}
 		const element = containerRef.current;
 		if (!element) return undefined;
-		const detachSpotlight = bindPointerSpotlight(element);
+		const detachSpotlight = bindTableRowSpotlight(element, "tr.rb-spotlight-row");
 		const measure = () => {
 			const nextWidth =
 				element.clientWidth || Math.round(element.getBoundingClientRect().width);
@@ -454,9 +396,34 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		};
 	}, [isDesktop]);
 
+	const handleRowContextMenu = useCallback(
+		(event: ReactMouseEvent<HTMLTableRowElement>, user: UserListItem) => {
+			if (getUserRowActions(user).length === 0) return;
+			event.preventDefault();
+			setContextMenu({
+				user,
+				x: event.clientX,
+				y: event.clientY,
+			});
+		},
+		[getUserRowActions],
+	);
+
+	const contextMenuGroups = useMemo(
+		() =>
+			contextMenu
+				? groupRowActions(
+						orderRowActions(
+							toMenuItems(getUserRowActions(contextMenu.user), contextMenu.user),
+						),
+					)
+				: [],
+		[contextMenu, getUserRowActions],
+	);
+
 	const effectiveWidth =
 		containerWidth > 0 ? containerWidth : DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
-	const isCompactActions = compactRowActions || effectiveWidth < 880;
+	const isCompactActions = compactRowActions || effectiveWidth < 740;
 	const actionsWidthPx = isCompactActions ? 56 : 228;
 
 	useEffect(() => {
@@ -539,28 +506,16 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 							? String(rawValue)
 							: "";
 					const cellBody = (
-						<div className="min-w-0 max-w-full overflow-hidden">{rendered}</div>
+						<div
+							title={
+								column.tooltip && tooltipText.trim() ? tooltipText : undefined
+							}
+							className="min-w-0 max-w-full overflow-hidden"
+						>
+							{rendered}
+						</div>
 					);
-					if (!column.tooltip || !tooltipText.trim()) {
-						return cellBody;
-					}
-					return (
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<span className="block max-w-full min-w-0 overflow-hidden">
-									{rendered}
-								</span>
-							</TooltipTrigger>
-							<TooltipContent>
-								<div
-									dir="auto"
-									className="max-h-[180px] max-w-[360px] overflow-y-auto whitespace-pre-wrap [word-break:break-word]"
-								>
-									<AppleEmojiText>{tooltipText}</AppleEmojiText>
-								</div>
-							</TooltipContent>
-						</Tooltip>
-					);
+					return cellBody;
 				},
 				enableSorting: Boolean(column.sortable),
 				meta: column,
@@ -806,6 +761,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 							onToggleExpand={onToggleExpand}
 							onEdit={onEditUser}
 							onDelete={onDeleteUser}
+							onRequestDelete={onRequestDeleteUser}
 							onOpenQr={onOpenQr}
 						/>
 					))}
@@ -834,7 +790,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			ref={containerRef}
 			className="relative overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface"
 		>
-			<div aria-hidden="true" className="rb-spotlight-overlay" />
 			{isPageSwitching ? (
 				<div
 					aria-hidden="true"
@@ -996,9 +951,8 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										containerWidth={containerWidth}
 										hiddenDesktopColumnIds={hiddenDesktopColumnIds}
 										isCompactActions={isCompactActions}
-										isRTL={isRTL}
 										onToggleExpand={onToggleExpand}
-										getUserRowActions={getUserRowActions}
+										onRowContextMenu={handleRowContextMenu}
 										renderExpandedRow={renderExpandedRow}
 									/>
 								);
@@ -1012,6 +966,66 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				>
 					<span className="block h-full w-2/5 rounded-full bg-panel-accent animate-rb-progress-indeterminate motion-reduce:animate-none" />
 				</div>
+			) : null}
+			{contextMenu ? (
+				<DropdownMenu
+					dir={isRTL ? "rtl" : "ltr"}
+					modal={false}
+					open
+					onOpenChange={(next) => {
+						if (!next) setContextMenu(null);
+					}}
+				>
+					<DropdownMenuTrigger asChild>
+						<span
+							aria-hidden="true"
+							className="pointer-events-none fixed size-0"
+							style={{ left: contextMenu.x, top: contextMenu.y }}
+						/>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent
+						data-users-context-menu=""
+						align="start"
+						sideOffset={2}
+						collisionPadding={12}
+						onCloseAutoFocus={(event) => event.preventDefault()}
+						onFocusOutside={(event) => {
+							const target = event.target as HTMLElement | null;
+							if (!target || target === document.body) {
+								event.preventDefault();
+							}
+						}}
+						onClick={(event) => event.stopPropagation()}
+						className="z-[2500] max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+					>
+						{contextMenuGroups.map((group, groupIndex) => (
+							<Fragment key={group.map((item) => item.id).join("-")}>
+								{groupIndex > 0 ? (
+									<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
+								) : null}
+								{group.map((action) => (
+									<DropdownMenuItem
+										key={action.id}
+										disabled={action.disabled}
+										onSelect={(event) => {
+											event.stopPropagation();
+											setContextMenu(null);
+											action.onClick?.();
+										}}
+										className={cn(
+											"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
+											action.isDanger &&
+												"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
+										)}
+									>
+										{action.icon}
+										<span className="truncate">{action.label}</span>
+									</DropdownMenuItem>
+								))}
+							</Fragment>
+						))}
+					</DropdownMenuContent>
+				</DropdownMenu>
 			) : null}
 		</div>
 	);

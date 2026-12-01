@@ -23,7 +23,7 @@ import {
 	isUserManagementLocked,
 } from "utils/adminTraffic";
 import { copyTextToClipboard } from "utils/clipboard";
-import { generateUserLinks } from "utils/userLinks";
+import { generateUserLinks, hasUserLinks } from "utils/userLinks";
 import {
 	deduplicateUserIPRecords,
 	formatUserIPRecords,
@@ -236,8 +236,7 @@ export const useUserRowActions = ({
 				user.service_id,
 			);
 			const subscriptionLink = formatUserLink(user.subscription_url);
-			const configLinks = generateUserLinks(user, linkTemplates);
-			const configLinksText = configLinks.join("\n");
+			const configAvailable = hasUserLinks(user, linkTemplates);
 
 			const actions: DataTableRowAction<UserListItem>[] = [];
 
@@ -269,9 +268,11 @@ export const useUserRowActions = ({
 					section: "access",
 					label: t("usersTable.copyConfigs"),
 					icon: <Copy className="size-4" />,
-					disabled: configLinks.length === 0,
-					onClick: () =>
-						void copyUserText(configLinksText, t("usersTable.configsCopied")),
+					disabled: !configAvailable,
+					onClick: () => {
+						const links = generateUserLinks(user, linkTemplates);
+						void copyUserText(links.join("\n"), t("usersTable.configsCopied"));
+					},
 				},
 				{
 					id: "qr",
@@ -279,7 +280,8 @@ export const useUserRowActions = ({
 					label: t("usersTable.qrCode"),
 					icon: <QrCode className="size-4" />,
 					onClick: () => {
-						setQRCode(configLinks, user.username);
+						const links = generateUserLinks(user, linkTemplates);
+						setQRCode(links, user.username);
 						setSubLink(subscriptionLink);
 					},
 				},

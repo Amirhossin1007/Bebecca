@@ -136,7 +136,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 		(filters.offset ?? 0) / Math.max(rowsToRender, 1),
 	);
 	const pageSignature = `${currentPageIndex}:${rowsToRender}`;
-	const compactRowActions = rowsToRender > 20;
+	const compactRowActions = false;
 	const hasUsageScopeFilter = Boolean(
 		filters.search?.trim() ||
 			filters.status ||
@@ -365,9 +365,27 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[setQRCode, setSubLink],
 	);
 
+	const INLINE_ROW_ACTION_IDS = useMemo(
+		() =>
+			new Set([
+				"copy-subscription",
+				"copy-configs",
+				"qr",
+				"edit",
+				"delete",
+			]),
+		[],
+	);
+
 	const buildMenuActions = useCallback(
-		(user: UserListItem) => toMenuItems(getUserRowActions(user), user),
-		[getUserRowActions],
+		(user: UserListItem, compact = true) => {
+			const actions = getUserRowActions(user);
+			const visibleMenuActions = compact
+				? actions
+				: actions.filter((action) => !INLINE_ROW_ACTION_IDS.has(action.id));
+			return toMenuItems(visibleMenuActions, user);
+		},
+		[INLINE_ROW_ACTION_IDS, getUserRowActions],
 	);
 
 	const renderRowActions = useCallback(
@@ -376,17 +394,16 @@ export const UsersTable: FC<UsersTableProps> = ({
 				user={user}
 				isRTL={isRTL}
 				menuOnly={compact}
-				buildMenuActions={buildMenuActions}
+				buildMenuActions={(target) => buildMenuActions(target, compact)}
 				hasMenuActions
 				onEditUser={canEditRow(user) ? handleEditUser : undefined}
-				onDeleteUser={canDeleteRow(user) ? handleDeleteUser : undefined}
+				onRequestDeleteUser={canDeleteRow(user) ? setUserPendingDelete : undefined}
 			/>
 		),
 		[
 			buildMenuActions,
 			canDeleteRow,
 			canEditRow,
-			handleDeleteUser,
 			handleEditUser,
 			isRTL,
 		],
@@ -406,8 +423,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 				rowActions={getUserRowActions(user)}
 				isRTL={isRTL}
 				onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}
-				onDelete={
-					canDeleteRow(user) ? () => handleDeleteUser(user) : undefined
+				onRequestDelete={
+					canDeleteRow(user) ? () => setUserPendingDelete(user) : undefined
 				}
 			/>
 		),
@@ -415,7 +432,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 			canDeleteRow,
 			canEditRow,
 			getUserRowActions,
-			handleDeleteUser,
 			isRTL,
 			onEditingUser,
 			userColumns,
@@ -555,6 +571,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						canDeleteUser={canDeleteRow}
 						onEditUser={handleEditUser}
 						onDeleteUser={handleDeleteUser}
+						onRequestDeleteUser={setUserPendingDelete}
 						onOpenQr={handleOpenQr}
 						linkTemplates={linkTemplates}
 						canViewTraffic={canViewTraffic}
@@ -703,9 +720,24 @@ export const UsersTable: FC<UsersTableProps> = ({
 					setUserPendingDelete(null);
 				}}
 				title={t("common.confirmAction")}
-				description={t("deleteUser.prompt", {
-					username: userPendingDelete?.username ?? "",
-				})}
+				description={
+					<p className="text-[13px] leading-relaxed text-panel-text-secondary">
+						<Trans
+							components={{
+								b: (
+									<b
+										dir="ltr"
+										className="inline-block font-semibold text-panel-text [unicode-bidi:isolate]"
+									/>
+								),
+							}}
+						>
+							{t("deleteUser.prompt", {
+								username: userPendingDelete?.username ?? "",
+							})}
+						</Trans>
+					</p>
+				}
 				confirmLabel={t("delete")}
 				colorScheme="red"
 			/>
