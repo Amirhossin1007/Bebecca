@@ -14,6 +14,7 @@ export type UsageFilterProps = {
 	onChange: (filter: string, query: FilterUsageType) => void;
 	defaultValue: string;
 	className?: string;
+	pickerClassName?: string;
 };
 
 const usagePresets = [
@@ -81,6 +82,7 @@ export const UsageFilter: FC<UsageFilterProps> = ({
 	onChange,
 	defaultValue,
 	className,
+	pickerClassName,
 	...props
 }) => {
 	const initialRange = useMemo(
@@ -99,6 +101,7 @@ export const UsageFilter: FC<UsageFilterProps> = ({
 				value={range}
 				presets={usagePresets}
 				defaultPreset={defaultValue || "1m"}
+				className={pickerClassName}
 				onChange={(nextRange) => {
 					setRange(nextRange);
 					onChange(
@@ -179,7 +182,11 @@ export function createUsageConfig(
 			},
 			tooltip: {
 				custom: (opts: unknown) => {
-					const { series: rawSeries, seriesIndex, w } = opts as {
+					const {
+						series: rawSeries,
+						seriesIndex,
+						w,
+					} = opts as {
 						series: Array<number | number[]>;
 						seriesIndex: number;
 						w: {

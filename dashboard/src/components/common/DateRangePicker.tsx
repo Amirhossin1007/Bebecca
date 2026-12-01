@@ -32,6 +32,7 @@ export type DateRangePickerProps = {
 	}>;
 	defaultPreset?: string;
 	showPresets?: boolean;
+	className?: string;
 };
 
 const FilterItem = ({
@@ -78,6 +79,7 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 	],
 	defaultPreset = "30d",
 	showPresets = true,
+	className,
 }) => {
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
@@ -200,7 +202,12 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 		startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 
 	return (
-		<div className="flex flex-wrap items-center justify-start gap-1.5 md:justify-end">
+		<div
+			className={cn(
+				"flex flex-wrap items-center justify-start gap-1.5 md:justify-end",
+				className,
+			)}
+		>
 			{showPresets && (
 				<div className="inline-flex flex-wrap items-center gap-1 rounded-[12px] border border-panel-border bg-panel-elevated/45 p-1">
 					{presets.map((preset) => {

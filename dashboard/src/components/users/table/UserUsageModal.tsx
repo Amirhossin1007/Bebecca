@@ -36,9 +36,9 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 			<DialogContent
 				dir={isRTL ? "rtl" : "ltr"}
 				showCloseButton={false}
-				className="flex max-h-[min(760px,calc(100dvh-2rem))] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-2xl"
+				className="flex max-h-[min(780px,calc(100dvh-2rem))] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-main p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[660px]"
 			>
-				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
+				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/65 bg-panel-surface px-4 py-3.5 text-start sm:px-5">
 					<div className="flex min-w-0 items-center gap-2.5">
 						<div className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-panel-accent/12 text-panel-accent">
 							<BarChart3 aria-hidden="true" className="size-4" />
@@ -89,7 +89,7 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 					</Button>
 				</DialogHeader>
 
-				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
 					<UserUsageTab
 						user={user}
 						usageFilter={usage.usageFilter}
@@ -112,14 +112,14 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 					/>
 				</div>
 
-				<DialogFooter className="flex-row items-center justify-between gap-2 border-t border-panel-border/70 px-5 py-3">
+				<DialogFooter className="flex-row items-center justify-between gap-2 border-t border-panel-border/65 bg-panel-surface px-4 py-3 sm:px-5">
 					<Button
 						type="button"
 						variant="ghost"
 						size="sm"
 						disabled={usage.usageLoading || !user}
 						onClick={usage.refreshUsage}
-						className="h-9 gap-1.5 rounded-[12px] px-3 text-xs font-medium text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
+						className="h-9 gap-1.5 rounded-[12px] px-3 text-xs font-medium text-panel-text-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.97] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 					>
 						<RefreshCw
 							aria-hidden="true"
@@ -134,7 +134,7 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 						variant="outline"
 						size="sm"
 						onClick={onClose}
-						className="h-9 rounded-[12px] border-panel-border/85 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 sm:text-[13px]"
+						className="h-9 rounded-[12px] border-panel-border/85 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary transition-[background-color,color,transform] duration-150 active:scale-[0.97] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11 sm:text-[13px]"
 					>
 						{t("close")}
 					</Button>

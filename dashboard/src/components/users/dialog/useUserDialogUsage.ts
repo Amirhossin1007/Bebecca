@@ -144,7 +144,7 @@ const buildTrendChartOptions = (
 ): ApexOptions => {
 	const isDark = colorMode === "dark";
 	const axisColor = isDark ? "#a1a1aa" : "#64748b";
-	const gridColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+	const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.07)";
 	const categories = points.map((item) => item.axisLabel);
 	const maxTicks = isCompactViewport ? 4 : 6;
 	const tickAmount =
@@ -162,9 +162,15 @@ const buildTrendChartOptions = (
 		},
 		colors: [isDark ? "#60a5fa" : "#2563eb"],
 		dataLabels: { enabled: false },
+		markers: {
+			size: 0,
+			strokeWidth: 2,
+			strokeColors: isDark ? "#242424" : "#ffffff",
+			hover: { size: 5, sizeOffset: 1 },
+		},
 		stroke:
 			chartType === "area"
-				? { curve: "smooth", width: 2.25 }
+				? { curve: "smooth", width: 2 }
 				: { show: true, width: 0 },
 		fill:
 			chartType === "area"
@@ -172,12 +178,12 @@ const buildTrendChartOptions = (
 						type: "gradient",
 						gradient: {
 							shadeIntensity: 1,
-							opacityFrom: isDark ? 0.34 : 0.24,
-							opacityTo: 0.02,
-							stops: [0, 88, 100],
+							opacityFrom: isDark ? 0.28 : 0.18,
+							opacityTo: 0.01,
+							stops: [0, 92, 100],
 						},
 					}
-				: { opacity: 0.9 },
+				: { opacity: 0.88 },
 		plotOptions: {
 			bar: {
 				borderRadius: 5,
@@ -421,25 +427,69 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 	);
 
 	const usage = useMemo(() => {
+		const isDark = colorMode === "dark";
+		const mutedColor = isDark ? "#a1a1aa" : "#64748b";
+		const primaryColor = isDark ? "#f5f5f5" : "#0f172a";
 		const config = createUsageConfig(
 			colorMode,
 			t("userDialog.total"),
 			activeSlices.map((item) => item.bytes),
 			activeSlices.map((item) => item.nodeName),
 		);
-		return {
-			...config,
-			options: {
-				...config.options,
-				title: { text: undefined },
-				legend: { show: false },
-				chart: {
-					...config.options.chart,
-					height: 196,
+		const donutOptions: ApexOptions = {
+			...config.options,
+			title: { text: undefined },
+			legend: { show: false },
+			dataLabels: { enabled: false },
+			states: {
+				hover: { filter: { type: "lighten", value: 0.05 } },
+				active: { filter: { type: "none" } },
+			},
+			plotOptions: {
+				...config.options.plotOptions,
+				pie: {
+					...config.options.plotOptions?.pie,
+					donut: {
+						size: "74%",
+						labels: {
+							show: true,
+							name: {
+								show: true,
+								fontSize: "11px",
+								color: mutedColor,
+								offsetY: -4,
+							},
+							value: {
+								show: true,
+								fontSize: "14px",
+								fontWeight: 700,
+								color: primaryColor,
+								offsetY: 4,
+								formatter: (value: string) =>
+									formatBytes(Number(value) || 0, 1),
+							},
+							total: {
+								show: true,
+								showAlways: true,
+								label: t("userDialog.total").replace(/[:：\s]+$/, ""),
+								fontSize: "11px",
+								color: mutedColor,
+								formatter: () => formatBytes(totalUsageBytes, 1),
+							},
+						},
+					},
 				},
 			},
+			chart: {
+				...config.options.chart,
+				height: 184,
+			},
 		};
-	}, [activeSlices, colorMode, t]);
+		return {
+			...config,
+			options: donutOptions,
+		};
+	}, [activeSlices, colorMode, t, totalUsageBytes]);
 
 	const trendStats = useMemo(() => {
 		const nowMs = Date.now();
