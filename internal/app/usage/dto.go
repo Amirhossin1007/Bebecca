@@ -40,3 +40,9 @@ type ServiceAdminUsageRow struct {
 	Username    string `json:"username"`
 	UsedTraffic int64  `json:"used_traffic"`
 }
+
+type ResetLogRow struct {
+	ID                 int64  `json:"id"`
+	UsedTrafficAtReset int64  `json:"used_traffic_at_reset"`
+	ResetAt            string `json:"reset_at,omitempty"`
+}

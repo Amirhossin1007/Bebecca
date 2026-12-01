@@ -118,6 +118,73 @@ func (r Repository) UserUsageByNodes(ctx context.Context, userID int64, start ti
 	return result, nil
 }
 
+func (r Repository) UserResetLogs(ctx context.Context, userID int64, limit int) ([]ResetLogRow, error) {
+	hasTable, err := r.tableExists(ctx, "user_usage_logs")
+	if err != nil || !hasTable {
+		return []ResetLogRow{}, err
+	}
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+
+	hasResetAt, err := r.tableHasColumn(ctx, "user_usage_logs", "reset_at")
+	if err != nil {
+		return nil, err
+	}
+	hasID, err := r.tableHasColumn(ctx, "user_usage_logs", "id")
+	if err != nil {
+		return nil, err
+	}
+
+	idExpr := "0"
+	orderExpr := "rowid DESC"
+	if hasID {
+		idExpr = "id"
+		orderExpr = "id DESC"
+	} else if r.dialect == "mysql" || r.dialect == "mariadb" {
+		orderExpr = "used_traffic_at_reset DESC"
+	}
+
+	resetAtExpr := "NULL"
+	if hasResetAt {
+		resetAtExpr = "reset_at"
+		if hasID {
+			orderExpr = "COALESCE(reset_at, '1970-01-01') DESC, id DESC"
+		} else {
+			orderExpr = "COALESCE(reset_at, '1970-01-01') DESC"
+		}
+	}
+
+	query := fmt.Sprintf(
+		`SELECT %s, COALESCE(used_traffic_at_reset, 0), %s
+		 FROM user_usage_logs
+		 WHERE user_id = ?
+		 ORDER BY %s
+		 LIMIT ?`,
+		idExpr,
+		resetAtExpr,
+		orderExpr,
+	)
+
+	rows, err := r.db.QueryContext(ctx, query, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := []ResetLogRow{}
+	for rows.Next() {
+		var row ResetLogRow
+		var resetAtRaw any
+		if err := rows.Scan(&row.ID, &row.UsedTrafficAtReset, &resetAtRaw); err != nil {
+			return nil, err
+		}
+		row.ResetAt = formatUsageDBTimestamp(resetAtRaw)
+		result = append(result, row)
+	}
+	return result, rows.Err()
+}
+
 func (r Repository) AdminsUsage(ctx context.Context, admins []string, start time.Time, end time.Time) ([]UsageRow, error) {
 	result, index, err := r.baseNodeUsage(ctx)
 	if err != nil {
@@ -695,4 +762,95 @@ func nodeKey(nodeID *int64) string {
 		return "master"
 	}
 	return fmt.Sprintf("node:%d", *nodeID)
+}
+
+func (r Repository) tableExists(ctx context.Context, table string) (bool, error) {
+	var count int
+	if r.dialect == "mysql" || r.dialect == "mariadb" {
+		err := r.db.QueryRowContext(
+			ctx,
+			`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?`,
+			table,
+		).Scan(&count)
+		return count > 0, err
+	}
+	err := r.db.QueryRowContext(
+		ctx,
+		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`,
+		table,
+	).Scan(&count)
+	return count > 0, err
+}
+
+func (r Repository) tableHasColumn(ctx context.Context, table string, column string) (bool, error) {
+	if r.dialect == "mysql" || r.dialect == "mariadb" {
+		var count int
+		err := r.db.QueryRowContext(
+			ctx,
+			`SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+			table,
+			column,
+		).Scan(&count)
+		return count > 0, err
+	}
+	rows, err := r.db.QueryContext(ctx, `PRAGMA table_info(`+table+`)`)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int
+		var name, typ string
+		var notNull int
+		var defaultValue any
+		var pk int
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &defaultValue, &pk); err != nil {
+			return false, err
+		}
+		if strings.EqualFold(name, column) {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
+}
+
+func formatUsageDBTimestamp(value any) string {
+	if value == nil {
+		return ""
+	}
+	switch typed := value.(type) {
+	case time.Time:
+		if typed.IsZero() {
+			return ""
+		}
+		return typed.UTC().Format(time.RFC3339)
+	case []byte:
+		return formatUsageTimestampText(string(typed))
+	case string:
+		return formatUsageTimestampText(typed)
+	default:
+		return ""
+	}
+}
+
+func formatUsageTimestampText(raw string) string {
+	text := strings.TrimSpace(raw)
+	if text == "" {
+		return ""
+	}
+	formats := []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02 15:04:05.999999999-07:00",
+		"2006-01-02 15:04:05.999999999",
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05.999999999",
+		"2006-01-02T15:04:05",
+	}
+	for _, layout := range formats {
+		if parsed, err := time.Parse(layout, text); err == nil {
+			return parsed.UTC().Format(time.RFC3339)
+		}
+	}
+	return text
 }

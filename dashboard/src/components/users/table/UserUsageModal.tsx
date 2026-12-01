@@ -8,7 +8,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "components/ui/dialog";
-import { BarChart3, X } from "lucide-react";
+import { UserStatusLabel } from "components/users/table/UserTableCells";
+import { BarChart3, RefreshCw, X } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
@@ -35,19 +36,27 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 			<DialogContent
 				dir={isRTL ? "rtl" : "ltr"}
 				showCloseButton={false}
-				className="flex max-h-[min(640px,calc(100dvh-2rem))] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-xl"
+				className="flex max-h-[min(760px,calc(100dvh-2rem))] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-2xl"
 			>
 				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
 					<div className="flex min-w-0 items-center gap-2.5">
-						<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-accent/12 text-panel-accent">
+						<div className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-panel-accent/12 text-panel-accent">
 							<BarChart3 aria-hidden="true" className="size-4" />
 						</div>
 						<div className="min-w-0">
-							<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
-								{t("usersTable.usageHistory")}
-							</DialogTitle>
+							<div className="flex flex-wrap items-center gap-2">
+								<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+									{t("usersTable.usageHistory")}
+								</DialogTitle>
+								{user ? (
+									<UserStatusLabel
+										status={user.status}
+										className="text-xs font-medium"
+									/>
+								) : null}
+							</div>
 							{user ? (
-								<DialogDescription className="truncate text-start text-xs text-panel-text-muted">
+								<DialogDescription className="mt-0.5 truncate text-start text-xs text-panel-text-muted">
 									<span
 										dir="ltr"
 										className="inline-block font-semibold text-panel-text [unicode-bidi:isolate]"
@@ -82,9 +91,18 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
 					<UserUsageTab
+						user={user}
 						usageFilter={usage.usageFilter}
+						granularity={usage.granularity}
+						chartType={usage.chartType}
+						onChartTypeChange={usage.setChartType}
 						usage={usage.usage}
+						trendChart={usage.trendChart}
+						timeseries={usage.timeseries}
+						trendStats={usage.trendStats}
 						usageNodes={usage.usageNodes}
+						idleNodes={usage.idleNodes}
+						resetLogs={usage.resetLogs}
 						totalUsageBytes={usage.totalUsageBytes}
 						loading={usage.usageLoading}
 						onFilterChange={(filter, query) => {
@@ -94,7 +112,23 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 					/>
 				</div>
 
-				<DialogFooter className="flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5">
+				<DialogFooter className="flex-row items-center justify-between gap-2 border-t border-panel-border/70 px-5 py-3">
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						disabled={usage.usageLoading || !user}
+						onClick={usage.refreshUsage}
+						className="h-9 gap-1.5 rounded-[12px] px-3 text-xs font-medium text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
+					>
+						<RefreshCw
+							aria-hidden="true"
+							className={
+								usage.usageLoading ? "size-3.5 animate-spin" : "size-3.5"
+							}
+						/>
+						<span>{t("refresh")}</span>
+					</Button>
 					<Button
 						type="button"
 						variant="outline"

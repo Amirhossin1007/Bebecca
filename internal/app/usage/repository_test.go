@@ -158,6 +158,46 @@ func TestServiceUsage(t *testing.T) {
 	}
 }
 
+func TestUserUsageAndResetLogs(t *testing.T) {
+	repo := testRepository(t)
+	start, end := testRange(t)
+
+	if _, err := repo.db.Exec(`CREATE TABLE user_usage_logs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id INTEGER,
+		used_traffic_at_reset BIGINT NOT NULL,
+		reset_at DATETIME NULL
+	)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.Exec(`INSERT INTO user_usage_logs (user_id, used_traffic_at_reset, reset_at) VALUES
+		(1, 5120, '2026-04-01 10:00:00'),
+		(1, 8192, '2026-05-01 12:30:00'),
+		(2, 1024, '2026-05-02 08:00:00')`); err != nil {
+		t.Fatal(err)
+	}
+
+	timeseries, err := repo.UserUsageTimeseries(context.Background(), 1, "day", start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSeries := []TimeseriesRow{
+		{Timestamp: "2026-05-08T00:00:00Z", Date: "2026-05-08", UsedTraffic: 300},
+		{Timestamp: "2026-05-09T00:00:00Z", Date: "2026-05-09", UsedTraffic: 0},
+	}
+	if !reflect.DeepEqual(timeseries, wantSeries) {
+		t.Fatalf("UserUsageTimeseries() = %#v, want %#v", timeseries, wantSeries)
+	}
+
+	resets, err := repo.UserResetLogs(context.Background(), 1, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resets) != 2 || resets[0].UsedTrafficAtReset != 8192 || resets[0].ResetAt != "2026-05-01T12:30:00Z" || resets[1].UsedTrafficAtReset != 5120 {
+		t.Fatalf("UserResetLogs() = %#v", resets)
+	}
+}
+
 func int64Ptr(value int64) *int64 {
 	v := value
 	return &v

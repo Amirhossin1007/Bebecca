@@ -47,6 +47,13 @@ func (s Service) UserUsageByNodes(ctx context.Context, req UsageRequest) ([]Node
 	return s.repo.UserUsageByNodes(ctx, req.UserID, start, end)
 }
 
+func (s Service) UserResetLogs(ctx context.Context, userID int64, limit int) ([]ResetLogRow, error) {
+	if userID <= 0 {
+		return nil, fmt.Errorf("user_id is required")
+	}
+	return s.repo.UserResetLogs(ctx, userID, limit)
+}
+
 func (s Service) AdminsUsage(ctx context.Context, req UsageRequest) ([]UsageRow, error) {
 	start, end, err := parseRange(req)
 	if err != nil {

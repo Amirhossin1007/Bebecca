@@ -1,13 +1,20 @@
+import type { ApexOptions } from "apexcharts";
 import { createUsageConfig } from "components/UsageFilter";
 import { type FilterUsageType, useDashboard } from "contexts/DashboardContext";
 import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
 import { useColorMode } from "lib/color-mode";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { generateDistinctColors } from "utils/color";
+import { parseServerTimeToUnix } from "utils/dateFormatter";
+import { formatBytes } from "utils/formatByte";
+
+dayjs.extend(utc);
 
 type UsageNodeSlice = {
+	nodeId: number | null;
 	nodeName: string;
 	bytes: number;
 };
@@ -17,49 +24,333 @@ export type UserUsageNodeRow = UsageNodeSlice & {
 	percent: number;
 };
 
+export type UserUsageTimeseriesPoint = {
+	timestamp: string;
+	date: string;
+	label: string;
+	axisLabel: string;
+	bytes: number;
+};
+
+export type UserUsageResetLog = {
+	id: number;
+	usedTrafficAtReset: number;
+	resetAt: string;
+	resetAtUnix: number | null;
+};
+
+export type UserUsageChartType = "area" | "bar";
+
+type RawUsageNode = {
+	node_id?: number | null;
+	node_name?: string;
+	used_traffic?: number;
+};
+
+type RawTimeseriesPoint = {
+	timestamp?: string;
+	date?: string;
+	used_traffic?: number;
+};
+
+type RawResetLog = {
+	id?: number;
+	used_traffic_at_reset?: number;
+	reset_at?: string;
+};
+
+type UserUsageApiResponse = {
+	username?: string;
+	granularity?: string;
+	range_total?: number;
+	usages?: RawUsageNode[] | Record<string, RawUsageNode>;
+	timeseries?: RawTimeseriesPoint[];
+	reset_logs?: RawResetLog[];
+};
+
+const formatBucketLabel = (
+	timestamp: string,
+	date: string,
+	granularity: "day" | "hour",
+) => {
+	const raw = timestamp || date;
+	if (!raw) return "";
+	const parsed = dayjs.utc(raw);
+	if (!parsed.isValid()) return raw;
+	return granularity === "hour"
+		? parsed.local().format("MM-DD HH:mm")
+		: parsed.format("YYYY-MM-DD");
+};
+
+const formatBucketAxisLabel = (
+	timestamp: string,
+	date: string,
+	granularity: "day" | "hour",
+) => {
+	const raw = timestamp || date;
+	if (!raw) return "";
+	const parsed = dayjs.utc(raw);
+	if (!parsed.isValid()) return raw;
+	return granularity === "hour"
+		? parsed.local().format("HH:mm")
+		: parsed.format("MM-DD");
+};
+
+const parseNodeEntries = (
+	usages?: RawUsageNode[] | Record<string, RawUsageNode>,
+): UsageNodeSlice[] => {
+	if (!usages) return [];
+	const items: UsageNodeSlice[] = [];
+	if (Array.isArray(usages)) {
+		for (const row of usages) {
+			const nodeId = typeof row?.node_id === "number" ? row.node_id : null;
+			const nodeName =
+				row?.node_name || (nodeId === null ? "Master" : `#${nodeId}`);
+			items.push({
+				nodeId,
+				nodeName,
+				bytes: Math.max(0, Number(row?.used_traffic ?? 0)),
+			});
+		}
+	} else {
+		for (const key of Object.keys(usages)) {
+			const row = usages[key];
+			const parsedId = Number(key);
+			const nodeId =
+				typeof row?.node_id === "number"
+					? row.node_id
+					: Number.isFinite(parsedId)
+						? parsedId
+						: null;
+			items.push({
+				nodeId,
+				nodeName: row?.node_name || key,
+				bytes: Math.max(0, Number(row?.used_traffic ?? 0)),
+			});
+		}
+	}
+	items.sort((a, b) => {
+		if (b.bytes !== a.bytes) return b.bytes - a.bytes;
+		return a.nodeName.localeCompare(b.nodeName);
+	});
+	return items;
+};
+
+const buildTrendChartOptions = (
+	colorMode: "light" | "dark",
+	chartType: UserUsageChartType,
+	points: UserUsageTimeseriesPoint[],
+	isCompactViewport: boolean,
+): ApexOptions => {
+	const isDark = colorMode === "dark";
+	const axisColor = isDark ? "#a1a1aa" : "#64748b";
+	const gridColor = isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+	const categories = points.map((item) => item.axisLabel);
+	const maxTicks = isCompactViewport ? 4 : 6;
+	const tickAmount =
+		categories.length <= maxTicks
+			? undefined
+			: Math.min(categories.length, maxTicks);
+
+	return {
+		chart: {
+			type: chartType,
+			toolbar: { show: false },
+			zoom: { enabled: false },
+			fontFamily: "inherit",
+			animations: { enabled: false },
+		},
+		colors: [isDark ? "#60a5fa" : "#2563eb"],
+		dataLabels: { enabled: false },
+		stroke:
+			chartType === "area"
+				? { curve: "smooth", width: 2.25 }
+				: { show: true, width: 0 },
+		fill:
+			chartType === "area"
+				? {
+						type: "gradient",
+						gradient: {
+							shadeIntensity: 1,
+							opacityFrom: isDark ? 0.34 : 0.24,
+							opacityTo: 0.02,
+							stops: [0, 88, 100],
+						},
+					}
+				: { opacity: 0.9 },
+		plotOptions: {
+			bar: {
+				borderRadius: 5,
+				borderRadiusApplication: "end",
+				columnWidth: categories.length > 20 ? "62%" : "48%",
+			},
+		},
+		grid: {
+			borderColor: gridColor,
+			strokeDashArray: 3,
+			padding: { left: 6, right: 6, top: 4, bottom: 0 },
+		},
+		xaxis: {
+			categories,
+			tickAmount,
+			axisBorder: { show: false },
+			axisTicks: { show: false },
+			labels: {
+				rotate: 0,
+				trim: false,
+				hideOverlappingLabels: true,
+				style: {
+					colors: axisColor,
+					fontSize: isCompactViewport ? "10px" : "11px",
+				},
+			},
+		},
+		yaxis: {
+			min: 0,
+			tickAmount: 4,
+			labels: {
+				formatter: (value: number) => formatBytes(Number(value) || 0, 1),
+				style: {
+					colors: [axisColor],
+					fontSize: isCompactViewport ? "10px" : "11px",
+				},
+			},
+		},
+		tooltip: {
+			theme: isDark ? "dark" : "light",
+			x: {
+				show: true,
+				formatter: (value: number, context?: { dataPointIndex?: number }) => {
+					const idx = context?.dataPointIndex;
+					if (typeof idx === "number" && points[idx]) {
+						return points[idx].label;
+					}
+					return String(value ?? "");
+				},
+			},
+			y: {
+				formatter: (value: number) => formatBytes(Number(value) || 0, 2),
+				title: { formatter: () => "" },
+			},
+		},
+	};
+};
+
 export const useUserUsageHistory = (user: UserListItem | null) => {
 	const { t } = useTranslation();
 	const { colorMode } = useColorMode();
 	const fetchUserUsage = useDashboard((state) => state.fetchUserUsage);
+	const [isCompactViewport, setIsCompactViewport] = useState(() =>
+		typeof window !== "undefined" ? window.innerWidth < 640 : false,
+	);
+
+	useEffect(() => {
+		if (typeof window === "undefined" || !window.matchMedia) return;
+		const media = window.matchMedia("(max-width: 639px)");
+		const sync = () => setIsCompactViewport(media.matches);
+		sync();
+		media.addEventListener("change", sync);
+		return () => media.removeEventListener("change", sync);
+	}, []);
 
 	const [usageFilter, setUsageFilter] = useState("1m");
+	const [chartType, setChartType] = useState<UserUsageChartType>("area");
 	const [usageLoading, setUsageLoading] = useState(false);
-	const [slices, setSlices] = useState<UsageNodeSlice[]>([]);
+	const [allNodeSlices, setAllNodeSlices] = useState<UsageNodeSlice[]>([]);
+	const [timeseries, setTimeseries] = useState<UserUsageTimeseriesPoint[]>([]);
+	const [resetLogs, setResetLogs] = useState<UserUsageResetLog[]>([]);
+	const [granularity, setGranularity] = useState<"day" | "hour">("day");
+	const [rangeTotalOverride, setRangeTotalOverride] = useState<number | null>(
+		null,
+	);
+	const lastQueryRef = useRef<FilterUsageType>({
+		start: dayjs().utc().subtract(30, "day").format("YYYY-MM-DDTHH:mm:ss"),
+		granularity: "day",
+	});
 	const usageFetchSequence = useRef(0);
 
 	const fetchUsageWithFilter = useCallback(
 		(query: FilterUsageType, targetUser: UserListItem | null = user) => {
 			if (!targetUser) return;
+			const resolvedQuery: FilterUsageType = {
+				...query,
+				granularity:
+					query.granularity ??
+					(query.start &&
+					query.end &&
+					dayjs(query.end).diff(dayjs(query.start), "hour") <= 48
+						? "hour"
+						: "day"),
+			};
+			lastQueryRef.current = resolvedQuery;
 			const requestId = ++usageFetchSequence.current;
 			setUsageLoading(true);
-			fetchUserUsage(targetUser, query)
-				.then((data) => {
+			fetchUserUsage(targetUser, resolvedQuery)
+				.then((raw) => {
 					if (requestId !== usageFetchSequence.current) return;
-					const usages = (
-						data as unknown as {
-							usages?: Record<
-								string,
-								{ used_traffic: number; node_name: string }
-							>;
-						}
-					)?.usages;
-					const nextSlices: UsageNodeSlice[] = [];
-					for (const key in usages) {
-						const usedTraffic = Number(usages[key]?.used_traffic ?? 0);
-						if (!usedTraffic || usedTraffic <= 0) {
-							continue;
-						}
-						nextSlices.push({
-							nodeName: usages[key].node_name || key,
-							bytes: usedTraffic,
-						});
-					}
-					nextSlices.sort((a, b) => b.bytes - a.bytes);
-					setSlices(nextSlices);
+					const data = raw as unknown as UserUsageApiResponse | undefined;
+					const nextGranularity: "day" | "hour" =
+						data?.granularity === "hour"
+							? "hour"
+							: resolvedQuery.granularity === "hour"
+								? "hour"
+								: "day";
+					setGranularity(nextGranularity);
+
+					const nextNodes = parseNodeEntries(data?.usages);
+					setAllNodeSlices(nextNodes);
+
+					const rawRangeTotal = data?.range_total;
+					setRangeTotalOverride(
+						typeof rawRangeTotal === "number" && Number.isFinite(rawRangeTotal)
+							? rawRangeTotal
+							: null,
+					);
+
+					const nextSeries: UserUsageTimeseriesPoint[] = Array.isArray(
+						data?.timeseries,
+					)
+						? data.timeseries.map((item) => {
+								const ts = String(item?.timestamp ?? "");
+								const date = String(item?.date ?? "");
+								return {
+									timestamp: ts,
+									date,
+									label: formatBucketLabel(ts, date, nextGranularity),
+									axisLabel: formatBucketAxisLabel(ts, date, nextGranularity),
+									bytes: Math.max(0, Number(item?.used_traffic ?? 0)),
+								};
+							})
+						: [];
+					setTimeseries(nextSeries);
+
+					const nextResets: UserUsageResetLog[] = Array.isArray(
+						data?.reset_logs,
+					)
+						? data.reset_logs.map((entry, idx) => {
+								const resetAt = String(entry?.reset_at ?? "");
+								return {
+									id:
+										typeof entry?.id === "number" && entry.id > 0
+											? entry.id
+											: idx + 1,
+									usedTrafficAtReset: Math.max(
+										0,
+										Number(entry?.used_traffic_at_reset ?? 0),
+									),
+									resetAt,
+									resetAtUnix: parseServerTimeToUnix(resetAt),
+								};
+							})
+						: [];
+					setResetLogs(nextResets);
 				})
 				.catch(() => {
 					if (requestId === usageFetchSequence.current) {
-						setSlices([]);
+						setAllNodeSlices([]);
+						setTimeseries([]);
+						setResetLogs([]);
+						setRangeTotalOverride(null);
 					}
 				})
 				.finally(() => {
@@ -74,7 +365,10 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 	useEffect(() => {
 		if (!user) {
 			usageFetchSequence.current += 1;
-			setSlices([]);
+			setAllNodeSlices([]);
+			setTimeseries([]);
+			setResetLogs([]);
+			setRangeTotalOverride(null);
 			setUsageLoading(false);
 			return;
 		}
@@ -82,33 +376,56 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 		fetchUsageWithFilter(
 			{
 				start: dayjs().utc().subtract(30, "day").format("YYYY-MM-DDTHH:mm:ss"),
+				end: dayjs().utc().endOf("day").format("YYYY-MM-DDTHH:mm:ss"),
+				granularity: "day",
 			},
 			user,
 		);
 	}, [fetchUsageWithFilter, user]);
 
-	const totalUsageBytes = useMemo(
-		() => slices.reduce((sum, item) => sum + item.bytes, 0),
-		[slices],
+	const activeSlices = useMemo(
+		() => allNodeSlices.filter((item) => item.bytes > 0),
+		[allNodeSlices],
 	);
 
+	const idleSlices = useMemo(
+		() => allNodeSlices.filter((item) => item.bytes === 0),
+		[allNodeSlices],
+	);
+
+	const totalUsageBytes = useMemo(() => {
+		const sliceSum = activeSlices.reduce((sum, item) => sum + item.bytes, 0);
+		if (sliceSum > 0) return sliceSum;
+		return rangeTotalOverride ?? 0;
+	}, [activeSlices, rangeTotalOverride]);
+
 	const usageNodes = useMemo<UserUsageNodeRow[]>(() => {
-		if (slices.length === 0) return [];
-		const palette = generateDistinctColors(slices.length);
+		if (activeSlices.length === 0) return [];
+		const palette = generateDistinctColors(activeSlices.length);
 		const total = Math.max(totalUsageBytes, 1);
-		return slices.map((item, index) => ({
+		return activeSlices.map((item, index) => ({
 			...item,
 			color: palette[index] ?? "#3b82f6",
 			percent: (item.bytes / total) * 100,
 		}));
-	}, [slices, totalUsageBytes]);
+	}, [activeSlices, totalUsageBytes]);
+
+	const idleNodes = useMemo<UserUsageNodeRow[]>(
+		() =>
+			idleSlices.map((item) => ({
+				...item,
+				color: "#71717a",
+				percent: 0,
+			})),
+		[idleSlices],
+	);
 
 	const usage = useMemo(() => {
 		const config = createUsageConfig(
 			colorMode,
 			t("userDialog.total"),
-			slices.map((item) => item.bytes),
-			slices.map((item) => item.nodeName),
+			activeSlices.map((item) => item.bytes),
+			activeSlices.map((item) => item.nodeName),
 		);
 		return {
 			...config,
@@ -118,19 +435,84 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 				legend: { show: false },
 				chart: {
 					...config.options.chart,
-					height: 220,
+					height: 196,
 				},
 			},
 		};
-	}, [colorMode, slices, t]);
+	}, [activeSlices, colorMode, t]);
+
+	const trendStats = useMemo(() => {
+		const nowMs = Date.now();
+		const elapsedBuckets = timeseries.filter((item) => {
+			if (!item.timestamp) return true;
+			const ms = Date.parse(item.timestamp);
+			return Number.isNaN(ms) || ms <= nowMs;
+		});
+		const basis = elapsedBuckets.length > 0 ? elapsedBuckets : timeseries;
+		const seriesSum = timeseries.reduce((sum, item) => sum + item.bytes, 0);
+		const averageBytes =
+			basis.length > 0
+				? (seriesSum > 0 ? seriesSum : totalUsageBytes) / basis.length
+				: 0;
+		const activeBucketsCount = timeseries.filter(
+			(item) => item.bytes > 0,
+		).length;
+
+		let peakPoint: UserUsageTimeseriesPoint | null = null;
+		for (const item of timeseries) {
+			if (item.bytes <= 0) continue;
+			if (!peakPoint || item.bytes > peakPoint.bytes) {
+				peakPoint = item;
+			}
+		}
+
+		return {
+			averageBytes,
+			activeBucketsCount,
+			totalBucketsCount: basis.length || timeseries.length,
+			peakPoint,
+			topNode: usageNodes[0] ?? null,
+		};
+	}, [timeseries, totalUsageBytes, usageNodes]);
+
+	const trendChart = useMemo(
+		() => ({
+			options: buildTrendChartOptions(
+				colorMode,
+				chartType,
+				timeseries,
+				isCompactViewport,
+			),
+			series: [
+				{
+					name: t("userDialog.usage"),
+					data: timeseries.map((item) => item.bytes),
+				},
+			],
+		}),
+		[chartType, colorMode, isCompactViewport, t, timeseries],
+	);
+
+	const refreshUsage = useCallback(() => {
+		fetchUsageWithFilter(lastQueryRef.current, user);
+	}, [fetchUsageWithFilter, user]);
 
 	return {
 		usageFilter,
 		setUsageFilter,
+		chartType,
+		setChartType,
+		granularity,
 		usage,
+		trendChart,
+		timeseries,
+		trendStats,
 		usageNodes,
+		idleNodes,
+		resetLogs,
 		totalUsageBytes,
 		usageLoading,
 		fetchUsageWithFilter,
+		refreshUsage,
 	};
 };

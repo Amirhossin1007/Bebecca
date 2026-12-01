@@ -137,6 +137,27 @@ func TestUsersReadRoutesScopeAndSanitizeTraffic(t *testing.T) {
 	if detail["username"] != "alice" || int64(detail["used_traffic"].(float64)) != 0 {
 		t.Fatalf("unexpected sanitized detail: %#v", detail)
 	}
+
+	if _, err := db.Exec(`INSERT INTO user_usage_logs (user_id, used_traffic_at_reset) VALUES (11, 4096)`); err != nil {
+		t.Fatal(err)
+	}
+	rec = userReadRequest(t, server, http.MethodGet, "/api/user/bob/usage?start=2026-06-04T00:00:00Z&end=2026-06-05T00:00:00Z", fullToken)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("owner user usage status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var usageBody struct {
+		Username    string           `json:"username"`
+		Granularity string           `json:"granularity"`
+		RangeTotal  int64            `json:"range_total"`
+		Timeseries  []map[string]any `json:"timeseries"`
+		ResetLogs   []map[string]any `json:"reset_logs"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &usageBody); err != nil {
+		t.Fatal(err)
+	}
+	if usageBody.Username != "bob" || usageBody.Granularity != "hour" || len(usageBody.Timeseries) == 0 || len(usageBody.ResetLogs) != 1 {
+		t.Fatalf("unexpected owner usage response: %#v", usageBody)
+	}
 }
 
 func TestOnlineUsersRouteUsesLiveSetAndAdminScope(t *testing.T) {

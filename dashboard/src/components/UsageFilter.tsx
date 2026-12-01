@@ -6,7 +6,7 @@ import {
 import type { FilterUsageType } from "contexts/DashboardContext";
 import dayjs, { type ManipulateType } from "dayjs";
 import type { ColorMode } from "lib/color-mode";
-import { type FC, useMemo, useState } from "react";
+import { type FC, useEffect, useMemo, useState } from "react";
 import { generateDistinctColors } from "utils/color";
 import { formatBytes } from "utils/formatByte";
 
@@ -58,10 +58,16 @@ const buildRangeFromKey = (value: string): DateRangeValue => {
 	};
 };
 
-const toFilterQuery = (value: DateRangeValue): FilterUsageType => ({
-	start: dayjs(value.start).utc().format("YYYY-MM-DDTHH:mm:ss"),
-	end: dayjs(value.end).utc().format("YYYY-MM-DDTHH:mm:ss"),
-});
+const toFilterQuery = (value: DateRangeValue): FilterUsageType => {
+	const diffHours = dayjs(value.end).diff(dayjs(value.start), "hour");
+	const granularity: "day" | "hour" =
+		value.unit === "hour" || diffHours <= 48 ? "hour" : "day";
+	return {
+		start: dayjs(value.start).utc().format("YYYY-MM-DDTHH:mm:ss"),
+		end: dayjs(value.end).utc().format("YYYY-MM-DDTHH:mm:ss"),
+		granularity,
+	};
+};
 
 const escapeHtml = (raw: string) =>
 	raw
@@ -82,6 +88,10 @@ export const UsageFilter: FC<UsageFilterProps> = ({
 		[defaultValue],
 	);
 	const [range, setRange] = useState<DateRangeValue>(initialRange);
+
+	useEffect(() => {
+		setRange(buildRangeFromKey(defaultValue || "1m"));
+	}, [defaultValue]);
 
 	return (
 		<div className={className} {...props}>

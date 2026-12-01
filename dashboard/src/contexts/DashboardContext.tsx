@@ -43,6 +43,7 @@ export type ProtocolType =
 export type FilterUsageType = {
 	start?: string;
 	end?: string;
+	granularity?: "day" | "hour";
 };
 
 const USERS_CACHE_WINDOW_MS = 60 * 60 * 1000;

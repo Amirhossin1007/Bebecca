@@ -251,6 +251,7 @@ func (s *Server) handleUserUsage(w http.ResponseWriter, r *http.Request, usernam
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	granularity := resolveUserUsageGranularity(r.URL.Query().Get("granularity"), start, end)
 	rows, err := s.usageService.UserUsage(r.Context(), usage.UsageRequest{
 		UserID: result.ID,
 		Start:  start,
@@ -260,10 +261,48 @@ func (s *Server) handleUserUsage(w http.ResponseWriter, r *http.Request, usernam
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"username": result.Username,
-		"usages":   rows,
+	timeseries, err := s.usageService.UserUsageTimeseries(r.Context(), usage.UsageRequest{
+		UserID:      result.ID,
+		Start:       start,
+		End:         end,
+		Granularity: granularity,
 	})
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	resetLogs, err := s.usageService.UserResetLogs(r.Context(), result.ID, 50)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	var rangeTotal int64
+	for _, item := range rows {
+		rangeTotal += item.UsedTraffic
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"username":    result.Username,
+		"granularity": granularity,
+		"start":       start,
+		"end":         end,
+		"range_total": rangeTotal,
+		"usages":      rows,
+		"timeseries":  timeseries,
+		"reset_logs":  resetLogs,
+	})
+}
+
+func resolveUserUsageGranularity(raw string, start string, end string) string {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	if value == "hour" || value == "day" {
+		return value
+	}
+	startTime, startErr := parseFlexibleTime(start)
+	endTime, endErr := parseFlexibleTime(end)
+	if startErr == nil && endErr == nil && endTime.Sub(startTime) <= 48*time.Hour {
+		return "hour"
+	}
+	return "day"
 }
 
 func (s *Server) handleUserIPs(w http.ResponseWriter, r *http.Request, username string) {
