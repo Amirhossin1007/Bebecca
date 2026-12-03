@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -634,12 +635,12 @@ func (m *Manager) certificateDomain(ctx context.Context, requested string) (stri
 			continue
 		}
 		found = true
-		if (record.Status == "active" || record.Status == "expiring") && record.ServeTLS {
+		if record.Status == "active" || record.Status == "expiring" {
 			return requested, nil
 		}
 	}
 	if found {
-		return "", errors.New("select an active managed certificate that is enabled for SNI serving")
+		return "", errors.New("select a managed certificate that is currently valid")
 	}
 	return "", errors.New("a managed SSL certificate is required for this domain")
 }
@@ -1823,6 +1824,7 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		record, err := m.installMirzaBot(r.Context(), payload)
 		if err != nil {
+			log.Printf("[ExternalApps] ERROR MirzaBot install failed domain=%q: %v", payload.Domain, err)
 			writeExternalAppError(w, err)
 			return
 		}
@@ -1844,6 +1846,7 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		record, err := m.installFaoximaBot(r.Context(), payload)
 		if err != nil {
+			log.Printf("[ExternalApps] ERROR Faoxima install failed domain=%q: %v", payload.Domain, err)
 			writeExternalAppError(w, err)
 			return
 		}

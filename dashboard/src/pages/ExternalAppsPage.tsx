@@ -112,7 +112,7 @@ export const ExternalAppsPage = () => {
 	const [managerView, setManagerView] = useState<"file" | "php-config">("file");
 
 	const appsQuery = useQuery({ queryKey: ["external-apps"], queryFn: getExternalApps, refetchOnWindowFocus: false, });
-	const certificatesQuery = useQuery({ queryKey: ["subscription-settings"], queryFn: getSubscriptionSettings, refetchOnWindowFocus: false,
+	const certificatesQuery = useQuery({ queryKey: ["subscription-settings"], queryFn: getSubscriptionSettings, refetchOnWindowFocus: false, refetchOnMount: "always",
 			enabled: appsQuery.data?.supported === true, });
 	const apps = appsQuery.data?.apps ?? [];
 	const usedRootDomains = useMemo(
@@ -124,9 +124,8 @@ export const ExternalAppsPage = () => {
 		return (certificatesQuery.data?.certificates ?? [])
 			.filter(
 				(certificate) =>
-					certificate.serve_tls &&
-					(certificate.status === "active" ||
-						certificate.status === "expiring"),
+					certificate.status === "active" ||
+					certificate.status === "expiring",
 			)
 			.flatMap((certificate) => [
 				certificate.domain,
@@ -692,7 +691,7 @@ export const ExternalAppsPage = () => {
 											showSearch
 											emptyText={t("externalApps.noCertificates")}
 										/>
-										<RouterLink to="/settings#ssl" className="mt-1 inline-flex text-sm text-primary">
+										<RouterLink to="/ssl" className="mt-1 inline-flex text-sm text-primary">
 											{t("externalApps.openSSLManager")}
 										</RouterLink>
 									</FormField>
