@@ -5,11 +5,7 @@ import {
 	DropdownMenuContent,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "components/ui/tooltip";
 import { cn } from "lib/cn";
 import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
@@ -57,18 +53,16 @@ export function DataTableColumnMenu<TData>({
 			size={showLabel ? "default" : "icon"}
 			variant="outline"
 			className={cn(
-				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:h-11",
+				"relative h-9 rounded-[12px] border-panel-border/85 bg-panel-elevated/45 text-panel-text-secondary shadow-xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:h-10",
 				showLabel
 					? "gap-1.5 px-2.5 text-xs font-medium sm:px-3 sm:text-[13px]"
-					: "w-9 p-0 max-md:w-11",
+					: "w-9 p-0 max-md:w-10",
 				triggerClassName,
 			)}
 		>
 			<SlidersHorizontal aria-hidden="true" className="size-3.5 shrink-0" />
 			{showLabel ? (
-				<span className="truncate max-[399px]:hidden">
-					{t("next.table.toggleColumns")}
-				</span>
+				<span className="truncate">{t("next.table.toggleColumns")}</span>
 			) : null}
 			{hasUserHiddenColumns ? (
 				<span

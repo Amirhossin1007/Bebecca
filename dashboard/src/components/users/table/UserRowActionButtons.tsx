@@ -8,12 +8,12 @@ import { RowActionButton } from "components/ui/row-actions";
 import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
 import { cn } from "lib/cn";
-import { Check, Copy, Link2, Pencil, QrCode, Trash2 } from "lucide-react";
+import { Check, Link2, Pencil, QrCode, Trash2 } from "lucide-react";
 import { type FC, memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { User, UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
-import { generateUserLinks, hasUserLinks } from "utils/userLinks";
+import { generateUserLinks } from "utils/userLinks";
 
 export const toMenuItems = (
 	actions: DataTableRowAction<UserListItem>[],
@@ -75,23 +75,17 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 	const linkTemplates = useDashboard((state) => state.linkTemplates);
 
 	const subscriptionLink = formatLink(user.subscription_url);
-	const hasConfigLinks = !menuOnly && hasUserLinks(user, linkTemplates);
-	const canDeleteAction = Boolean(onRequestDeleteUser || onDelete || onDeleteUser);
+	const canDeleteAction = Boolean(
+		onRequestDeleteUser || onDelete || onDeleteUser,
+	);
 
 	const [copied, setCopied] = useState(false);
-	const [copiedConfigs, setCopiedConfigs] = useState(false);
 
 	useEffect(() => {
 		if (!copied) return undefined;
 		const timer = window.setTimeout(() => setCopied(false), 1200);
 		return () => window.clearTimeout(timer);
 	}, [copied]);
-
-	useEffect(() => {
-		if (!copiedConfigs) return undefined;
-		const timer = window.setTimeout(() => setCopiedConfigs(false), 1200);
-		return () => window.clearTimeout(timer);
-	}, [copiedConfigs]);
 
 	return (
 		<fieldset
@@ -104,7 +98,7 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 				event.stopPropagation();
 			}}
 			className={cn(
-				"m-0 flex flex-row flex-nowrap items-center justify-end gap-0.5 border-0 p-0",
+				"m-0 flex flex-row flex-nowrap items-center justify-end gap-0.5 border-0 p-0 transition-opacity duration-150 min-[769px]:opacity-65 min-[769px]:group-hover/row:opacity-100 focus-within:opacity-100",
 			)}
 		>
 			{!menuOnly && (
@@ -133,39 +127,6 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 								.then(() => {
 									setCopied(true);
 									toast.success(t("usersTable.subscriptionCopied"), {
-										duration: 1800,
-									});
-								})
-								.catch(() =>
-									toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
-								);
-						}}
-					/>
-					<RowActionButton
-						nativeTooltip
-						label={copiedConfigs ? t("copied") : t("usersTable.copyConfigs")}
-						icon={
-							copiedConfigs ? (
-								<Check
-									aria-hidden="true"
-									className="text-emerald-700 dark:text-emerald-400"
-								/>
-							) : (
-								<Copy aria-hidden="true" />
-							)
-						}
-						disabled={!hasConfigLinks}
-						className={
-							copiedConfigs
-								? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 min-[769px]:hover:bg-emerald-500/16 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
-								: undefined
-						}
-						onClick={() => {
-							const links = generateUserLinks(user, linkTemplates);
-							void copyTextToClipboard(links.join("\n"))
-								.then(() => {
-									setCopiedConfigs(true);
-									toast.success(t("usersTable.configsCopied"), {
 										duration: 1800,
 									});
 								})
@@ -209,11 +170,14 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 							/>
 						) : (
 							<DeleteConfirmDialog
-								description={t("deleteUser.prompt", { username: user.username })}
+								description={t("deleteUser.prompt", {
+									username: user.username,
+								})}
 								onConfirm={() =>
 									onDelete
 										? onDelete()
-										: (onDeleteUser?.(user as UserListItem) ?? Promise.resolve())
+										: (onDeleteUser?.(user as UserListItem) ??
+											Promise.resolve())
 								}
 							>
 								<RowActionButton

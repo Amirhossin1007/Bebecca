@@ -7,10 +7,7 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import type {
-	DataTableColumn,
-	DataTableRowAction,
-} from "components/ui";
+import type { DataTableColumn, DataTableRowAction } from "components/ui";
 import {
 	groupRowActions,
 	orderRowActions,
@@ -59,8 +56,6 @@ import {
 	computeUnavailableUserColumnIds,
 	fitUserColumnsToWidth,
 } from "./userColumnLayout";
-import { useExpandPresence } from "./ExpandReveal";
-import { bindTableRowSpotlight } from "../pointerSpotlight";
 import { UserMobileCard } from "./UserMobileCard";
 import { toMenuItems } from "./UserRowActionButtons";
 
@@ -94,7 +89,12 @@ const resolveResponsiveSize = (
 	if (value === undefined) return undefined;
 	if (typeof value !== "object") return formatSize(value);
 	return formatSize(
-		value[breakpoint] ?? value.xl ?? value.lg ?? value.md ?? value.sm ?? value.base,
+		value[breakpoint] ??
+			value.xl ??
+			value.lg ??
+			value.md ??
+			value.sm ??
+			value.base,
 	);
 };
 
@@ -159,121 +159,83 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		onToggleExpand,
 		onRowContextMenu,
 		renderExpandedRow,
-	}) => {
-		const {
-			mounted: expandedMounted,
-			revealed: expandedRevealed,
-			revealRef,
-			handleTransitionEnd,
-		} = useExpandPresence(isExpanded);
-
-		return (
-			<Fragment>
-				<TableRow
-					data-state={isSelected ? "selected" : undefined}
-					data-expanded={isExpanded ? "true" : undefined}
-					onClick={() => onToggleExpand(user.username)}
-					onContextMenu={(event) => onRowContextMenu(event, user)}
-					className={cn(
-						"rb-spotlight-row cursor-pointer border-b border-panel-border transition-colors duration-150 last:border-b-0 min-[769px]:hover:bg-panel-row-hover",
-						isSelected &&
-							"bg-panel-accent/[0.06] min-[769px]:hover:bg-panel-accent/[0.09]",
-						(isExpanded || expandedMounted) &&
-							"border-b-0 bg-panel-elevated/35",
-					)}
-				>
-					{row.getVisibleCells().map((cell) => {
-						const isSelect = cell.column.id === "__select";
-						const isActions = cell.column.id === "__actions";
-						const config = cell.column.columnDef.meta as
-							| DataTableColumn<UserListItem>
-							| undefined;
-						const cellAlignClass =
-							config?.cellAlign === "center"
-								? "text-center"
-								: config?.cellAlign === "end"
-									? "text-end"
-									: "text-start";
-						const cellMaxWidth = resolveResponsiveSize(
-							config?.maxWidth ?? config?.maxSize,
-							activeBreakpoint,
-						);
-						return (
-							<TableCell
-								key={cell.id}
-								style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
-								className={cn(
-									"px-2.5 py-3 align-middle text-[13px] text-panel-text xl:px-3",
-									cellAlignClass,
-									isSelect && "px-2 text-center",
-									isActions && "text-end",
-									config?.multiline && "whitespace-normal",
-								)}
-							>
-								<div className="min-w-0 max-w-full">
-									{flexRender(cell.column.columnDef.cell, cell.getContext())}
-								</div>
-							</TableCell>
-						);
-					})}
-				</TableRow>
-
-				{expandedMounted && (
-					<TableRow
-						className={cn(
-							"border-panel-border bg-panel-surface last:border-b-0 min-[769px]:hover:bg-panel-surface",
-							expandedRevealed ? "border-b" : "border-b-0",
-						)}
-					>
+	}) => (
+		<Fragment>
+			<TableRow
+				data-state={isSelected ? "selected" : undefined}
+				data-expanded={isExpanded ? "true" : undefined}
+				onClick={() => onToggleExpand(user.username)}
+				onContextMenu={(event) => onRowContextMenu(event, user)}
+				className={cn(
+					"group/row cursor-pointer border-b border-panel-border/60 transition-[background-color] duration-100 last:border-b-0 min-[769px]:hover:bg-panel-elevated/45",
+					isSelected &&
+						"bg-panel-accent/[0.05] min-[769px]:hover:bg-panel-accent/[0.08]",
+					isExpanded && "border-b-0 bg-panel-elevated/35",
+				)}
+			>
+				{row.getVisibleCells().map((cell) => {
+					const isSelect = cell.column.id === "__select";
+					const isActions = cell.column.id === "__actions";
+					const config = cell.column.columnDef.meta as
+						| DataTableColumn<UserListItem>
+						| undefined;
+					const cellAlignClass =
+						config?.cellAlign === "center"
+							? "text-center"
+							: config?.cellAlign === "end"
+								? "text-end"
+								: "text-start";
+					const cellMaxWidth = resolveResponsiveSize(
+						config?.maxWidth ?? config?.maxSize,
+						activeBreakpoint,
+					);
+					return (
 						<TableCell
-							colSpan={visibleColumnCount}
-							className="p-0 whitespace-normal"
+							key={cell.id}
+							style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
+							className={cn(
+								"px-2.5 py-2.5 align-middle text-[13px] text-panel-text xl:px-3",
+								cellAlignClass,
+								isSelect && "px-2 text-center",
+								isActions && "text-end",
+								config?.multiline && "whitespace-normal",
+							)}
 						>
-							<div
-								className="sticky start-0 w-full max-w-full"
-								style={
-									containerWidth > 0
-										? {
-												width: `${containerWidth}px`,
-											}
-										: undefined
-								}
-							>
-								<div
-									ref={revealRef}
-									inert={!isExpanded || undefined}
-									onTransitionEnd={(event) => {
-										if (event.propertyName === "grid-template-rows") {
-											handleTransitionEnd(event.target === event.currentTarget);
-										}
-									}}
-									className={cn(
-										"grid overflow-hidden transition-[grid-template-rows] duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-										expandedRevealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-									)}
-								>
-									<div className="min-h-0 overflow-hidden">
-										<div
-											className={cn(
-												"transition-transform duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-												expandedRevealed ? "translate-y-0" : "-translate-y-1.5",
-											)}
-										>
-											{renderExpandedRow(
-												user,
-												hiddenDesktopColumnIds,
-												isCompactActions,
-											)}
-										</div>
-									</div>
-								</div>
+							<div className="min-w-0 max-w-full">
+								{flexRender(cell.column.columnDef.cell, cell.getContext())}
 							</div>
 						</TableCell>
-					</TableRow>
-				)}
-			</Fragment>
-		);
-	},
+					);
+				})}
+			</TableRow>
+
+			{isExpanded ? (
+				<TableRow className="border-b border-panel-border/70 bg-panel-main/45 last:border-b-0 min-[769px]:hover:bg-panel-main/45">
+					<TableCell
+						colSpan={visibleColumnCount}
+						className="p-0 whitespace-normal"
+					>
+						<div
+							className="sticky start-0 w-full max-w-full rb-tab-enter"
+							style={
+								containerWidth > 0
+									? {
+											width: `${containerWidth}px`,
+										}
+									: undefined
+							}
+						>
+							{renderExpandedRow(
+								user,
+								hiddenDesktopColumnIds,
+								isCompactActions,
+							)}
+						</div>
+					</TableCell>
+				</TableRow>
+			) : null}
+		</Fragment>
+	),
 	(prev, next) =>
 		prev.user === next.user &&
 		prev.isSelected === next.isSelected &&
@@ -328,11 +290,11 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	users,
 	columns,
 	columnVisibility,
-	loading,
+	loading = false,
 	loadingRows = 5,
 	compactRowActions = false,
 	pageSignature = "0:20",
-	pageDirection = "jump",
+	pageDirection: _pageDirection = "jump",
 	selectedUsernames,
 	onSelectionChange,
 	expandedUsername,
@@ -380,20 +342,17 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		}
 		const element = containerRef.current;
 		if (!element) return undefined;
-		const detachSpotlight = bindTableRowSpotlight(element, "tr.rb-spotlight-row");
 		const measure = () => {
 			const nextWidth =
-				element.clientWidth || Math.round(element.getBoundingClientRect().width);
+				element.clientWidth ||
+				Math.round(element.getBoundingClientRect().width);
 			if (nextWidth > 0) setContainerWidth(nextWidth);
 		};
 		measure();
-		if (typeof ResizeObserver === "undefined") return detachSpotlight;
+		if (typeof ResizeObserver === "undefined") return undefined;
 		const observer = new ResizeObserver(measure);
 		observer.observe(element);
-		return () => {
-			observer.disconnect();
-			detachSpotlight();
-		};
+		return () => observer.disconnect();
 	}, [isDesktop]);
 
 	const handleRowContextMenu = useCallback(
@@ -414,7 +373,10 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			contextMenu
 				? groupRowActions(
 						orderRowActions(
-							toMenuItems(getUserRowActions(contextMenu.user), contextMenu.user),
+							toMenuItems(
+								getUserRowActions(contextMenu.user),
+								contextMenu.user,
+							),
 						),
 					)
 				: [],
@@ -422,9 +384,11 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	);
 
 	const effectiveWidth =
-		containerWidth > 0 ? containerWidth : DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
-	const isCompactActions = compactRowActions || effectiveWidth < 740;
-	const actionsWidthPx = isCompactActions ? 56 : 228;
+		containerWidth > 0
+			? containerWidth
+			: DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
+	const isCompactActions = compactRowActions || effectiveWidth < 680;
+	const actionsWidthPx = isCompactActions ? 48 : 156;
 
 	useEffect(() => {
 		if (users.length === 0) return;
@@ -474,9 +438,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	const hiddenDesktopColumnIds = useMemo(() => {
 		const visibleIds = new Set(visibleDesktopColumns.map((col) => col.id));
 		return new Set(
-			columns
-				.filter((col) => !visibleIds.has(col.id))
-				.map((col) => col.id),
+			columns.filter((col) => !visibleIds.has(col.id)).map((col) => col.id),
 		);
 	}, [columns, visibleDesktopColumns]);
 
@@ -541,9 +503,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				<div className="flex items-center justify-center">
 					<Checkbox
 						checked={row.getIsSelected()}
-						onCheckedChange={(checked) =>
-							row.toggleSelected(checked === true)
-						}
+						onCheckedChange={(checked) => row.toggleSelected(checked === true)}
 						onClick={(event) => event.stopPropagation()}
 						aria-label={t("selectRow")}
 					/>
@@ -603,9 +563,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				onSelectionChangeRef.current([...current, username]);
 				return;
 			}
-			onSelectionChangeRef.current(
-				current.filter((name) => name !== username),
-			);
+			onSelectionChangeRef.current(current.filter((name) => name !== username));
 		},
 		[],
 	);
@@ -627,10 +585,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	const showLoadingState = loading && users.length === 0;
 	const settledPageSignatureRef = useRef(pageSignature);
 	const prevUsersRef = useRef(users);
-	const [pageTransitionKey, setPageTransitionKey] = useState(0);
-	const [activeEnterDirection, setActiveEnterDirection] = useState<
-		"next" | "prev" | "jump"
-	>("jump");
 
 	useEffect(() => {
 		const usersChanged = prevUsersRef.current !== users;
@@ -638,31 +592,13 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		if (settledPageSignatureRef.current === pageSignature) return;
 		if (!loading || usersChanged) {
 			settledPageSignatureRef.current = pageSignature;
-			setActiveEnterDirection(pageDirection);
-			setPageTransitionKey((current) => current + 1);
 		}
-	}, [loading, pageDirection, pageSignature, users]);
+	}, [loading, pageSignature, users]);
 
 	const isPageSwitching =
 		loading &&
 		users.length > 0 &&
 		settledPageSignatureRef.current !== pageSignature;
-
-	const enterAnimationClass =
-		pageTransitionKey === 0
-			? undefined
-			: cn(
-					activeEnterDirection === "next"
-						? isRTL
-							? "animate-rb-page-prev"
-							: "animate-rb-page-next"
-						: activeEnterDirection === "prev"
-							? isRTL
-								? "animate-rb-page-next"
-								: "animate-rb-page-prev"
-							: "animate-rb-fade-in",
-					"motion-reduce:animate-none",
-				);
 
 	const rows = table.getRowModel().rows;
 	const visibleColumnCount = table.getVisibleFlatColumns().length || 1;
@@ -738,11 +674,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				</div>
 
 				<div
-					key={pageTransitionKey}
 					className={cn(
-						"flex flex-col gap-2.5 transition-opacity duration-200",
-						isPageSwitching && "pointer-events-none opacity-[0.58]",
-						enterAnimationClass,
+						"flex flex-col gap-2 transition-opacity duration-150",
+						isPageSwitching && "pointer-events-none opacity-60",
 					)}
 				>
 					{users.map((user) => (
@@ -807,7 +741,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					{table.getHeaderGroups().map((headerGroup) => (
 						<TableRow
 							key={headerGroup.id}
-							className="border-b border-panel-border bg-panel-elevated/60 min-[769px]:hover:bg-panel-elevated/60"
+							className="border-b border-panel-border/70 bg-panel-elevated/35 min-[769px]:hover:bg-panel-elevated/35"
 						>
 							{headerGroup.headers.map((header) => {
 								const config = header.column.columnDef.meta as
@@ -853,7 +787,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 													: undefined
 										}
 										className={cn(
-											"h-11 px-2.5 text-xs font-semibold text-panel-text-secondary xl:px-3",
+											"h-10 px-2.5 text-[11.5px] font-medium text-panel-text-muted xl:px-3",
 											alignClass,
 											isSelect && "px-2 text-center",
 											isActions && "text-end",
@@ -913,11 +847,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				</TableHeader>
 
 				<TableBody
-					key={pageTransitionKey}
 					className={cn(
-						"transition-opacity duration-200",
-						isPageSwitching && "pointer-events-none opacity-[0.55]",
-						!showLoadingState && enterAnimationClass,
+						"transition-opacity duration-150",
+						isPageSwitching && "pointer-events-none opacity-60",
 					)}
 				>
 					{showLoadingState
@@ -926,14 +858,17 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 									key={`skeleton-row-${rowIndex + 1}`}
 									className="border-b border-panel-border last:border-b-0 min-[769px]:hover:bg-transparent"
 								>
-									{Array.from({ length: visibleColumnCount }, (_, cellIndex) => (
-										<TableCell
-											key={`skeleton-cell-${rowIndex + 1}-${cellIndex + 1}`}
-											className="px-2.5 py-3.5 xl:px-3"
-										>
-											<Skeleton className="h-4 w-full rounded-md" />
-										</TableCell>
-									))}
+									{Array.from(
+										{ length: visibleColumnCount },
+										(_, cellIndex) => (
+											<TableCell
+												key={`skeleton-cell-${rowIndex + 1}-${cellIndex + 1}`}
+												className="px-2.5 py-3.5 xl:px-3"
+											>
+												<Skeleton className="h-4 w-full rounded-md" />
+											</TableCell>
+										),
+									)}
 								</TableRow>
 							))
 						: rows.map((row) => {

@@ -56,6 +56,16 @@ type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 	headerActions?: ReactNode;
 };
 
+const DEFAULT_USER_COLUMN_VISIBILITY: Record<string, boolean> = {
+	online: false,
+	id: false,
+	group: false,
+	tags: false,
+	remaining_traffic: false,
+	speed: false,
+	lifetime_used_traffic: false,
+};
+
 const UserUsageModal = lazy(async () => ({
 	default: (await import("./users/table/UserUsageModal")).UserUsageModal,
 }));
@@ -158,9 +168,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 		size: rowsToRender,
 	});
 	const pendingPageScrollRef = useRef(false);
-	const [pageDirection, setPageDirection] = useState<
-		"next" | "prev" | "jump"
-	>("jump");
+	const [pageDirection, setPageDirection] = useState<"next" | "prev" | "jump">(
+		"jump",
+	);
 
 	const [expandedUsername, setExpandedUsername] = useState<string | null>(null);
 	const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
@@ -169,10 +179,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 
 	useEffect(() => {
 		const previous = previousPageRef.current;
-		if (
-			previous.index !== currentPageIndex ||
-			previous.size !== rowsToRender
-		) {
+		if (previous.index !== currentPageIndex || previous.size !== rowsToRender) {
 			const direction =
 				previous.size === rowsToRender
 					? currentPageIndex > previous.index
@@ -295,8 +302,10 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[onFilterChange],
 	);
 
-	const [columnVisibility, setColumnVisibility] =
-		usePersistedColumnVisibility("users");
+	const [columnVisibility, setColumnVisibility] = usePersistedColumnVisibility(
+		"users",
+		DEFAULT_USER_COLUMN_VISIBILITY,
+	);
 	const [unavailableColumns, setUnavailableColumns] = useState<Set<string>>(
 		() => new Set(),
 	);
@@ -341,9 +350,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 	);
 
 	const handleToggleExpand = useCallback((username: string) => {
-		setExpandedUsername((current) =>
-			current === username ? null : username,
-		);
+		setExpandedUsername((current) => (current === username ? null : username));
 	}, []);
 
 	const handleClearSelection = useCallback(() => {
@@ -366,24 +373,21 @@ export const UsersTable: FC<UsersTableProps> = ({
 	);
 
 	const INLINE_ROW_ACTION_IDS = useMemo(
-		() =>
-			new Set([
-				"copy-subscription",
-				"copy-configs",
-				"qr",
-				"edit",
-				"delete",
-			]),
+		() => new Set(["copy-subscription", "qr", "edit", "delete"]),
 		[],
 	);
 
-	const buildMenuActions = useCallback(
-		(user: UserListItem, compact = true) => {
-			const actions = getUserRowActions(user);
-			const visibleMenuActions = compact
-				? actions
-				: actions.filter((action) => !INLINE_ROW_ACTION_IDS.has(action.id));
-			return toMenuItems(visibleMenuActions, user);
+	const buildCompactMenuActions = useCallback(
+		(user: UserListItem) => toMenuItems(getUserRowActions(user), user),
+		[getUserRowActions],
+	);
+
+	const buildFullMenuActions = useCallback(
+		(user: UserListItem) => {
+			const actions = getUserRowActions(user).filter(
+				(action) => !INLINE_ROW_ACTION_IDS.has(action.id),
+			);
+			return toMenuItems(actions, user);
 		},
 		[INLINE_ROW_ACTION_IDS, getUserRowActions],
 	);
@@ -394,14 +398,19 @@ export const UsersTable: FC<UsersTableProps> = ({
 				user={user}
 				isRTL={isRTL}
 				menuOnly={compact}
-				buildMenuActions={(target) => buildMenuActions(target, compact)}
+				buildMenuActions={
+					compact ? buildCompactMenuActions : buildFullMenuActions
+				}
 				hasMenuActions
 				onEditUser={canEditRow(user) ? handleEditUser : undefined}
-				onRequestDeleteUser={canDeleteRow(user) ? setUserPendingDelete : undefined}
+				onRequestDeleteUser={
+					canDeleteRow(user) ? setUserPendingDelete : undefined
+				}
 			/>
 		),
 		[
-			buildMenuActions,
+			buildCompactMenuActions,
+			buildFullMenuActions,
 			canDeleteRow,
 			canEditRow,
 			handleEditUser,
@@ -483,8 +492,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 			data-dir={isRTL ? "rtl" : "ltr"}
 			{...props}
 			className={cn(
-				"flex flex-col items-stretch gap-4",
-				selectedUsers.length > 0 ? "pb-32 md:pb-24" : "pb-0",
+				"flex flex-col items-stretch gap-3.5",
+				selectedUsers.length > 0 ? "pb-32 md:pb-24" : "pb-6 md:pb-0",
 			)}
 		>
 			<UsersOverviewBand
@@ -519,7 +528,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						disabledColumnIds={unavailableColumns}
 						onChange={setColumnVisibility}
 						showLabel
-						triggerClassName="border-panel-border bg-panel-surface shadow-2xs max-sm:w-full"
+						triggerClassName="rounded-none border-0 bg-transparent dark:bg-transparent shadow-none min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
 					/>,
 				)
 			) : (
@@ -680,8 +689,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 					>
 						<Button
 							disabled={
-								Boolean(bulk.bulkAction) ||
-								bulk.bulkDeleteTargets.length === 0
+								Boolean(bulk.bulkAction) || bulk.bulkDeleteTargets.length === 0
 							}
 							variant="outline"
 							size="sm"
@@ -790,7 +798,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 					) : null
 				}
 				confirmLabel={t("confirm")}
-				colorScheme={pendingConfirmAction?.type === "disable" ? "orange" : "primary"}
+				colorScheme={
+					pendingConfirmAction?.type === "disable" ? "orange" : "primary"
+				}
 				loading={confirmActionBusy}
 			/>
 
@@ -821,7 +831,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 								})
 				}
 				confirmLabel={t("confirm")}
-				colorScheme={bulk.pendingBulkConfirm === "revoke" ? "orange" : "primary"}
+				colorScheme={
+					bulk.pendingBulkConfirm === "revoke" ? "orange" : "primary"
+				}
 				loading={Boolean(bulk.bulkAction)}
 			/>
 		</div>

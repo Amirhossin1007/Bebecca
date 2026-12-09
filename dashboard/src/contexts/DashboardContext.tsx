@@ -263,6 +263,8 @@ type DashboardStateType = {
 
 let usersFetchSequence = 0;
 let usersAbortController: AbortController | null = null;
+let usersInFlightKey: string | null = null;
+let usersInFlightPromise: Promise<UsersListResponse> | null = null;
 let inboundsFetchSequence = 0;
 let inboundsAbortController: AbortController | null = null;
 let editingUserFetchSequence = 0;
@@ -319,10 +321,15 @@ const fetchUsers = (
 		return Promise.resolve(users);
 	}
 
+	if (!options.force && usersInFlightPromise && usersInFlightKey === cacheKey) {
+		return usersInFlightPromise;
+	}
+
 	const requestId = ++usersFetchSequence;
 	usersAbortController?.abort();
 	const abortController = new AbortController();
 	usersAbortController = abortController;
+	usersInFlightKey = cacheKey;
 	if (!options.silent) {
 		useDashboard.setState({ loading: true });
 	}
@@ -359,7 +366,7 @@ const fetchUsers = (
 	delete requestQuery.matchCase;
 	delete requestQuery.matchWholeWord;
 
-	return fetch<UsersListResponse>("/users", {
+	const requestPromise = fetch<UsersListResponse>("/users", {
 		query: requestQuery,
 		signal: abortController.signal,
 	})
@@ -478,12 +485,16 @@ const fetchUsers = (
 			if (requestId === usersFetchSequence) {
 				if (usersAbortController === abortController) {
 					usersAbortController = null;
+					usersInFlightKey = null;
+					usersInFlightPromise = null;
 				}
 				if (!options.silent || useDashboard.getState().loading) {
 					useDashboard.setState({ loading: false });
 				}
 			}
 		});
+	usersInFlightPromise = requestPromise;
+	return requestPromise;
 };
 
 export const fetchInbounds = () => {
@@ -530,6 +541,8 @@ export const clearDashboardCache = () => {
 	usersAbortController?.abort();
 	inboundsAbortController?.abort();
 	usersAbortController = null;
+	usersInFlightKey = null;
+	usersInFlightPromise = null;
 	inboundsAbortController = null;
 	useDashboard.setState({
 		users: createEmptyUsersResponse(),

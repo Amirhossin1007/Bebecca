@@ -6,11 +6,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from "components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "components/ui/tooltip";
 import { cn } from "lib/cn";
 import { Ellipsis } from "lucide-react";
 import {
@@ -126,6 +122,7 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 }) => {
 	const { i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
+	const [hasOpened, setHasOpened] = useState(false);
 	const [open, setOpen] = useState(false);
 	const isLazy = typeof actions === "function";
 	if (isLazy ? hasActions === false : actions.length === 0) return null;
@@ -139,9 +136,13 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 			type="button"
 			aria-label={label}
 			title={nativeTooltip ? label : undefined}
-			onClick={(event: ReactMouseEvent<HTMLButtonElement>) =>
-				event.stopPropagation()
-			}
+			onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
+				event.stopPropagation();
+				if (!hasOpened) {
+					setHasOpened(true);
+					setOpen(true);
+				}
+			}}
 			className={cn(
 				buttonVariants({ variant: "ghost", size: "icon-sm" }),
 				"rounded-[10px] text-panel-text-secondary focus:outline-none! focus-visible:ring-2! focus-visible:ring-panel-accent/60! min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11",
@@ -151,6 +152,10 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 			<Ellipsis aria-hidden="true" />
 		</button>
 	);
+
+	if (!hasOpened) {
+		return triggerButton;
+	}
 
 	return (
 		<DropdownMenu

@@ -1,6 +1,9 @@
 import type { SortingState } from "@tanstack/react-table";
 import { SearchInput } from "components/common/SearchInput";
-import { type LabelFilterValue, labelFilterCount } from "components/labels/LabelFilter";
+import {
+	type LabelFilterValue,
+	labelFilterCount,
+} from "components/labels/LabelFilter";
 import { Button } from "components/ui/button";
 import {
 	DataTableSortMenu,
@@ -249,18 +252,16 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 	const filterTriggerButton = (
 		<Button
 			aria-label={t("filters.advancedButton")}
-			variant="outline"
+			variant="ghost"
 			size="default"
 			className={cn(
-				"h-9 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs dark:border-panel-border dark:bg-panel-surface min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text max-md:h-11 max-sm:w-full sm:px-3 sm:text-[13px]",
+				"h-9 gap-1.5 rounded-none border-0 bg-transparent px-2.5 text-xs font-medium text-panel-text-secondary shadow-none min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:h-10 max-sm:w-full max-sm:justify-center sm:px-3 sm:text-[13px]",
 				hasClearableFilters &&
-					"border-panel-accent/45 bg-panel-accent/10 text-panel-accent dark:border-panel-accent/45 dark:bg-panel-accent/14 min-[769px]:hover:border-panel-accent/65 min-[769px]:hover:bg-panel-accent/18 min-[769px]:hover:text-panel-accent-hover dark:min-[769px]:hover:border-panel-accent/65 dark:min-[769px]:hover:bg-panel-accent/22 dark:min-[769px]:hover:text-panel-accent-hover",
+					"bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent-hover",
 			)}
 		>
 			<Filter aria-hidden="true" className="size-3.5 shrink-0" />
-			<span className="truncate max-[399px]:hidden">
-				{t("filters.advancedButton")}
-			</span>
+			<span className="truncate">{t("filters.advancedButton")}</span>
 			{hasClearableFilters ? (
 				<span
 					dir="ltr"
@@ -346,7 +347,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					}
 				/>
 
-				<div className="flex shrink-0 items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+				<div className="inline-flex shrink-0 items-stretch overflow-hidden rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs divide-x divide-panel-border/65 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
 					{isDesktop ? (
 						<Popover>
 							<PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>
@@ -420,7 +421,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 						sorting={userSorting}
 						onSortingChange={handleUserSortChange}
 						showLabel
-						triggerClassName="border-panel-border bg-panel-surface shadow-2xs max-sm:w-full"
+						triggerClassName="rounded-none border-0 bg-transparent shadow-none min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
 					/>
 
 					{endActions}

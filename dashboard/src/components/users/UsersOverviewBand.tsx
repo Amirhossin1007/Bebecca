@@ -74,16 +74,16 @@ const OverviewCellButton = ({
 		onClick={onSelect}
 		onMouseMove={handleSpotlightMove}
 		onMouseLeave={handleSpotlightLeave}
-		style={{ "--rb-spotlight-size": "280px" } as CSSProperties}
+		style={{ "--rb-spotlight-size": "240px" } as CSSProperties}
 		className={cn(
-			"group relative flex h-full w-full cursor-pointer touch-manipulation flex-col justify-between gap-2.5 overflow-hidden px-4 py-3.5 text-start transition-[background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:bg-panel-elevated/60 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent sm:px-5 sm:py-4",
+			"group relative flex h-full w-full cursor-pointer touch-manipulation flex-col justify-between gap-1.5 overflow-hidden px-3.5 py-2.5 text-start transition-[background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:bg-panel-elevated/60 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent sm:px-4 sm:py-3",
 			active &&
 				"bg-panel-accent/[0.06] shadow-[inset_0_2px_0_0_var(--rb-panel-accent)] min-[769px]:hover:bg-panel-accent/[0.09]",
 			className,
 		)}
 	>
 		<div aria-hidden="true" className="rb-spotlight-overlay" />
-		<div className="relative z-[1] flex w-full flex-1 flex-col justify-between gap-2.5">
+		<div className="relative z-[1] flex w-full flex-1 flex-col justify-between gap-1.5">
 			{children}
 		</div>
 	</button>
@@ -127,15 +127,21 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 			aria-label={t("usersStatusBreakdown")}
 		>
 			<div aria-hidden="true" className="rb-stat-spotlight" />
-			<div className="relative z-[1] grid grid-cols-2 lg:grid-cols-4">
+			<div className="relative z-[1] grid grid-cols-2 md:grid-cols-4">
 				<OverviewCellButton
 					label={t("usersTable.total")}
 					onSelect={() => onSelect({ kind: "all" })}
-					className="border-b border-e border-panel-border/65 lg:border-b-0"
+					className="border-b border-e border-panel-border/60 md:border-b-0"
 				>
-					<div className="flex w-full items-center justify-between gap-2">
-						<span className="truncate text-xs font-medium text-panel-text-secondary">
-							{t("usersTable.total")}
+					<span className="w-full truncate text-[11.5px] font-medium text-panel-text-secondary">
+						{t("usersTable.total")}
+					</span>
+					<div className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+						<span
+							dir="ltr"
+							className="text-[1.125rem] font-semibold leading-none tracking-[-0.025em] text-panel-text rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]"
+						>
+							{count(total)}
 						</span>
 						{usersLimit ? (
 							<span
@@ -146,41 +152,44 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							</span>
 						) : null}
 					</div>
-					<span
-						dir="ltr"
-						className="text-[1.375rem] font-semibold leading-none tracking-[-0.025em] text-panel-text rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]"
-					>
-						{count(total)}
-					</span>
 				</OverviewCellButton>
 
 				<OverviewCellButton
 					label={t("onlineStatus.online")}
 					active={selection.online}
 					onSelect={() => onSelect({ kind: "online" })}
-					className="border-b border-panel-border/65 lg:border-b-0 lg:border-e"
+					className="border-b border-panel-border/60 md:border-b-0 md:border-e"
 				>
-					<div className="flex w-full items-center justify-between gap-2">
-						<span className="inline-flex min-w-0 items-center gap-1.5">
-							<span
-								aria-hidden="true"
-								className={cn(
-									"size-1.5 shrink-0 rounded-full",
-									online > 0
-										? "bg-emerald-600 dark:bg-emerald-400"
-										: "bg-panel-text-muted/60",
-								)}
-							/>
-							<span
-								className={cn(
-									"truncate text-xs font-medium",
-									selection.online
-										? "text-panel-accent"
-										: "text-panel-text-secondary",
-								)}
-							>
-								{t("onlineStatus.online")}
-							</span>
+					<span className="inline-flex w-full min-w-0 items-center gap-1.5">
+						<span
+							aria-hidden="true"
+							className={cn(
+								"size-1.5 shrink-0 rounded-full",
+								online > 0
+									? "bg-emerald-500 dark:bg-emerald-400"
+									: "bg-panel-text-muted/60",
+							)}
+						/>
+						<span
+							className={cn(
+								"truncate text-[11.5px] font-medium",
+								selection.online
+									? "text-panel-accent"
+									: "text-panel-text-secondary",
+							)}
+						>
+							{t("onlineStatus.online")}
+						</span>
+					</span>
+					<div className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+						<span
+							dir="ltr"
+							className={cn(
+								"text-[1.125rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]",
+								selection.online ? "text-panel-accent" : "text-panel-text",
+							)}
+						>
+							{count(online)}
 						</span>
 						<span
 							dir="ltr"
@@ -189,33 +198,35 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							{percent(onlinePercent)}%
 						</span>
 					</div>
-					<span
-						dir="ltr"
-						className={cn(
-							"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
-							selection.online ? "text-panel-accent" : "text-panel-text",
-						)}
-					>
-						{count(online)}
-					</span>
 				</OverviewCellButton>
 
 				<OverviewCellButton
 					label={t("status.active")}
 					active={selection.status === "active"}
 					onSelect={() => onSelect({ kind: "status", status: "active" })}
-					className="border-e border-panel-border/65"
+					className="border-e border-panel-border/60"
 				>
-					<div className="flex w-full items-center justify-between gap-2">
+					<span
+						className={cn(
+							"w-full truncate text-[11.5px] font-medium",
+							selection.status === "active"
+								? "text-panel-accent"
+								: "text-panel-text-secondary",
+						)}
+					>
+						{t("status.active")}
+					</span>
+					<div className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 						<span
+							dir="ltr"
 							className={cn(
-								"truncate text-xs font-medium",
+								"text-[1.125rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]",
 								selection.status === "active"
 									? "text-panel-accent"
-									: "text-panel-text-secondary",
+									: "text-panel-text",
 							)}
 						>
-							{t("status.active")}
+							{count(active)}
 						</span>
 						<span
 							dir="ltr"
@@ -224,17 +235,6 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							{percent(activePercent)}%
 						</span>
 					</div>
-					<span
-						dir="ltr"
-						className={cn(
-							"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
-							selection.status === "active"
-								? "text-panel-accent"
-								: "text-panel-text",
-						)}
-					>
-						{count(active)}
-					</span>
 				</OverviewCellButton>
 
 				<OverviewCellButton
@@ -244,7 +244,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 				>
 					<span
 						className={cn(
-							"w-full truncate text-xs font-medium",
+							"w-full truncate text-[11.5px] font-medium",
 							selection.usage
 								? "text-panel-accent"
 								: "text-panel-text-secondary",
@@ -252,18 +252,18 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					>
 						{usageLabel ?? t("usersTable.listUsage")}
 					</span>
-					<div className="flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+					<div className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5">
 						<span
 							dir="ltr"
 							className={cn(
-								"text-[1.375rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.5rem] [unicode-bidi:isolate]",
+								"text-[1.125rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]",
 								selection.usage ? "text-panel-accent" : "text-panel-text",
 							)}
 						>
 							{usage === null ? "—" : formatBytes(usage)}
 						</span>
 						{avgUsage ? (
-							<span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-panel-text-muted">
+							<span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] font-medium text-panel-text-muted">
 								<span
 									dir="ltr"
 									className="rb-tabular tabular-nums [unicode-bidi:isolate]"
@@ -278,8 +278,8 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 				</OverviewCellButton>
 			</div>
 
-			<div className="relative z-[1] flex flex-col gap-2.5 border-t border-panel-border/65 px-4 py-3 sm:px-5">
-				<div className="flex h-1 w-full gap-0.5 overflow-hidden rounded-full bg-panel-elevated/80">
+			<div className="relative z-[1] flex flex-col gap-1.5 border-t border-panel-border/60 px-3.5 py-2 sm:px-4">
+				<div className="flex h-[3px] w-full gap-0.5 overflow-hidden rounded-full bg-panel-elevated/80">
 					{totals > 0
 						? STATUS_ORDER.map((key) => {
 								const value = breakdown[key] ?? 0;
@@ -300,7 +300,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 						: null}
 				</div>
 
-				<div className="flex flex-wrap items-center gap-1.5">
+				<div className="flex flex-wrap items-center gap-1">
 					{STATUS_ORDER.map((key) => {
 						const value = breakdown[key] ?? 0;
 						const isSelected = selection.status === key;
@@ -313,9 +313,9 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 								onClick={() => onSelect({ kind: "status", status: key })}
 								onMouseMove={handleSpotlightMove}
 								onMouseLeave={handleSpotlightLeave}
-								style={{ "--rb-spotlight-size": "140px" } as CSSProperties}
+								style={{ "--rb-spotlight-size": "120px" } as CSSProperties}
 								className={cn(
-									"relative inline-flex min-h-8 cursor-pointer touch-manipulation items-center gap-1.5 overflow-hidden rounded-[10px] border px-2.5 py-1 text-xs transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-10",
+									"relative inline-flex min-h-7 cursor-pointer touch-manipulation items-center gap-1.5 overflow-hidden rounded-[8px] border px-2 py-0.5 text-[11.5px] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-8",
 									isSelected
 										? "border-panel-accent/40 bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15"
 										: "border-transparent bg-transparent text-panel-text-secondary min-[769px]:hover:border-panel-border/60 min-[769px]:hover:bg-panel-elevated/60 min-[769px]:hover:text-panel-text",
@@ -325,7 +325,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 								<span
 									aria-hidden="true"
 									className={cn(
-										"relative z-[1] size-2 shrink-0 rounded-full",
+										"relative z-[1] size-1.5 shrink-0 rounded-full",
 										USER_STATUS_TONES[key].dot,
 									)}
 								/>

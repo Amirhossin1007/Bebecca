@@ -13,7 +13,9 @@ type OnlineUsersResponse =
 			speeds: Record<string, { upload_speed: number; download_speed: number }>;
 	  };
 
-type LiveUserStatsMap = ReturnType<typeof useDashboard.getState>["liveUserStats"];
+type LiveUserStatsMap = ReturnType<
+	typeof useDashboard.getState
+>["liveUserStats"];
 
 type UseOnlineUsersPollingOptions = {
 	disabled: boolean;
@@ -121,9 +123,7 @@ export const useOnlineUsersPolling = ({
 		}
 		const needsGlobalSpeeds =
 			dashboard.filters.advancedFilters?.includes("top_speed");
-		const visibleUsernames = dashboard.users.users.map(
-			(user) => user.username,
-		);
+		const visibleUsernames = dashboard.users.users.map((user) => user.username);
 		if (!needsGlobalSpeeds && visibleUsernames.length === 0) return;
 
 		onlineRefreshInFlightRef.current = true;
@@ -197,7 +197,7 @@ export const useOnlineUsersPolling = ({
 
 	useEffect(() => {
 		if (disabled) return;
-		useDashboard.getState().refetchUsers(true);
+		useDashboard.getState().refetchUsers(false);
 	}, [disabled]);
 
 	useEffect(() => {

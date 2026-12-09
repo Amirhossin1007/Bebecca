@@ -75,7 +75,7 @@ export const UsersPage: FC = () => {
 	return (
 		<div
 			dir={isRTL ? "rtl" : "ltr"}
-			className="flex flex-col items-stretch gap-4"
+			className="flex flex-col items-stretch gap-3.5 pb-6 min-[769px]:pb-1"
 		>
 			<header className="flex flex-wrap items-center justify-between gap-3 px-0.5">
 				<h1 className="min-w-0 text-[19px] font-bold leading-tight tracking-[-0.02em] text-panel-text min-[769px]:text-[22px]">

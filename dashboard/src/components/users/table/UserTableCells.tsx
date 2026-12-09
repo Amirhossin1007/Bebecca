@@ -103,10 +103,10 @@ export const MobileUserOnlineDot: FC<{ user: UserListItem }> = ({ user }) => {
 			data-online={isOnline ? "true" : "false"}
 			aria-hidden="true"
 			className={cn(
-				"inline-block size-2 shrink-0 rounded-full md:hidden",
+				"inline-block size-2 shrink-0 rounded-full",
 				isOnline
-					? "bg-emerald-600 dark:bg-emerald-400"
-					: "bg-panel-text-muted/60",
+					? "bg-emerald-500 ring-2 ring-emerald-500/20 dark:bg-emerald-400"
+					: "bg-panel-text-muted/45",
 			)}
 		/>
 	);

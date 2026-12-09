@@ -5,21 +5,15 @@ import {
 	RowActionsMenu,
 } from "components/ui";
 import { Checkbox } from "components/ui/checkbox";
-import { UserUsageBar } from "components/users";
+import { toast } from "components/ui/sonner";
+import { UserExpiryCountdown, UserUsageBar } from "components/users";
 import { cn } from "lib/cn";
-import {
-	ChevronDown,
-	Copy,
-	Link2,
-	QrCode,
-} from "lucide-react";
+import { ChevronDown, Copy, Link2, QrCode } from "lucide-react";
 import { type FC, memo, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "components/ui/sonner";
 import type { UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
 import { generateUserLinks } from "utils/userLinks";
-import { ExpandReveal } from "./ExpandReveal";
 import { UserExpandedPanel } from "./UserExpandedPanel";
 import { toMenuItems } from "./UserRowActionButtons";
 import {
@@ -145,7 +139,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 			data-selected={selected ? "true" : undefined}
 			data-expanded={expanded ? "true" : undefined}
 			className={cn(
-				"overflow-hidden rounded-[20px] border bg-panel-surface transition-[border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+				"overflow-hidden rounded-[18px] border bg-panel-surface transition-[border-color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
 				selected
 					? "border-panel-accent bg-panel-accent/[0.04]"
 					: expanded
@@ -153,8 +147,8 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						: "border-panel-border",
 			)}
 		>
-			<div className="flex items-center gap-1 py-1.5 ps-1.5 pe-1.5">
-				<label className="flex size-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[12px]">
+			<div className="flex items-start gap-1.5 px-2 py-2.5">
+				<label className="mt-0.5 flex size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[10px]">
 					<Checkbox
 						checked={selected}
 						onCheckedChange={(checked) =>
@@ -168,7 +162,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 					type="button"
 					aria-expanded={expanded}
 					onClick={() => onToggleExpand(user.username)}
-					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation flex-col justify-center gap-1.5 rounded-[12px] px-1.5 py-2 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
+					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation flex-col gap-2 rounded-[10px] px-1 py-0.5 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
 				>
 					<div className="flex w-full min-w-0 items-center justify-between gap-2">
 						<div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -189,18 +183,25 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						/>
 					</div>
 
-					<div className="flex w-full min-w-0 items-center justify-between gap-2">
-						<div className="flex min-w-0 flex-1 items-center gap-1.5">
-							<UserStatusLabel status={user.status} className="shrink-0 text-xs" />
-							{user.service_name ? (
-								<span className="min-w-0 truncate text-xs text-panel-text-muted">
-									{" · "}
-									<AppleEmojiText>{user.service_name}</AppleEmojiText>
-								</span>
-							) : null}
-						</div>
-						{canViewTraffic && (
-							<div className="w-[104px] shrink-0">
+					<div className="flex w-full min-w-0 items-center justify-between gap-2 text-xs">
+						<UserStatusLabel
+							status={user.status}
+							className="shrink-0 text-xs"
+						/>
+						{user.service_name ? (
+							<span className="min-w-0 truncate text-end font-medium text-panel-text-secondary">
+								<AppleEmojiText>{user.service_name}</AppleEmojiText>
+							</span>
+						) : (
+							<span className="min-w-0 truncate text-end text-panel-text-muted">
+								{t("usersTable.defaultService")}
+							</span>
+						)}
+					</div>
+
+					<div className="flex w-full min-w-0 items-center gap-3 pt-0.5">
+						{canViewTraffic ? (
+							<div className="min-w-0 flex-1">
 								<UserUsageBar
 									variant="compact"
 									used={user.used_traffic}
@@ -208,11 +209,14 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 									unlimitedLabel={t("unlimited")}
 								/>
 							</div>
-						)}
+						) : null}
+						<div className="shrink-0">
+							<UserExpiryCountdown expire={user.expire} status={user.status} />
+						</div>
 					</div>
 				</button>
 
-				<div className="shrink-0">
+				<div className="mt-0.5 shrink-0">
 					<RowActionsMenu
 						nativeTooltip
 						actions={() =>
@@ -222,30 +226,34 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 							)
 						}
 						hasActions={
-							getRowActions ? true : Boolean(rowActions && rowActions.length > 0)
+							getRowActions
+								? true
+								: Boolean(rowActions && rowActions.length > 0)
 						}
 						label={t("actions")}
 					/>
 				</div>
 			</div>
 
-			<ExpandReveal open={expanded}>
-				<UserExpandedPanel
-					user={user}
-					columns={columns}
-					rowActions={resolvedRowActions}
-					variant="mobile"
-					onEdit={canTriggerEdit && onEdit ? () => onEdit(user) : undefined}
-					onRequestDelete={
-						canTriggerDelete && onRequestDelete
-							? () => onRequestDelete(user)
-							: undefined
-					}
-					onDelete={
-						canTriggerDelete && onDelete ? () => onDelete(user) : undefined
-					}
-				/>
-			</ExpandReveal>
+			{expanded ? (
+				<div className="rb-tab-enter">
+					<UserExpandedPanel
+						user={user}
+						columns={columns}
+						rowActions={resolvedRowActions}
+						variant="mobile"
+						onEdit={canTriggerEdit && onEdit ? () => onEdit(user) : undefined}
+						onRequestDelete={
+							canTriggerDelete && onRequestDelete
+								? () => onRequestDelete(user)
+								: undefined
+						}
+						onDelete={
+							canTriggerDelete && onDelete ? () => onDelete(user) : undefined
+						}
+					/>
+				</div>
+			) : null}
 		</article>
 	);
 };

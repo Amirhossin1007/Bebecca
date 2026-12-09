@@ -13,8 +13,14 @@ const read = (key: string): Record<string, boolean> => {
 	}
 };
 
-export function usePersistedColumnVisibility(key: string) {
-	const [visibility, setVisibility] = useState(() => read(key));
+export function usePersistedColumnVisibility(
+	key: string,
+	defaultVisibility?: Record<string, boolean>,
+) {
+	const [visibility, setVisibility] = useState<Record<string, boolean>>(() => ({
+		...defaultVisibility,
+		...read(key),
+	}));
 	const update = useCallback(
 		(next: Record<string, boolean>) => {
 			setVisibility(next);

@@ -8,13 +8,7 @@ import { Button } from "components/ui/button";
 import { resetStrategy } from "constants/UserSettings";
 import { cn } from "lib/cn";
 import { Check, Pencil, Trash2 } from "lucide-react";
-import {
-	type FC,
-	type ReactNode,
-	useEffect,
-	useMemo,
-	useState,
-} from "react";
+import { type FC, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { formatBytes } from "utils/formatByte";
@@ -35,18 +29,9 @@ type UserExpandedPanelProps = {
 
 const ROW_HEADER_IDS = new Set(["username", "online", "status"]);
 const COPY_ACTION_IDS = new Set(["copy-subscription", "copy-configs"]);
-const ACCESS_ACTION_IDS = new Set([
-	"copy-subscription",
-	"copy-configs",
-	"qr",
-]);
+const ACCESS_ACTION_IDS = new Set(["copy-subscription", "copy-configs", "qr"]);
 const INSPECT_ACTION_IDS = new Set(["usage-history", "get-ips"]);
-const LIFECYCLE_ACTION_IDS = new Set([
-	"disable",
-	"enable",
-	"reset",
-	"revoke",
-]);
+const LIFECYCLE_ACTION_IDS = new Set(["disable", "enable", "reset", "revoke"]);
 const SKIPPED_EXPANDED_COLUMN_IDS = new Set([
 	"used_traffic",
 	"lifetime_used_traffic",
@@ -358,11 +343,9 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 
 	const qrAction = accessActions.find((action) => action.id === "qr");
 	const copyActions = accessActions.filter((action) => action.id !== "qr");
-	const desktopPrimaryActions = compactActions
-		? [...inspectActions, ...accessActions]
-		: inspectActions;
 	const hasDesktopCompactFooter = Boolean(
-		desktopPrimaryActions.length > 0 ||
+		inspectActions.length > 0 ||
+			accessActions.length > 0 ||
 			editAction ||
 			lifecycleActions.length > 0 ||
 			deleteAction,
@@ -388,8 +371,8 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			dir={dir}
 			data-slot={isMobile ? "user-expanded-mobile" : "user-expanded-row"}
 			className={cn(
-				"relative flex flex-col overflow-hidden border-t border-panel-border/65 bg-panel-elevated/25",
-				isMobile ? "gap-3 px-3.5 py-3" : "gap-3.5 px-4 py-3.5 sm:px-5 sm:py-4",
+				"relative flex flex-col overflow-hidden border-t border-panel-border/60 bg-panel-main/45",
+				isMobile ? "gap-3 px-3.5 py-3" : "gap-3 px-4 py-3.5 sm:px-5",
 			)}
 		>
 			{detailFields.length > 0 && (
@@ -398,7 +381,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 						"m-0 grid",
 						isMobile
 							? "grid-cols-2 gap-x-4 gap-y-2.5"
-							: "grid-cols-2 gap-x-5 gap-y-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:gap-x-6",
+							: "grid-cols-2 gap-x-5 gap-y-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:gap-x-6",
 					)}
 				>
 					{detailFields.map((field) => (
@@ -412,7 +395,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 							<dt className="truncate text-start text-[11px] font-medium leading-tight text-panel-text-muted">
 								{field.label}
 							</dt>
-							<dd className="m-0 min-w-0 text-start text-[13px] font-medium leading-snug text-panel-text">
+							<dd className="m-0 min-w-0 text-start text-[12.5px] font-medium leading-snug text-panel-text sm:text-[13px]">
 								{field.value}
 							</dd>
 						</div>
@@ -426,11 +409,11 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 					onKeyDown={(event) => event.stopPropagation()}
 					className={cn(
 						"m-0 border-0 p-0",
-						detailFields.length > 0 && "border-t border-panel-border/55 pt-3",
+						detailFields.length > 0 && "border-t border-panel-border/50 pt-3",
 					)}
 				>
 					{isMobile ? (
-						<div className="flex flex-col gap-2">
+						<div className="flex flex-col gap-1.5">
 							{inspectActions.length > 0 ? (
 								<div className="grid grid-cols-2 gap-1.5">
 									{inspectActions.map((action, index) =>
@@ -477,70 +460,60 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 								</div>
 							) : null}
 
-							{lifecycleActions.length > 0 ? (
+							{lifecycleActions.length > 0 || deleteAction ? (
 								<div className="grid grid-cols-2 gap-1.5">
 									{lifecycleActions.map((action, index) =>
 										renderButton(action, {
 											className:
+												!deleteAction &&
 												lifecycleActions.length % 2 === 1 &&
 												index === lifecycleActions.length - 1
 													? "col-span-2 justify-center px-2.5"
 													: "justify-center px-2.5",
 										}),
 									)}
+									{deleteAction
+										? renderDeleteButton(
+												lifecycleActions.length % 2 === 0
+													? "col-span-2 justify-center"
+													: "justify-center",
+											)
+										: null}
 								</div>
 							) : null}
-
-							{renderDeleteButton("w-full justify-center")}
-						</div>
-					) : compactActions ? (
-						<div className="flex flex-col gap-2">
-							{(desktopPrimaryActions.length > 0 || editAction) && (
-								<div className="flex items-start justify-between gap-2.5">
-									{desktopPrimaryActions.length > 0 ? (
-										<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-											{desktopPrimaryActions.map((action) => renderButton(action))}
-										</div>
-									) : null}
-									{editAction ? (
-										<div className="ms-auto shrink-0">
-											{renderButton(editAction, { primary: true })}
-										</div>
-									) : null}
-								</div>
-							)}
-
-							{(lifecycleActions.length > 0 || deleteAction) && (
-								<div
-									className={cn(
-										"flex items-start justify-between gap-2.5",
-										(desktopPrimaryActions.length > 0 || editAction) &&
-											"border-t border-panel-border/45 pt-2",
-									)}
-								>
-									{lifecycleActions.length > 0 ? (
-										<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-											{lifecycleActions.map((action) => renderButton(action))}
-										</div>
-									) : null}
-									{deleteAction ? (
-										<div className="ms-auto shrink-0">{renderDeleteButton()}</div>
-									) : null}
-								</div>
-							)}
 						</div>
 					) : (
 						<div className="flex flex-wrap items-center justify-between gap-2">
-							{inspectActions.length > 0 ? (
-								<div className="flex flex-wrap items-center gap-1.5">
-									{inspectActions.map((action) => renderButton(action))}
-								</div>
-							) : null}
-							{lifecycleActions.length > 0 ? (
-								<div className="ms-auto flex flex-wrap items-center gap-1.5">
-									{lifecycleActions.map((action) => renderButton(action))}
-								</div>
-							) : null}
+							<div className="flex min-w-0 flex-wrap items-center gap-1.5">
+								{inspectActions.map((action) => renderButton(action))}
+								{compactActions &&
+								inspectActions.length > 0 &&
+								accessActions.length > 0 ? (
+									<span
+										aria-hidden="true"
+										className="mx-0.5 hidden h-4 w-px bg-panel-border/75 sm:inline-block"
+									/>
+								) : null}
+								{compactActions
+									? accessActions.map((action) => renderButton(action))
+									: null}
+							</div>
+
+							<div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+								{lifecycleActions.map((action) => renderButton(action))}
+								{compactActions &&
+								lifecycleActions.length > 0 &&
+								(editAction || deleteAction) ? (
+									<span
+										aria-hidden="true"
+										className="mx-0.5 hidden h-4 w-px bg-panel-border/75 sm:inline-block"
+									/>
+								) : null}
+								{compactActions && editAction
+									? renderButton(editAction, { primary: true })
+									: null}
+								{compactActions ? renderDeleteButton() : null}
+							</div>
 						</div>
 					)}
 				</fieldset>

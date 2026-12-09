@@ -2,34 +2,34 @@ import type { DataTableColumn } from "components/ui";
 import type { UserListItem } from "types/User";
 
 export const USER_COLUMN_FIT_WIDTHS: Record<string, number> = {
-	online: 90,
-	username: 176,
-	status: 120,
-	service: 142,
-	group: 122,
-	tags: 156,
-	used_traffic: 200,
-	expire: 122,
-	remaining_traffic: 130,
-	speed: 116,
-	lifetime_used_traffic: 112,
-	id: 82,
+	online: 76,
+	username: 152,
+	status: 96,
+	service: 118,
+	group: 108,
+	tags: 140,
+	used_traffic: 164,
+	expire: 92,
+	remaining_traffic: 108,
+	speed: 102,
+	lifetime_used_traffic: 102,
+	id: 72,
 };
 
 export const USER_ESSENTIAL_COLUMN_IDS = new Set([
 	"username",
+	"status",
 	"used_traffic",
 	"expire",
 ]);
 
 export const USER_OPTIONAL_FIT_ORDER = [
-	"status",
-	"online",
 	"service",
-	"group",
-	"tags",
 	"remaining_traffic",
+	"group",
 	"speed",
+	"online",
+	"tags",
 	"lifetime_used_traffic",
 	"id",
 ] as const;
