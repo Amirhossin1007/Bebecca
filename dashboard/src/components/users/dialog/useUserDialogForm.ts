@@ -420,7 +420,8 @@ export const useUserDialogForm = () => {
 			requiresServiceScope,
 		});
 
-		editUser(editingUser?.username, body)
+		if (!editingUser) return;
+		editUser(editingUser.id, body)
 			.then(() => {
 				void invalidateLabels();
 				setSubmitStatus("success");

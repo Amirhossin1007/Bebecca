@@ -45,12 +45,12 @@ export const UserStatusLabel: FC<{
 export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 	const { t } = useTranslation();
 	const upload =
-		useDashboard((state) => state.liveUserStats[user.username]?.upload_speed) ??
+		useDashboard((state) => state.liveUserStats[user.id]?.upload_speed) ??
 		user.upload_speed ??
 		0;
 	const download =
 		useDashboard(
-			(state) => state.liveUserStats[user.username]?.download_speed,
+			(state) => state.liveUserStats[user.id]?.download_speed,
 		) ??
 		user.download_speed ??
 		0;
@@ -87,14 +87,14 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 
 export const UserPresence: FC<{ user: UserListItem }> = ({ user }) => {
 	const isOnline = useDashboard(
-		(state) => state.liveUserStats[user.username]?.is_online,
+		(state) => state.liveUserStats[user.id]?.is_online,
 	);
 	return <UserOnlineBadge isOnline={isOnline ?? user.is_online} />;
 };
 
 export const MobileUserOnlineDot: FC<{ user: UserListItem }> = ({ user }) => {
 	const liveIsOnline = useDashboard(
-		(state) => state.liveUserStats[user.username]?.is_online,
+		(state) => state.liveUserStats[user.id]?.is_online,
 	);
 	const isOnline = liveIsOnline ?? user.is_online;
 	return (

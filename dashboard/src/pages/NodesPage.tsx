@@ -526,6 +526,7 @@ export const NodesPage: FC = () => {
 	const { userData, getUserIsSuccess } = useGetUser();
 	const canManageNodes =
 		getUserIsSuccess && Boolean(userData.permissions?.sections.nodes);
+	const canConfigureConnectivity = userData?.role === "full_access";
 	const onEditingNodes = useDashboard((state) => state.onEditingNodes);
 	const {
 		data: nodes,
@@ -602,6 +603,7 @@ export const NodesPage: FC = () => {
 		string | null
 	>(null);
 	const [newNodeCertificate, setNewNodeCertificate] = useState<{
+		id?: number;
 		certificate: string;
 		certificate_key?: string | null;
 		name?: string | null;
@@ -2157,6 +2159,8 @@ export const NodesPage: FC = () => {
 				id: "tags",
 				header: t("tags.title"),
 				priority: "low",
+				width: { lg: "132px", xl: "156px" },
+				minWidth: "110px",
 				mobileVisible: true,
 				mobilePriority: 9,
 				mobileMetaLabel: t("tags.title"),
@@ -2769,15 +2773,17 @@ export const NodesPage: FC = () => {
 			/>
 
 			<NodeFormModal
+				canConfigureConnectivity={canConfigureConnectivity}
 				open={isAddNodeOpen}
 				onClose={() => setAddNodeOpen(false)}
 				mutate={addNodeMutate}
 				loading={isAdding}
 				isAddMode
 				onSubmitSuccess={(createdNode) => {
-					if (createdNode?.node_certificate) {
+					if (createdNode?.id != null) {
 						setNewNodeCertificate({
-							certificate: createdNode.node_certificate,
+							id: createdNode.id ?? undefined,
+							certificate: createdNode.node_certificate ?? "",
 							certificate_key: createdNode.node_certificate_key,
 							name: createdNode.name,
 						});
@@ -2785,6 +2791,7 @@ export const NodesPage: FC = () => {
 				}}
 			/>
 			<NodeFormModal
+				canConfigureConnectivity={canConfigureConnectivity}
 				open={!!editingNode}
 				onClose={() => setEditingNode(null)}
 				node={editingNode || undefined}
@@ -2793,6 +2800,7 @@ export const NodesPage: FC = () => {
 			/>
 			{newNodeCertificate && (
 				<NodeInstallBundleDialog
+					nodeId={newNodeCertificate.id}
 					name={newNodeCertificate.name}
 					certificate={newNodeCertificate.certificate}
 					certificateKey={newNodeCertificate.certificate_key}

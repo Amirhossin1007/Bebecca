@@ -7,10 +7,10 @@ import {
 } from "utils/userPreferenceStorage";
 
 type OnlineUsersResponse =
-	| string[]
+	| number[]
 	| {
-			users: string[];
-			speeds: Record<string, { upload_speed: number; download_speed: number }>;
+			users: number[];
+			speeds: Record<number, { upload_speed: number; download_speed: number }>;
 	  };
 
 type LiveUserStatsMap = ReturnType<
@@ -46,19 +46,19 @@ export const hasActiveUserOverlay = (
 
 export const buildNextLiveUserStats = (
 	current: LiveUserStatsMap,
-	users: { username: string }[],
-	online: Set<string>,
-	speeds: Record<string, { upload_speed: number; download_speed: number }>,
+	users: { id: number }[],
+	online: Set<number>,
+	speeds: Record<number, { upload_speed: number; download_speed: number }>,
 ): LiveUserStatsMap | null => {
 	const nextStats: LiveUserStatsMap = {};
 	let changed = Object.keys(current).length !== users.length;
 
 	for (const user of users) {
-		const speed = speeds[user.username];
-		const is_online = online.has(user.username);
+		const speed = speeds[user.id];
+		const is_online = online.has(user.id);
 		const upload_speed = speed?.upload_speed ?? 0;
 		const download_speed = speed?.download_speed ?? 0;
-		const previous = current[user.username];
+		const previous = current[user.id];
 
 		if (
 			previous &&
@@ -66,10 +66,10 @@ export const buildNextLiveUserStats = (
 			previous.upload_speed === upload_speed &&
 			previous.download_speed === download_speed
 		) {
-			nextStats[user.username] = previous;
+			nextStats[user.id] = previous;
 		} else {
 			changed = true;
-			nextStats[user.username] = {
+			nextStats[user.id] = {
 				is_online,
 				upload_speed,
 				download_speed,
@@ -99,7 +99,7 @@ export const useOnlineUsersPolling = ({
 	const [autoRefreshInterval, setAutoRefreshIntervalState] = useState<number>(
 		() => getUsersAutoRefreshInterval(),
 	);
-	const topSpeedUsernameRef = useRef<string | undefined>(undefined);
+	const topSpeedUserIdRef = useRef<number | null | undefined>(undefined);
 	const onlineRefreshInFlightRef = useRef(false);
 	const disabledRef = useRef(disabled);
 	disabledRef.current = disabled;
@@ -123,33 +123,34 @@ export const useOnlineUsersPolling = ({
 		}
 		const needsGlobalSpeeds =
 			dashboard.filters.advancedFilters?.includes("top_speed");
-		const visibleUsernames = dashboard.users.users.map((user) => user.username);
-		if (!needsGlobalSpeeds && visibleUsernames.length === 0) return;
+		const visibleUserIds = dashboard.users.users.map((user) => user.id);
+		if (!needsGlobalSpeeds && visibleUserIds.length === 0) return;
 
 		onlineRefreshInFlightRef.current = true;
 		try {
 			const response = await fetch<OnlineUsersResponse>("/users/onlines", {
 				query: {
 					details: true,
-					usernames: needsGlobalSpeeds ? undefined : visibleUsernames.join(","),
+					identity: "id",
+					user_id: needsGlobalSpeeds ? undefined : visibleUserIds.join(","),
 				},
 			});
-			const usernames = Array.isArray(response) ? response : response.users;
+			const userIds = Array.isArray(response) ? response : response.users;
 			const speeds = Array.isArray(response) ? {} : response.speeds;
-			const online = new Set(usernames);
-			let topSpeedUsername = "";
+			const online = new Set(userIds);
+			let topSpeedUserId: number | null = null;
 			let topSpeed = 0;
 
-			for (const [username, speed] of Object.entries(speeds)) {
+			for (const [id, speed] of Object.entries(speeds)) {
 				const total = (speed.upload_speed ?? 0) + (speed.download_speed ?? 0);
 				if (total > topSpeed) {
 					topSpeed = total;
-					topSpeedUsername = username;
+					topSpeedUserId = Number(id);
 				}
 			}
 
-			const previousTopSpeedUsername = topSpeedUsernameRef.current;
-			topSpeedUsernameRef.current = topSpeedUsername;
+			const previousTopSpeedUserId = topSpeedUserIdRef.current;
+			topSpeedUserIdRef.current = topSpeedUserId;
 
 			useDashboard.setState((state) => {
 				const nextStats = buildNextLiveUserStats(
@@ -163,8 +164,8 @@ export const useOnlineUsersPolling = ({
 
 			const state = useDashboard.getState();
 			if (
-				previousTopSpeedUsername !== undefined &&
-				previousTopSpeedUsername !== topSpeedUsername &&
+				previousTopSpeedUserId !== undefined &&
+				previousTopSpeedUserId !== topSpeedUserId &&
 				state.filters.advancedFilters?.includes("top_speed") &&
 				!state.loading &&
 				!hasActiveUserOverlay(state)
