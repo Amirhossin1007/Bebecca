@@ -51,8 +51,7 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 	className,
 	...props
 }) => {
-	const { t, i18n } = useTranslation();
-	const isRTL = i18n.dir(i18n.language) === "rtl";
+	const { t } = useTranslation();
 	const isModalOpenNow = useModalOpen();
 	const isVisible = selectedCount > 0 && !isModalOpenNow;
 
@@ -62,7 +61,6 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 			data-slot="bulk-action-bar"
 			data-visible={isVisible ? "true" : undefined}
 			aria-hidden={!isVisible}
-			dir={isRTL ? "rtl" : "ltr"}
 			{...props}
 			className={cn(
 				"start-3 end-3 min-[769px]:start-[calc(var(--rb-sidebar-offset,_0px)_+_16px)] min-[769px]:end-4",

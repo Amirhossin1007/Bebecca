@@ -53,11 +53,13 @@ import {
 	useServicesStore,
 } from "contexts/ServicesContext";
 import { Pagination } from "components/Pagination";
-import { motion } from "framer-motion";
+import { Reorder } from "framer-motion";
+import { ReorderItem } from "components/common/ReorderItem";
 import useGetUser from "hooks/useGetUser";
-import { type FC, useCallback, useEffect, useMemo, useState } from "react";
+import { type FC, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
+import { useEffectiveDefaults } from "service/defaults";
 import type { Admin, AdminPermissions } from "types/Admin";
 import { AdminTrafficLimitMode } from "types/Admin";
 import type {
@@ -234,6 +236,25 @@ const ServiceDialog: FC<ServiceDialogProps> = ({
 		}
 	}, [isOpen, initialService]);
 
+	const { data: effectiveDefaults } = useEffectiveDefaults(isOpen && !initialService);
+	const serviceDefaultsAppliedRef = useRef(false);
+	useEffect(() => {
+		if (!isOpen) {
+			serviceDefaultsAppliedRef.current = false;
+			return;
+		}
+		const defaults = effectiveDefaults?.services;
+		if (initialService || !defaults || serviceDefaultsAppliedRef.current) return;
+		if (defaults.host_ids?.length && allHosts.length === 0) return;
+		serviceDefaultsAppliedRef.current = true;
+		if (defaults.usage_coefficient) setUsageCoefficient(String(defaults.usage_coefficient));
+		if (defaults.admin_ids?.length) setSelectedAdmins(defaults.admin_ids);
+		if (defaults.host_ids?.length) {
+			const usable = new Set(allHosts.filter((host) => !host.disabled).map((host) => host.id));
+			setSelectedHosts(defaults.host_ids.filter((id) => usable.has(id)));
+		}
+	}, [effectiveDefaults, initialService, isOpen, allHosts]);
+
 	const hostMap = useMemo(() => {
 		return new Map(allHosts.map((host) => [host.id, host]));
 	}, [allHosts]);
@@ -333,7 +354,16 @@ const ServiceDialog: FC<ServiceDialogProps> = ({
 			toast.warning(t("services.validation.usageCoefficientInvalid"));
 			return;
 		}
-		const assignments: ServiceHostAssignment[] = selectedHosts.map(
+		const visibleHostIds = new Set(
+			initialService?.hosts.map((host) => host.id) ?? [],
+		);
+		const hiddenHostIds = (initialService?.host_ids ?? []).filter(
+			(hostId) => !visibleHostIds.has(hostId),
+		);
+		const assignments: ServiceHostAssignment[] = [
+			...selectedHosts,
+			...hiddenHostIds,
+		].map(
 			(hostId, index) => ({
 				host_id: hostId,
 				sort: index,
@@ -574,7 +604,7 @@ const ServiceDialog: FC<ServiceDialogProps> = ({
 											<span className="text-sm font-medium">{t("services.selectedHosts")}</span>
 											<UiBadge variant="outline">{selectedHosts.length}</UiBadge>
 										</div>
-										<div className="flex max-h-[340px] flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
+										<Reorder.Group as="div" axis="y" values={selectedHosts} onReorder={setSelectedHosts} layoutScroll className="flex max-h-[340px] flex-col gap-1.5 overflow-y-auto rounded-md border p-2">
 											{selectedHosts.length === 0 ? (
 												<p className="p-1 text-sm text-muted-foreground">{t("services.noHostsSelected")}</p>
 											) : null}
@@ -582,67 +612,73 @@ const ServiceDialog: FC<ServiceDialogProps> = ({
 												const host = hostMap.get(hostId);
 												if (!host) return null;
 												return (
-													<motion.div
-														layout
+													<ReorderItem
+														as="div"
 														key={hostId}
-														className="flex items-center justify-between gap-2 rounded-md border px-2.5 py-2"
+														value={hostId}
+														className="relative flex items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-2"
 													>
-														<div className="min-w-0">
-															<div className="flex items-center gap-2">
-																<span className="truncate text-sm font-medium">
-																	<AppleEmojiText>{host.label}</AppleEmojiText>
-																</span>
-																{host.disabled ? <UiBadge variant="destructive">{t("services.hostDisabled")}</UiBadge> : null}
-															</div>
-															<p className="text-xs text-muted-foreground">
-																{host.protocol.toUpperCase()} - {host.inboundTag}
-															</p>
-														</div>
-														<div className="flex shrink-0 items-center gap-0.5">
-															<button
-																type="button"
-																title={t("services.moveToTop")}
-																aria-label={t("services.moveToTop")}
-																onClick={() => moveHost(hostId, "top")}
-																disabled={index === 0}
-																className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-															>
-																<ChevronsUp className="size-4" />
-															</button>
-															<button
-																type="button"
-																title={t("services.moveUp")}
-																aria-label={t("services.moveUp")}
-																onClick={() => moveHost(hostId, "up")}
-																disabled={index === 0}
-																className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-															>
-																<ArrowUp className="size-4" />
-															</button>
-															<button
-																type="button"
-																title={t("services.moveDown")}
-																aria-label={t("services.moveDown")}
-																onClick={() => moveHost(hostId, "down")}
-																disabled={index === selectedHosts.length - 1}
-																className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-															>
-																<ArrowDown className="size-4" />
-															</button>
-															<button
-																type="button"
-																title={t("services.removeHost")}
-																aria-label={t("services.removeHost")}
-																onClick={() => handleHostToggle(hostId)}
-																className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-															>
-																<Trash2 className="size-4" />
-															</button>
-														</div>
-													</motion.div>
+														{(handle) => (
+															<>
+																<div className="min-w-0">
+																	<div className="flex items-center gap-2">
+																		<span className="truncate text-sm font-medium">
+																			<AppleEmojiText>{host.label}</AppleEmojiText>
+																		</span>
+																		{host.disabled ? <UiBadge variant="destructive">{t("services.hostDisabled")}</UiBadge> : null}
+																	</div>
+																	<p className="text-xs text-muted-foreground">
+																		{host.protocol.toUpperCase()} - {host.inboundTag}
+																	</p>
+																</div>
+																<div className="flex shrink-0 items-center gap-0.5">
+																	{handle}
+																	<button
+																		type="button"
+																		title={t("services.moveToTop")}
+																		aria-label={t("services.moveToTop")}
+																		onClick={() => moveHost(hostId, "top")}
+																		disabled={index === 0}
+																		className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+																	>
+																		<ChevronsUp className="size-4" />
+																	</button>
+																	<button
+																		type="button"
+																		title={t("services.moveUp")}
+																		aria-label={t("services.moveUp")}
+																		onClick={() => moveHost(hostId, "up")}
+																		disabled={index === 0}
+																		className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+																	>
+																		<ArrowUp className="size-4" />
+																	</button>
+																	<button
+																		type="button"
+																		title={t("services.moveDown")}
+																		aria-label={t("services.moveDown")}
+																		onClick={() => moveHost(hostId, "down")}
+																		disabled={index === selectedHosts.length - 1}
+																		className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+																	>
+																		<ArrowDown className="size-4" />
+																	</button>
+																	<button
+																		type="button"
+																		title={t("services.removeHost")}
+																		aria-label={t("services.removeHost")}
+																		onClick={() => handleHostToggle(hostId)}
+																		className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+																	>
+																		<Trash2 className="size-4" />
+																	</button>
+																</div>
+															</>
+														)}
+													</ReorderItem>
 												);
 											})}
-										</div>
+										</Reorder.Group>
 									</div>
 								</div>
 							</TabsContent>
