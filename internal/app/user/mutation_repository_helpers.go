@@ -546,7 +546,7 @@ LEFT JOIN service_hosts sh ON sh.host_id = h.id`)
 }
 
 func (r Repository) resolvedInboundsByTagTx(ctx context.Context, tx *sql.Tx) (map[string]ResolvedInbound, []string, error) {
-	rawConfigs, err := r.rawXrayConfigsTx(ctx, tx)
+	rawConfigs, err := rawXrayConfigs(ctx, tx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -576,36 +576,6 @@ func (r Repository) resolvedInboundsByTagTx(ctx context.Context, tx *sql.Tx) (ma
 		}
 	}
 	return result, order, nil
-}
-
-func (r Repository) rawXrayConfigsTx(ctx context.Context, tx *sql.Tx) ([]map[string]any, error) {
-	result := make([]map[string]any, 0, 2)
-	var master any
-	err := tx.QueryRowContext(ctx, `SELECT data FROM xray_config WHERE id = 1 LIMIT 1`).Scan(&master)
-	if err != nil && err != sql.ErrNoRows {
-		return nil, err
-	}
-	if err == nil {
-		if parsed := jsonMap(master); len(parsed) > 0 {
-			result = append(result, parsed)
-		}
-	}
-
-	rows, err := tx.QueryContext(ctx, `SELECT xray_config FROM nodes WHERE LOWER(COALESCE(status, '')) <> 'deleted' AND xray_config_mode = 'custom' AND xray_config IS NOT NULL ORDER BY id`)
-	if err != nil {
-		return result, nil
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var raw any
-		if err := rows.Scan(&raw); err != nil {
-			return nil, err
-		}
-		if parsed := jsonMap(raw); len(parsed) > 0 {
-			result = append(result, parsed)
-		}
-	}
-	return result, rows.Err()
 }
 
 func (r Repository) replaceProxiesTx(ctx context.Context, tx *sql.Tx, userID int64, proxies ProxyPayload, inbounds map[string][]string, serviceID *int64, catalog MutationContext) error {
@@ -1020,6 +990,28 @@ func (r Repository) recordCreatedTrafficTx(ctx context.Context, tx *sql.Tx, admi
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO admin_created_traffic_logs (admin_id, service_id, amount, action, created_at) VALUES (?, ?, ?, ?, ?)`, admin.ID, nullableInt64Ptr(serviceID), delta, action, dbTime(now))
 	return err
+}
+
+func (r Repository) chargeUsageResetTx(ctx context.Context, tx *sql.Tx, user existingUserRow, now time.Time) error {
+	if user.AdminID == nil || user.UsedTraffic <= 0 {
+		return nil
+	}
+	var role string
+	var useService int64
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(role, ''), COALESCE(use_service_traffic_limits, 0) FROM admins WHERE id = ?`, *user.AdminID).Scan(&role, &useService)
+	if stderrors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if role == adminRoleFullAccess() {
+		return nil
+	}
+	if err := r.ensureBulkCreatedTrafficLimitsTx(ctx, tx, []createdTrafficIncrement{{adminID: *user.AdminID, serviceID: user.ServiceID, amount: user.UsedTraffic}}); err != nil {
+		return err
+	}
+	return r.recordPeriodicResetCreatedTrafficTx(ctx, tx, resetCandidateRow{AdminID: user.AdminID, ServiceID: user.ServiceID, AdminRole: role, UseServiceCap: useService != 0}, user.UsedTraffic, now)
 }
 
 func (r Repository) recordDeletedUserUsageCreditTx(ctx context.Context, tx *sql.Tx, admin adminapp.Admin, user UserSnapshot, now time.Time) error {
