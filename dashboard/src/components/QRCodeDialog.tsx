@@ -24,10 +24,12 @@ import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyTextToClipboard } from "utils/clipboard";
 import { getConfigLabelFromLink } from "utils/configLabel";
+import { wireguardLinkToConfig } from "utils/wireguardQr";
 import { useDashboard } from "../contexts/DashboardContext";
 
 type QRCopyPanelProps = {
 	value: string;
+	qrValue?: string;
 	size: number;
 	label: string;
 	copiedToastMessage: string;
@@ -38,6 +40,7 @@ type QRCopyPanelProps = {
 
 const QRCopyPanel = ({
 	value,
+	qrValue,
 	size,
 	label,
 	copiedToastMessage,
@@ -72,9 +75,7 @@ const QRCopyPanel = ({
 				setCopiedTextValue(value);
 				toast.success(copiedToastMessage, { duration: 1800 });
 			})
-			.catch(() =>
-				toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
-			);
+			.catch(() => toast.error(t("usersTable.copyFailed"), { duration: 1800 }));
 
 	const copyQrImage = async () => {
 		const canvas = qrRef.current?.querySelector("canvas");
@@ -89,9 +90,7 @@ const QRCopyPanel = ({
 				setCopiedImageValue(value);
 				toast.success(t("usersTable.qrCopied"), { duration: 1800 });
 			})
-			.catch(() =>
-				toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
-			);
+			.catch(() => toast.error(t("usersTable.copyFailed"), { duration: 1800 }));
 	};
 
 	return (
@@ -132,7 +131,7 @@ const QRCopyPanel = ({
 					)}
 				>
 					<QRCodeCanvas
-						value={value}
+						value={qrValue ?? value}
 						size={size}
 						level="M"
 						includeMargin={false}
@@ -209,7 +208,10 @@ export const QRCodeDialog: FC = () => {
 		[QRcodeLinks, t],
 	);
 
-	const activeIndex = Math.min(configIndex, Math.max(configItems.length - 1, 0));
+	const activeIndex = Math.min(
+		configIndex,
+		Math.max(configItems.length - 1, 0),
+	);
 	const activeConfig = configItems[activeIndex];
 	const hasSubscription = Boolean(subscribeUrl);
 	const hasConfigs = configItems.length > 0 && Boolean(activeConfig);
@@ -415,6 +417,14 @@ export const QRCodeDialog: FC = () => {
 
 							<QRCopyPanel
 								value={qrValue}
+								qrValue={
+									showingConfigs && activeConfig
+										? (wireguardLinkToConfig(
+												activeConfig.link,
+												qrCodeUsername,
+											) ?? undefined)
+										: undefined
+								}
 								size={qrSize}
 								slideKey={
 									showingConfigs
