@@ -1,9 +1,29 @@
 {
   "schema_version": 1,
   "project": "Rebecca",
-  "latest": "dev-ce83844",
-  "updated_at": "2026-12-26T16:01:13Z",
+  "latest": "dev-f63ffba",
+  "updated_at": "2026-12-27T14:03:29Z",
   "builds": [
+    {
+      "tag": "dev-f63ffba",
+      "sha": "f63ffba697495bf4f69f00cd5c18fa24f10ceaee",
+      "branch": "dev",
+      "workflow": "Binary Build",
+      "run_id": "52119447031",
+      "run_number": "598",
+      "created_at": "2026-12-27T14:03:29Z",
+      "release_tag": "dev-builds",
+      "assets": {
+        "linux-amd64": {
+          "name": "rebecca-linux-amd64-dev-f63ffba.tar.gz",
+          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-amd64-dev-f63ffba.tar.gz"
+        },
+        "linux-arm64": {
+          "name": "rebecca-linux-arm64-dev-f63ffba.tar.gz",
+          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-arm64-dev-f63ffba.tar.gz"
+        }
+      }
+    },
     {
       "tag": "dev-ce83844",
       "sha": "ce83844a9a306afbc297413d4f86751ff5bbaed2",
@@ -1001,30 +1021,6 @@
         "linux-arm64": {
           "name": "rebecca-linux-arm64-dev-3c18e9e.tar.gz",
           "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-arm64-dev-3c18e9e.tar.gz"
-        }
-      }
-    },
-    {
-      "tag": "dev-f50cb94",
-      "sha": "f50cb94faf59cc147c5c4001d8bba454fa522b0d",
-      "branch": "dev",
-      "workflow": "Binary Build",
-      "run_id": "44190117447",
-      "run_number": "544",
-      "created_at": "2026-11-17T22:29:34Z",
-      "release_tag": "dev-builds",
-      "assets": {
-        "linux-arm64": {
-          "name": "rebecca-linux-arm64-dev-f50cb94.tar.gz",
-          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-arm64-dev-f50cb94.tar.gz"
-        },
-        "windows-amd64": {
-          "name": "rebecca-windows-amd64-dev-f50cb94.zip",
-          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-windows-amd64-dev-f50cb94.zip"
-        },
-        "linux-amd64": {
-          "name": "rebecca-linux-amd64-dev-f50cb94.tar.gz",
-          "url": "https://github.com/Amirhossin1007/Bebecca/releases/download/dev-builds/rebecca-linux-amd64-dev-f50cb94.tar.gz"
         }
       }
     }
