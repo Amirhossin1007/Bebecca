@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -80,15 +81,15 @@ type Rule struct {
 	Key              string   `json:"key"`
 	Enabled          bool     `json:"enabled"`
 	Threshold        int64    `json:"threshold"`
-	Title            string   `json:"title"`
-	Body             string   `json:"body"`
+	Title            string   `json:"-"`
+	Body             string   `json:"-"`
 	Unit             string   `json:"unit"`
 	Recipients       string   `json:"recipients"`
 	Mandatory        bool     `json:"mandatory"`
 	DefaultEnabled   bool     `json:"default_enabled"`
 	DefaultThreshold int64    `json:"default_threshold"`
-	DefaultTitle     string   `json:"default_title"`
-	DefaultBody      string   `json:"default_body"`
+	DefaultTitle     string   `json:"-"`
+	DefaultBody      string   `json:"-"`
 	Placeholders     []string `json:"placeholders"`
 }
 
@@ -143,6 +144,12 @@ type Service struct {
 	dialect    string
 	now        func() time.Time
 	pushClient *http.Client
+	asyncPush  bool
+}
+
+func (s Service) WithAsyncPush(enabled bool) Service {
+	s.asyncPush = enabled
+	return s
 }
 
 func NewService(db *sql.DB, dialect string) Service {
@@ -200,9 +207,11 @@ func loadNotificationLocale(lang string) map[string]string {
 		}
 	}
 
-	localeCacheMu.Lock()
-	localeCache[resolved] = parsed
-	localeCacheMu.Unlock()
+	if len(parsed) > 0 {
+		localeCacheMu.Lock()
+		localeCache[resolved] = parsed
+		localeCacheMu.Unlock()
+	}
 	return parsed
 }
 
@@ -347,10 +356,10 @@ func (s Service) SaveRule(ctx context.Context, key string, update RuleUpdate) (R
 func (s Service) Send(ctx context.Context, sender Sender, title string, body string, recipientIDs []int64) (int64, int, error) {
 	title = strings.TrimSpace(title)
 	body = strings.TrimSpace(body)
-	if title == "" || len(title) > maxTitleLength {
+	if title == "" || utf8.RuneCountInString(title) > maxTitleLength {
 		return 0, 0, fmt.Errorf("%w: title must be 1 to %d characters", ErrInvalid, maxTitleLength)
 	}
-	if body == "" || len(body) > maxBodyLength {
+	if body == "" || utf8.RuneCountInString(body) > maxBodyLength {
 		return 0, 0, fmt.Errorf("%w: message must be 1 to %d characters", ErrInvalid, maxBodyLength)
 	}
 	recipients := uniqueIDs(recipientIDs)
@@ -367,7 +376,16 @@ func (s Service) Send(ctx context.Context, sender Sender, title string, body str
 		return err
 	})
 	if err == nil {
-		s.deliverPush(ctx, []pushJob{{recipients: recipients, title: title, body: body, id: id}})
+		jobs := []pushJob{{recipients: recipients, title: title, body: body, id: id}}
+		if s.asyncPush {
+			go func() {
+				pushCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				s.deliverPush(pushCtx, jobs)
+			}()
+		} else {
+			s.deliverPush(ctx, jobs)
+		}
 	}
 	return id, len(recipients), err
 }

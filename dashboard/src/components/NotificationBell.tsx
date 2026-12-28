@@ -69,7 +69,7 @@ const NotificationContext = createContext<NotificationContextValue | null>(
 );
 
 const PUSH_PROMPT_DISMISSED_KEY = "rb-push-prompt-dismissed";
-const DISMISSED_POPUPS_SESSION_KEY = "rb-dismissed-popups";
+const DISMISSED_POPUPS_STORAGE_KEY = "rb-dismissed-popups";
 const MAX_VISIBLE_POPUPS = 3;
 const MAX_STORED_DISMISSED_IDS = 100;
 const DESKTOP_POPUP_BASE_TOP = 76;
@@ -78,6 +78,11 @@ const VIEWPORT_BOTTOM_MARGIN_PX = 16;
 const POPOVER_SETTLE_UP_MS = 110;
 const OPEN_OVERLAP_SELECTOR =
 	'[data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-profile-window="true"][data-state="open"]';
+
+const nodeMatchesOverlap = (node: Node): boolean =>
+	node instanceof Element &&
+	(node.matches(OPEN_OVERLAP_SELECTOR) ||
+		node.querySelector(OPEN_OVERLAP_SELECTOR) !== null);
 
 const getPopupDurationMs = (kind: string): number => {
 	if (kind === "node_offline") return 18000;
@@ -94,7 +99,7 @@ const getPopupDurationMs = (kind: string): number => {
 const loadDismissedPopupIds = (): Set<number> => {
 	if (typeof window === "undefined") return new Set();
 	try {
-		const raw = window.sessionStorage.getItem(DISMISSED_POPUPS_SESSION_KEY);
+		const raw = window.localStorage.getItem(DISMISSED_POPUPS_STORAGE_KEY);
 		if (!raw) return new Set();
 		const parsed = JSON.parse(raw);
 		if (!Array.isArray(parsed)) return new Set();
@@ -110,8 +115,8 @@ const saveDismissedPopupIds = (ids: Set<number>) => {
 	if (typeof window === "undefined") return;
 	try {
 		const trimmed = Array.from(ids).slice(-MAX_STORED_DISMISSED_IDS);
-		window.sessionStorage.setItem(
-			DISMISSED_POPUPS_SESSION_KEY,
+		window.localStorage.setItem(
+			DISMISSED_POPUPS_STORAGE_KEY,
 			JSON.stringify(trimmed),
 		);
 	} catch {
@@ -241,6 +246,18 @@ const NotificationPopupCard: FC<NotificationPopupCardProps> = ({
 						</div>
 					</div>
 				</div>
+				<span
+					aria-hidden="true"
+					className={cn(
+						"pointer-events-none absolute inset-x-0 bottom-0 h-[2px]",
+						isUrgent ? "bg-panel-danger/75" : "bg-panel-accent/70",
+					)}
+					style={{
+						transformOrigin: isRTL ? "right center" : "left center",
+						animation: `rb-notif-countdown ${durationMs}ms linear forwards`,
+						animationPlayState: paused ? "paused" : "running",
+					}}
+				/>
 			</div>
 		</motion.div>
 	);
@@ -622,8 +639,19 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 		const mutationObserver = new MutationObserver((mutations) => {
 			for (const mutation of mutations) {
 				if (mutation.type === "childList") {
-					scheduleMeasure();
-					return;
+					for (let i = 0; i < mutation.addedNodes.length; i++) {
+						if (nodeMatchesOverlap(mutation.addedNodes[i])) {
+							scheduleMeasure();
+							return;
+						}
+					}
+					for (let i = 0; i < mutation.removedNodes.length; i++) {
+						if (nodeMatchesOverlap(mutation.removedNodes[i])) {
+							scheduleMeasure();
+							return;
+						}
+					}
+					continue;
 				}
 				if (mutation.attributeName === "data-state") {
 					scheduleMeasure();

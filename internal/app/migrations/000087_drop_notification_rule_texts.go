@@ -18,7 +18,9 @@ func up000087DropNotificationRuleTexts(ctx context.Context, tx *sql.Tx) error {
 		return err
 	}
 	if hasRules {
-		_, _ = tx.ExecContext(ctx, `DELETE FROM notification_rules WHERE rule_key = '_panel_lang'`)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM notification_rules WHERE rule_key = '_panel_lang'`); err != nil {
+			return err
+		}
 		for _, col := range []string{"title", "body", "lang"} {
 			if _, err := DropColumnIfExists(ctx, tx, dialect, "notification_rules", col); err != nil {
 				return err

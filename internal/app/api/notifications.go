@@ -104,7 +104,7 @@ func (s *Server) handleNotificationsRoot(w http.ResponseWriter, r *http.Request)
 			writeNotificationError(w, err)
 			return
 		}
-		id, count, err := s.notificationService().Send(r.Context(), notifications.Sender{ID: principal.ID, Username: principal.Username}, payload.Title, payload.Body, recipients)
+		id, count, err := s.notificationService().WithAsyncPush(true).Send(r.Context(), notifications.Sender{ID: principal.ID, Username: principal.Username}, payload.Title, payload.Body, recipients)
 		if err != nil {
 			writeNotificationError(w, err)
 			return
