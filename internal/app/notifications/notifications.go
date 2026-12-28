@@ -209,6 +209,9 @@ func loadNotificationLocale(lang string) map[string]string {
 func localizedRuleDefaults(key string, lang string) (string, string, bool) {
 	resolved := normalizeNotificationLang(lang)
 	if resolved == "en" {
+		if def, ok := definitionFor(key); ok {
+			return def.title, def.body, true
+		}
 		return "", "", false
 	}
 	messages := loadNotificationLocale(resolved)

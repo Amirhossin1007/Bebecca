@@ -77,6 +77,7 @@ type pushTarget struct {
 	p256dh   string
 	auth     string
 	pageURL  string
+	lang     string
 }
 
 type pushJob struct {
@@ -86,6 +87,8 @@ type pushJob struct {
 	id         int64
 	lang       string
 	dir        string
+	ruleKey    string
+	values     map[string]string
 }
 
 func ValidPushEndpoint(raw string) bool {
@@ -301,7 +304,7 @@ func (s Service) pushTargets(ctx context.Context, adminIDs []int64) ([]pushTarge
 	for i, id := range adminIDs {
 		args[i] = id
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, endpoint, p256dh, auth, page_url FROM admin_push_subscriptions WHERE admin_id IN (`+placeholders(len(adminIDs))+`)`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, endpoint, p256dh, auth, page_url, lang FROM admin_push_subscriptions WHERE admin_id IN (`+placeholders(len(adminIDs))+`)`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -309,9 +312,11 @@ func (s Service) pushTargets(ctx context.Context, adminIDs []int64) ([]pushTarge
 	var out []pushTarget
 	for rows.Next() {
 		var item pushTarget
-		if err := rows.Scan(&item.id, &item.endpoint, &item.p256dh, &item.auth, &item.pageURL); err != nil {
+		var lang string
+		if err := rows.Scan(&item.id, &item.endpoint, &item.p256dh, &item.auth, &item.pageURL, &lang); err != nil {
 			return nil, err
 		}
+		item.lang = normalizeNotificationLang(lang)
 		out = append(out, item)
 	}
 	return out, rows.Err()
@@ -362,17 +367,41 @@ func (s Service) deliverPush(ctx context.Context, jobs []pushJob) {
 		if err != nil {
 			continue
 		}
-		message := pushMessage{Title: job.title, Body: job.body, Tag: "n" + strconv.FormatInt(job.id, 10), Icon: pushIcon, Lang: job.lang, Dir: job.dir}
 		for _, target := range targets {
+			deviceLang := target.lang
+			if deviceLang == "" {
+				deviceLang = job.lang
+			}
+			deviceLang = normalizeNotificationLang(deviceLang)
+			msgTitle := job.title
+			msgBody := job.body
+			if job.ruleKey != "" && len(job.values) > 0 {
+				if tTitle, tBody, ok := localizedRuleDefaults(job.ruleKey, deviceLang); ok {
+					msgTitle = renderTemplate(tTitle, job.values)
+					msgBody = renderTemplate(tBody, job.values)
+				}
+			}
+			deviceDir := "ltr"
+			if deviceLang == "fa" {
+				deviceDir = "rtl"
+			}
+			message := pushMessage{
+				Title: msgTitle,
+				Body:  msgBody,
+				Tag:   "n" + strconv.FormatInt(job.id, 10),
+				Icon:  pushIcon,
+				Lang:  deviceLang,
+				Dir:   deviceDir,
+			}
 			wg.Add(1)
 			slots <- struct{}{}
-			go func(target pushTarget) {
+			go func(target pushTarget, message pushMessage) {
 				defer wg.Done()
 				defer func() { <-slots }()
 				attempt, cancel := context.WithTimeout(ctx, 15*time.Second)
 				defer cancel()
 				s.pushOne(attempt, public, private, subject, target, message)
-			}(target)
+			}(target, message)
 		}
 	}
 	wg.Wait()

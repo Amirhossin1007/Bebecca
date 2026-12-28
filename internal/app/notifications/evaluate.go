@@ -206,7 +206,16 @@ func (s Service) applyCandidates(ctx context.Context, rule Rule, candidates []ca
 					if lang == "fa" {
 						dir = "rtl"
 					}
-					jobs = append(jobs, pushJob{recipients: groupIDs, title: title, body: body, id: id, lang: lang, dir: dir})
+					jobs = append(jobs, pushJob{
+						recipients: groupIDs,
+						title:      title,
+						body:       body,
+						id:         id,
+						lang:       lang,
+						dir:        dir,
+						ruleKey:    rule.Key,
+						values:     c.values,
+					})
 				}
 			}
 			if err := setRuleState(ctx, tx, rule.Key, c.subject, c.active, now); err != nil {
