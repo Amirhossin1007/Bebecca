@@ -69,7 +69,182 @@ const NotificationContext = createContext<NotificationContextValue | null>(
 );
 
 const PUSH_PROMPT_DISMISSED_KEY = "rb-push-prompt-dismissed";
+const DISMISSED_POPUPS_SESSION_KEY = "rb-dismissed-popups";
 const MAX_VISIBLE_POPUPS = 3;
+const MAX_STORED_DISMISSED_IDS = 100;
+const DESKTOP_POPUP_BASE_TOP = 76;
+const POPOVER_GAP_PX = 12;
+const VIEWPORT_BOTTOM_MARGIN_PX = 16;
+const POPOVER_SETTLE_UP_MS = 110;
+const OPEN_OVERLAP_SELECTOR =
+	'[data-slot="popover-content"][data-state="open"], [data-slot="dropdown-menu-content"][data-state="open"], [data-profile-window="true"][data-state="open"]';
+
+const getPopupDurationMs = (kind: string): number => {
+	if (kind === "node_offline") return 18000;
+	if (
+		kind === "admin_expiry" ||
+		kind === "admin_traffic" ||
+		kind === "admin_users_limit"
+	) {
+		return 12000;
+	}
+	return 7500;
+};
+
+const loadDismissedPopupIds = (): Set<number> => {
+	if (typeof window === "undefined") return new Set();
+	try {
+		const raw = window.sessionStorage.getItem(DISMISSED_POPUPS_SESSION_KEY);
+		if (!raw) return new Set();
+		const parsed = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return new Set();
+		return new Set(
+			parsed.filter((value): value is number => typeof value === "number"),
+		);
+	} catch {
+		return new Set();
+	}
+};
+
+const saveDismissedPopupIds = (ids: Set<number>) => {
+	if (typeof window === "undefined") return;
+	try {
+		const trimmed = Array.from(ids).slice(-MAX_STORED_DISMISSED_IDS);
+		window.sessionStorage.setItem(
+			DISMISSED_POPUPS_SESSION_KEY,
+			JSON.stringify(trimmed),
+		);
+	} catch {
+		return;
+	}
+};
+
+interface NotificationPopupCardProps {
+	entry: NotificationItem;
+	isRTL: boolean;
+	isStackPaused: boolean;
+	onOpen: (item: NotificationItem) => void;
+	onDismiss: (item: NotificationItem) => void;
+	onAutoExpire: (id: number) => void;
+}
+
+const NotificationPopupCard: FC<NotificationPopupCardProps> = ({
+	entry,
+	isRTL,
+	isStackPaused,
+	onOpen,
+	onDismiss,
+	onAutoExpire,
+}) => {
+	const { t, i18n } = useTranslation();
+	const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
+	const localized = localizeSystemNotification(entry, t, i18n.language);
+	const isUrgent = entry.kind === "node_offline";
+	const durationMs = getPopupDurationMs(entry.kind);
+	const [isCardPaused, setIsCardPaused] = useState(false);
+	const paused = isStackPaused || isCardPaused;
+	const remainingRef = useRef(durationMs);
+	const startedAtRef = useRef<number | null>(null);
+	const onAutoExpireRef = useRef(onAutoExpire);
+	onAutoExpireRef.current = onAutoExpire;
+
+	useEffect(() => {
+		if (paused) {
+			if (startedAtRef.current !== null) {
+				const elapsed = Date.now() - startedAtRef.current;
+				remainingRef.current = Math.max(0, remainingRef.current - elapsed);
+				startedAtRef.current = null;
+			}
+			return;
+		}
+		if (remainingRef.current <= 0) {
+			onAutoExpireRef.current(entry.id);
+			return;
+		}
+		startedAtRef.current = Date.now();
+		const timer = window.setTimeout(() => {
+			remainingRef.current = 0;
+			startedAtRef.current = null;
+			onAutoExpireRef.current(entry.id);
+		}, remainingRef.current);
+		return () => {
+			window.clearTimeout(timer);
+		};
+	}, [entry.id, paused]);
+
+	return (
+		<motion.div
+			layout
+			role={isUrgent ? "alert" : "status"}
+			aria-live={isUrgent ? "assertive" : "polite"}
+			aria-atomic="true"
+			initial={{ opacity: 0, y: -10, scale: 0.97 }}
+			animate={{ opacity: 1, y: 0, scale: 1 }}
+			exit={{ opacity: 0, y: -8, scale: 0.96 }}
+			transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+			className="pointer-events-auto"
+			onFocus={() => setIsCardPaused(true)}
+			onBlur={() => setIsCardPaused(false)}
+		>
+			<div
+				dir={isRTL ? "rtl" : "ltr"}
+				className="relative overflow-hidden rounded-[18px] border border-panel-border-strong! bg-panel-surface p-3.5 text-panel-text shadow-[0_20px_52px_-12px_rgba(0,0,0,0.42)]"
+			>
+				<div className="flex items-start gap-3">
+					<div className="relative flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-panel-border! bg-panel-elevated text-panel-text-secondary">
+						<Bell className="size-4" strokeWidth={1.75} />
+						<span className="absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-panel-surface bg-panel-accent" />
+					</div>
+					<div className="flex min-w-0 flex-1 flex-col gap-1">
+						<div className="flex items-center justify-between gap-2">
+							<p className="truncate text-[13px] font-bold tracking-[-0.01em] text-panel-text">
+								{localized.title}
+							</p>
+							<div className="flex shrink-0 items-center gap-1.5">
+								<span
+									dir="ltr"
+									className="text-[10.5px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+								>
+									{dayjs.unix(entry.created_at).format("HH:mm")}
+								</span>
+								<button
+									type="button"
+									aria-label={`${t("close")}: ${localized.title}`}
+									onClick={() => onDismiss(entry)}
+									className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] text-panel-text-muted transition-[background-color,color,transform] duration-150 active:scale-[0.94] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-9"
+								>
+									<X className="size-3.5" aria-hidden="true" />
+								</button>
+							</div>
+						</div>
+						<p className="line-clamp-2 text-[12px] leading-relaxed text-panel-text-secondary">
+							{localized.body}
+						</p>
+						<div className="mt-1 flex items-center justify-between gap-2 pt-0.5">
+							{entry.sender_username ? (
+								<span className="truncate text-[11px] font-medium text-panel-text-muted">
+									{t("notifications.inbox.from", {
+										sender: formatNotificationSender(entry.sender_username, t),
+									})}
+								</span>
+							) : (
+								<span />
+							)}
+							<button
+								type="button"
+								onClick={() => onOpen(entry)}
+								className="inline-flex shrink-0 items-center gap-1 rounded-[9px] bg-panel-elevated px-2.5 py-1 text-[11px] font-semibold text-panel-text transition-[background-color,transform] duration-150 active:scale-[0.96] min-[769px]:hover:bg-panel-accent min-[769px]:hover:text-white max-md:min-h-9"
+							>
+								<span>{t("notifications.bell.viewAll")}</span>
+								<ArrowIcon className="size-3" />
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		</motion.div>
+	);
+};
 
 export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	children,
@@ -78,13 +253,20 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	const navigate = useNavigate();
 	const location = useLocation();
 	const queryClient = useQueryClient();
+	const isDesktop = useMediaQuery("(min-width: 769px)");
 	const { isOpen, onOpen, onClose } = useDisclosure();
 	const [incomingNotifications, setIncomingNotifications] = useState<
 		NotificationItem[]
 	>([]);
 	const [showPushPrompt, setShowPushPrompt] = useState(false);
+	const [isStackHovered, setIsStackHovered] = useState(false);
+	const [popupOffsetY, setPopupOffsetY] = useState(0);
 	const previousItemsRef = useRef<number[] | null>(null);
+	const dismissedPopupIdsRef = useRef<Set<number>>(loadDismissedPopupIds());
 	const initialFetchDone = useRef(false);
+	const asideRef = useRef<HTMLElement | null>(null);
+	const popupOffsetRef = useRef(0);
+	const settleUpTimerRef = useRef<number | null>(null);
 
 	const inbox = useQuery({
 		queryKey: ["notifications", "bell"],
@@ -120,14 +302,18 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 
 		if (previousItemsRef.current) {
 			const previousIds = new Set(previousItemsRef.current);
+			const dismissedIds = dismissedPopupIdsRef.current;
 			const newItems = items.filter(
-				(item) => !previousIds.has(item.id) && item.read_at === null,
+				(item) =>
+					!previousIds.has(item.id) &&
+					!dismissedIds.has(item.id) &&
+					item.read_at === null,
 			);
 			if (newItems.length > 0) {
 				setIncomingNotifications((current) => {
 					const byId = new Map<number, NotificationItem>();
 					for (const entry of [...newItems, ...current]) {
-						if (!byId.has(entry.id)) {
+						if (!dismissedIds.has(entry.id) && !byId.has(entry.id)) {
 							byId.set(entry.id, entry);
 						}
 					}
@@ -140,7 +326,9 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 					items.filter((item) => item.read_at === null).map((item) => item.id),
 				);
 				setIncomingNotifications((current) =>
-					current.filter((entry) => unreadSet.has(entry.id)),
+					current.filter(
+						(entry) => unreadSet.has(entry.id) && !dismissedIds.has(entry.id),
+					),
 				);
 			}
 		}
@@ -152,8 +340,24 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 		markAllMutation.mutate();
 	}, [markAllMutation]);
 
+	const rememberDismissedPopupIds = useCallback((ids: number[]) => {
+		if (ids.length === 0) return;
+		const set = dismissedPopupIdsRef.current;
+		let changed = false;
+		for (const id of ids) {
+			if (!set.has(id)) {
+				set.add(id);
+				changed = true;
+			}
+		}
+		if (changed) {
+			saveDismissedPopupIds(set);
+		}
+	}, []);
+
 	const openItem = useCallback(
 		(item: NotificationItem) => {
+			rememberDismissedPopupIds([item.id]);
 			if (item.read_at === null) {
 				markOneMutation.mutate(item.id);
 			}
@@ -163,11 +367,12 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 			onClose();
 			navigate("/notifications");
 		},
-		[markOneMutation, navigate, onClose],
+		[markOneMutation, navigate, onClose, rememberDismissedPopupIds],
 	);
 
 	const dismissPopupItem = useCallback(
 		(item: NotificationItem) => {
+			rememberDismissedPopupIds([item.id]);
 			setIncomingNotifications((current) =>
 				current.filter((entry) => entry.id !== item.id),
 			);
@@ -175,7 +380,17 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 				markOneMutation.mutate(item.id);
 			}
 		},
-		[markOneMutation],
+		[markOneMutation, rememberDismissedPopupIds],
+	);
+
+	const autoExpirePopupItem = useCallback(
+		(id: number) => {
+			rememberDismissedPopupIds([id]);
+			setIncomingNotifications((current) =>
+				current.filter((entry) => entry.id !== id),
+			);
+		},
+		[rememberDismissedPopupIds],
 	);
 
 	const visiblePopups = incomingNotifications.slice(0, MAX_VISIBLE_POPUPS);
@@ -186,6 +401,8 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	const incomingNotification = visiblePopups[0] ?? null;
 
 	const dismissAllPopups = useCallback(() => {
+		const allIds = incomingNotifications.map((entry) => entry.id);
+		rememberDismissedPopupIds(allIds);
 		const unreadIds = incomingNotifications
 			.filter((entry) => entry.read_at === null)
 			.map((entry) => entry.id);
@@ -197,7 +414,7 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 				)
 				.catch(() => undefined);
 		}
-	}, [incomingNotifications, queryClient]);
+	}, [incomingNotifications, queryClient, rememberDismissedPopupIds]);
 
 	useEffect(() => {
 		if (visiblePopups.length === 0) return;
@@ -225,7 +442,6 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	}, [dismissPopupItem, incomingNotification]);
 
 	const isRTL = i18n.dir(i18n.language) === "rtl";
-	const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 	const pushLang = normalizePushLang(i18n.language);
 
 	useEffect(() => {
@@ -293,6 +509,158 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 		showPushPrompt &&
 		!location.pathname.endsWith("/notifications") &&
 		visiblePopups.length < MAX_VISIBLE_POPUPS;
+
+	const hasAnyPopupVisible = visiblePopups.length > 0 || shouldShowPushPrompt;
+
+	useEffect(() => {
+		popupOffsetRef.current = popupOffsetY;
+	}, [popupOffsetY]);
+
+	useEffect(() => {
+		if (!isDesktop || !hasAnyPopupVisible) {
+			if (settleUpTimerRef.current !== null) {
+				window.clearTimeout(settleUpTimerRef.current);
+				settleUpTimerRef.current = null;
+			}
+			if (popupOffsetRef.current !== 0) {
+				setPopupOffsetY(0);
+			}
+			return;
+		}
+
+		let rafId: number | null = null;
+		const observedElements = new Set<Element>();
+		const resizeObserver =
+			typeof ResizeObserver !== "undefined"
+				? new ResizeObserver(() => scheduleMeasure())
+				: null;
+
+		const syncObserved = (elements: Element[]) => {
+			if (!resizeObserver) return;
+			const nextSet = new Set(elements);
+			for (const el of Array.from(observedElements)) {
+				if (!nextSet.has(el)) {
+					resizeObserver.unobserve(el);
+					observedElements.delete(el);
+				}
+			}
+			for (const el of elements) {
+				if (!observedElements.has(el)) {
+					resizeObserver.observe(el);
+					observedElements.add(el);
+				}
+			}
+		};
+
+		const measure = () => {
+			rafId = null;
+			const aside = asideRef.current;
+			if (!aside) return;
+
+			const asideRect = aside.getBoundingClientRect();
+			const candidates = Array.from(
+				document.querySelectorAll(OPEN_OVERLAP_SELECTOR),
+			).filter((el) => !aside.contains(el));
+
+			const overlapping: Element[] = [];
+			let maxBottom = DESKTOP_POPUP_BASE_TOP;
+
+			for (const el of candidates) {
+				const rect = el.getBoundingClientRect();
+				if (rect.width === 0 || rect.height === 0) continue;
+				const overlapsX =
+					rect.right > asideRect.left - 4 && rect.left < asideRect.right + 4;
+				if (!overlapsX) continue;
+				if (rect.bottom <= DESKTOP_POPUP_BASE_TOP - 8) continue;
+				if (rect.top >= window.innerHeight - 64) continue;
+				overlapping.push(el);
+				maxBottom = Math.max(maxBottom, rect.bottom + POPOVER_GAP_PX);
+			}
+
+			syncObserved(overlapping);
+
+			const rawOffset = Math.max(
+				0,
+				Math.round(maxBottom - DESKTOP_POPUP_BASE_TOP),
+			);
+			const maxAllowedOffset = Math.max(
+				0,
+				window.innerHeight -
+					DESKTOP_POPUP_BASE_TOP -
+					aside.offsetHeight -
+					VIEWPORT_BOTTOM_MARGIN_PX,
+			);
+			const nextOffset = Math.min(rawOffset, maxAllowedOffset);
+			const currentOffset = popupOffsetRef.current;
+
+			if (nextOffset >= currentOffset) {
+				if (settleUpTimerRef.current !== null) {
+					window.clearTimeout(settleUpTimerRef.current);
+					settleUpTimerRef.current = null;
+				}
+				if (nextOffset !== currentOffset) {
+					setPopupOffsetY(nextOffset);
+				}
+			} else {
+				if (settleUpTimerRef.current !== null) {
+					window.clearTimeout(settleUpTimerRef.current);
+				}
+				settleUpTimerRef.current = window.setTimeout(() => {
+					settleUpTimerRef.current = null;
+					setPopupOffsetY(nextOffset);
+				}, POPOVER_SETTLE_UP_MS);
+			}
+		};
+
+		const scheduleMeasure = () => {
+			if (rafId !== null) return;
+			rafId = window.requestAnimationFrame(measure);
+		};
+
+		scheduleMeasure();
+
+		const mutationObserver = new MutationObserver((mutations) => {
+			for (const mutation of mutations) {
+				if (mutation.type === "childList") {
+					scheduleMeasure();
+					return;
+				}
+				if (mutation.attributeName === "data-state") {
+					scheduleMeasure();
+					return;
+				}
+				if (
+					mutation.attributeName === "style" &&
+					mutation.target instanceof Element &&
+					(mutation.target.hasAttribute("data-radix-popper-content-wrapper") ||
+						mutation.target.matches(OPEN_OVERLAP_SELECTOR))
+				) {
+					scheduleMeasure();
+					return;
+				}
+			}
+		});
+		mutationObserver.observe(document.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ["data-state", "style"],
+		});
+		window.addEventListener("resize", scheduleMeasure, { passive: true });
+
+		return () => {
+			mutationObserver.disconnect();
+			resizeObserver?.disconnect();
+			window.removeEventListener("resize", scheduleMeasure);
+			if (rafId !== null) {
+				window.cancelAnimationFrame(rafId);
+			}
+			if (settleUpTimerRef.current !== null) {
+				window.clearTimeout(settleUpTimerRef.current);
+				settleUpTimerRef.current = null;
+			}
+		};
+	}, [isDesktop, hasAnyPopupVisible]);
 
 	const contextValue = useMemo(
 		() => ({
@@ -362,93 +730,34 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 			{typeof document !== "undefined"
 				? createPortal(
 						<aside
+							ref={asideRef}
 							aria-label={t("notifications.menu")}
-							className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10010] flex w-full max-w-[min(368px,calc(100vw-28px))] flex-col gap-2.5 min-[769px]:bottom-auto min-[769px]:top-[76px]"
+							onMouseEnter={() => setIsStackHovered(true)}
+							onMouseLeave={() => setIsStackHovered(false)}
+							style={
+								isDesktop
+									? {
+											transform: `translate3d(0, ${popupOffsetY}px, 0)`,
+											transition:
+												"transform 280ms cubic-bezier(0.22, 1, 0.36, 1)",
+										}
+									: undefined
+							}
+							className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[9990] flex w-full max-w-[min(368px,calc(100vw-28px))] flex-col gap-2.5 min-[769px]:bottom-auto min-[769px]:top-[76px]"
 						>
 							<AnimatePresence initial={false}>
-								{visiblePopups.map((entry) => {
-									const localized = localizeSystemNotification(
-										entry,
-										t,
-										i18n.language,
-									);
-									const isUrgent = entry.kind === "node_offline";
-									return (
-										<motion.div
-											key={`notif-${entry.id}`}
-											layout
-											role={isUrgent ? "alert" : "status"}
-											aria-live={isUrgent ? "assertive" : "polite"}
-											aria-atomic="true"
-											initial={{ opacity: 0, y: -10, scale: 0.97 }}
-											animate={{ opacity: 1, y: 0, scale: 1 }}
-											exit={{ opacity: 0, y: -8, scale: 0.96 }}
-											transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-											className="pointer-events-auto"
-										>
-											<div
-												dir={isRTL ? "rtl" : "ltr"}
-												className="relative overflow-hidden rounded-[18px] border border-panel-border-strong! bg-panel-surface p-3.5 text-panel-text shadow-[0_20px_52px_-12px_rgba(0,0,0,0.42)]"
-											>
-												<div className="flex items-start gap-3">
-													<div className="relative flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-panel-border! bg-panel-elevated text-panel-text-secondary">
-														<Bell className="size-4" strokeWidth={1.75} />
-														<span className="absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-panel-surface bg-panel-accent" />
-													</div>
-													<div className="flex min-w-0 flex-1 flex-col gap-1">
-														<div className="flex items-center justify-between gap-2">
-															<p className="truncate text-[13px] font-bold tracking-[-0.01em] text-panel-text">
-																{localized.title}
-															</p>
-															<div className="flex shrink-0 items-center gap-1.5">
-																<span
-																	dir="ltr"
-																	className="text-[10.5px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
-																>
-																	{dayjs.unix(entry.created_at).format("HH:mm")}
-																</span>
-																<button
-																	type="button"
-																	aria-label={`${t("close")}: ${localized.title}`}
-																	onClick={() => dismissPopupItem(entry)}
-																	className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] text-panel-text-muted transition-[background-color,color,transform] duration-150 active:scale-[0.94] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-9"
-																>
-																	<X className="size-3.5" aria-hidden="true" />
-																</button>
-															</div>
-														</div>
-														<p className="line-clamp-2 text-[12px] leading-relaxed text-panel-text-secondary">
-															{localized.body}
-														</p>
-														<div className="mt-1 flex items-center justify-between gap-2 pt-0.5">
-															{entry.sender_username ? (
-																<span className="truncate text-[11px] font-medium text-panel-text-muted">
-																	{t("notifications.inbox.from", {
-																		sender: formatNotificationSender(
-																			entry.sender_username,
-																			t,
-																		),
-																	})}
-																</span>
-															) : (
-																<span />
-															)}
-															<button
-																type="button"
-																onClick={() => openItem(entry)}
-																className="inline-flex shrink-0 items-center gap-1 rounded-[9px] bg-panel-elevated px-2.5 py-1 text-[11px] font-semibold text-panel-text transition-[background-color,transform] duration-150 active:scale-[0.96] min-[769px]:hover:bg-panel-accent min-[769px]:hover:text-white max-md:min-h-9"
-															>
-																<span>{t("notifications.bell.viewAll")}</span>
-																<ArrowIcon className="size-3" />
-															</button>
-														</div>
-													</div>
-												</div>
-											</div>
-										</motion.div>
-									);
-								})}
-								{visiblePopups.length >= 2 || overflowCount > 0 ? (
+								{visiblePopups.map((entry) => (
+									<NotificationPopupCard
+										key={`notif-${entry.id}`}
+										entry={entry}
+										isRTL={isRTL}
+										isStackPaused={isStackHovered}
+										onOpen={openItem}
+										onDismiss={dismissPopupItem}
+										onAutoExpire={autoExpirePopupItem}
+									/>
+								))}
+								{visiblePopups.length > 0 ? (
 									<motion.div
 										key="popup-stack-controls"
 										layout
@@ -459,28 +768,30 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 										className="pointer-events-auto flex items-center justify-between gap-2 rounded-[12px] border border-panel-border/80! bg-panel-surface px-3 py-1.5 shadow-sm"
 										dir={isRTL ? "rtl" : "ltr"}
 									>
-										{overflowCount > 0 ? (
-											<button
-												type="button"
-												onClick={() => {
-													onClose();
-													navigate("/notifications");
-												}}
-												className="text-[11px] font-semibold text-panel-accent min-[769px]:hover:underline max-md:min-h-9"
-											>
-												+{overflowCount} {t("notifications.bell.viewAll")}
-											</button>
-										) : (
-											<span />
-										)}
 										<button
 											type="button"
-											onClick={dismissAllPopups}
-											className="inline-flex items-center gap-1 text-[11px] font-semibold text-panel-text-muted transition-colors min-[769px]:hover:text-panel-text max-md:min-h-9"
+											onClick={() => {
+												onClose();
+												navigate("/notifications");
+											}}
+											className="inline-flex items-center gap-1 text-[11px] font-semibold text-panel-accent min-[769px]:hover:underline max-md:min-h-9"
 										>
-											<CheckCheck className="size-3.5" aria-hidden="true" />
-											<span>{t("notifications.inbox.markAllRead")}</span>
+											<span>
+												{overflowCount > 0
+													? `+${overflowCount} ${t("notifications.bell.viewAll")}`
+													: t("notifications.bell.viewAll")}
+											</span>
 										</button>
+										{visiblePopups.length >= 2 || overflowCount > 0 ? (
+											<button
+												type="button"
+												onClick={dismissAllPopups}
+												className="inline-flex items-center gap-1 text-[11px] font-semibold text-panel-text-muted transition-colors min-[769px]:hover:text-panel-text max-md:min-h-9"
+											>
+												<CheckCheck className="size-3.5" aria-hidden="true" />
+												<span>{t("notifications.inbox.markAllRead")}</span>
+											</button>
+										) : null}
 									</motion.div>
 								) : null}
 								{shouldShowPushPrompt ? (
