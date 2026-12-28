@@ -7,11 +7,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "components/ui/dialog";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
 import dayjs from "dayjs";
 import { AnimatePresence, motion } from "framer-motion";
 import { useDisclosure } from "hooks/useDisclosure";
@@ -42,7 +38,17 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { getNotifications, markNotificationsRead } from "service/notifications";
+import {
+	getBrowserSubscription,
+	pushSupported,
+	syncPushSubscription,
+} from "service/pushNotifications";
 import type { NotificationItem } from "types/Notification";
+import {
+	PUSH_SYNC_STORAGE_KEY,
+	localizeSystemNotification,
+	normalizePushLang,
+} from "utils/notificationLocale";
 
 type NotificationContextValue = {
 	unread: number;
@@ -147,6 +153,35 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
+	const pushLang = normalizePushLang(i18n.language);
+
+	useEffect(() => {
+		if (!pushSupported() || Notification.permission !== "granted") return;
+		let cancelled = false;
+		void (async () => {
+			try {
+				const existing = await getBrowserSubscription();
+				if (cancelled || !existing) return;
+				const marker = `${existing.endpoint}|${pushLang}`;
+				if (window.localStorage.getItem(PUSH_SYNC_STORAGE_KEY) === marker) {
+					return;
+				}
+				await syncPushSubscription(pushLang);
+				if (!cancelled) {
+					window.localStorage.setItem(PUSH_SYNC_STORAGE_KEY, marker);
+				}
+			} catch {
+				return;
+			}
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [pushLang]);
+
+	const localizedIncoming = incomingNotification
+		? localizeSystemNotification(incomingNotification, t)
+		: null;
 
 	const contextValue = useMemo(
 		() => ({
@@ -192,7 +227,9 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 				>
 					<DialogHeader className="sr-only">
 						<DialogTitle>{t("notifications.bell.label")}</DialogTitle>
-						<DialogDescription>{t("notifications.description")}</DialogDescription>
+						<DialogDescription>
+							{t("notifications.description")}
+						</DialogDescription>
 					</DialogHeader>
 					<NotificationListPanel
 						items={items}
@@ -234,7 +271,8 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 												<div className="flex min-w-0 flex-1 flex-col gap-1">
 													<div className="flex items-center justify-between gap-2">
 														<p className="truncate text-[13px] font-bold tracking-[-0.01em] text-panel-text">
-															{incomingNotification.title}
+															{localizedIncoming?.title ??
+																incomingNotification.title}
 														</p>
 														<div className="flex shrink-0 items-center gap-1.5">
 															<span
@@ -256,7 +294,8 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 														</div>
 													</div>
 													<p className="line-clamp-2 text-[12px] leading-relaxed text-panel-text-secondary">
-														{incomingNotification.body}
+														{localizedIncoming?.body ??
+															incomingNotification.body}
 													</p>
 													<div className="mt-1 flex items-center justify-between gap-2 pt-0.5">
 														{incomingNotification.sender_username ? (
@@ -425,7 +464,7 @@ const NotificationListPanel: FC<NotificationListPanelProps> = ({
 													isUnread ? "font-bold" : "font-semibold",
 												)}
 											>
-												{item.title}
+												{localizeSystemNotification(item, t).title}
 											</span>
 										</div>
 										<span
@@ -436,7 +475,7 @@ const NotificationListPanel: FC<NotificationListPanelProps> = ({
 										</span>
 									</div>
 									<p className="line-clamp-2 text-[11.5px] leading-relaxed text-panel-text-secondary">
-										{item.body}
+										{localizeSystemNotification(item, t).body}
 									</p>
 									{item.sender_username ? (
 										<span className="text-[10.5px] font-medium text-panel-text-muted">
@@ -653,4 +692,3 @@ export const NotificationBell: FC = () => {
 		</Popover>
 	);
 };
-

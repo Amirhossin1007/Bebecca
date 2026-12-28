@@ -14,20 +14,14 @@ import {
 	syncPushSubscription,
 } from "service/pushNotifications";
 import {
+	PUSH_SYNC_STORAGE_KEY,
+	normalizePushLang,
+} from "utils/notificationLocale";
+import {
 	clearInstallPrompt,
 	getInstallPrompt,
 	subscribeInstallPrompt,
 } from "utils/dashboardBase";
-
-const PUSH_SYNC_SESSION_KEY = "rb-push-synced-endpoint";
-
-const normalizePushLang = (language: string) => {
-	const value = language.toLowerCase();
-	if (value.startsWith("fa")) return "fa";
-	if (value.startsWith("ru")) return "ru";
-	if (value.startsWith("zh")) return "zh";
-	return "en";
-};
 
 export const BrowserNotificationsCard = () => {
 	const { t, i18n } = useTranslation();
@@ -51,10 +45,10 @@ export const BrowserNotificationsCard = () => {
 				const existing = await getBrowserSubscription();
 				if (Notification.permission === "granted" && existing) {
 					const marker = `${existing.endpoint}|${pushLang}`;
-					const synced = window.sessionStorage.getItem(PUSH_SYNC_SESSION_KEY);
+					const synced = window.localStorage.getItem(PUSH_SYNC_STORAGE_KEY);
 					if (forceSync || synced !== marker) {
 						await syncPushSubscription(pushLang);
-						window.sessionStorage.setItem(PUSH_SYNC_SESSION_KEY, marker);
+						window.localStorage.setItem(PUSH_SYNC_STORAGE_KEY, marker);
 					}
 				}
 				setSubscribed(Boolean(existing));
@@ -74,14 +68,14 @@ export const BrowserNotificationsCard = () => {
 		try {
 			if (subscribed) {
 				await disablePush();
-				window.sessionStorage.removeItem(PUSH_SYNC_SESSION_KEY);
+				window.localStorage.removeItem(PUSH_SYNC_STORAGE_KEY);
 			} else {
 				const enabled = await enablePush(pushLang);
 				if (enabled) {
 					const current = await getBrowserSubscription();
 					if (current) {
-						window.sessionStorage.setItem(
-							PUSH_SYNC_SESSION_KEY,
+						window.localStorage.setItem(
+							PUSH_SYNC_STORAGE_KEY,
 							`${current.endpoint}|${pushLang}`,
 						);
 					}

@@ -40,15 +40,9 @@ import {
 } from "service/notifications";
 import { AdminRole } from "types/Admin";
 import type { NotificationRule } from "types/Notification";
+import { localizeSystemNotification } from "utils/notificationLocale";
 
 const INBOX_PAGE_SIZE = 50;
-
-const SYSTEM_RULE_KEYS = new Set([
-	"admin_traffic",
-	"admin_expiry",
-	"admin_users_limit",
-	"node_offline",
-]);
 
 const formatTime = (unix: number, isFa: boolean) => {
 	const date = new Date(unix * 1000);
@@ -238,13 +232,9 @@ const InboxPanel = () => {
 				<div className="flex flex-col gap-2.5">
 					{items.map((item) => {
 						const isUnread = item.read_at === null;
-						const displayTitle =
-							item.sender_username === "system" &&
-							SYSTEM_RULE_KEYS.has(item.kind)
-								? t(`notifications.rules.defaultTitle.${item.kind}`, {
-										defaultValue: item.title,
-									})
-								: item.title;
+						const localized = localizeSystemNotification(item, t);
+						const displayTitle = localized.title;
+						const displayBody = localized.body;
 						return (
 							<article
 								key={item.id}
@@ -282,7 +272,7 @@ const InboxPanel = () => {
 									</time>
 								</div>
 								<p className="whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
-									{item.body}
+									{displayBody}
 								</p>
 								<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-panel-border/50! pt-2.5">
 									<p className="text-[11.5px] font-medium text-panel-text-muted">
