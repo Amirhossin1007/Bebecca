@@ -1,4 +1,8 @@
 {
+	"notifications.pushPrompt.title": "Stay ahead of important alerts",
+	"notifications.pushPrompt.description": "Enable browser notifications to get warned before traffic or account expiry runs out and never miss important updates.",
+	"notifications.pushPrompt.enable": "Go to notifications",
+	"notifications.pushPrompt.dismiss": "Don't show again",
 	"notifications.inbox.senderSystem": "System",
 	"notifications.send.deleteTitle": "Delete sent notification",
 	"notifications.send.deleteConfirm": "This message will be permanently deleted for you and all recipients.",

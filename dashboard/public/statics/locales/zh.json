@@ -1,4 +1,8 @@
 {
+	"notifications.pushPrompt.title": "及时接收重要通知",
+	"notifications.pushPrompt.description": "开启浏览器通知，在流量耗尽或账户到期前及时收到提醒，不错过重要通知。",
+	"notifications.pushPrompt.enable": "前往通知",
+	"notifications.pushPrompt.dismiss": "不再提示",
 	"notifications.inbox.senderSystem": "系统",
 	"notifications.send.deleteTitle": "删除已发送通知",
 	"notifications.send.deleteConfirm": "此消息将为您和所有接收者永久删除。",

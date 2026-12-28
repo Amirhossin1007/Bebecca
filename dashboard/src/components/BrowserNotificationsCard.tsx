@@ -1,8 +1,10 @@
 import { Button } from "components/ui/button";
 import { toast } from "components/ui/sonner";
+import { cn } from "lib/cn";
 import { BellRing, Download } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import {
 	currentPermission,
 	disablePush,
@@ -30,6 +32,27 @@ export const BrowserNotificationsCard = () => {
 	const [subscribed, setSubscribed] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [installable, setInstallable] = useState(Boolean(getInstallPrompt()));
+	const [searchParams, setSearchParams] = useSearchParams();
+	const cardRef = useRef<HTMLDivElement>(null);
+	const [highlighted, setHighlighted] = useState(false);
+
+	useEffect(() => {
+		if (searchParams.get("highlight") !== "push") return;
+		setHighlighted(true);
+		cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+		const timer = window.setTimeout(() => {
+			setHighlighted(false);
+			setSearchParams(
+				(prev) => {
+					const next = new URLSearchParams(prev);
+					next.delete("highlight");
+					return next;
+				},
+				{ replace: true },
+			);
+		}, 6000);
+		return () => window.clearTimeout(timer);
+	}, [searchParams, setSearchParams]);
 
 	useEffect(
 		() =>
@@ -111,7 +134,13 @@ export const BrowserNotificationsCard = () => {
 
 	return (
 		<div
-			className="flex flex-col gap-2.5 rounded-[16px] border border-panel-border! bg-panel-surface p-4 text-panel-text"
+			ref={cardRef}
+			className={cn(
+				"flex flex-col gap-2.5 rounded-[16px] border bg-panel-surface p-4 text-panel-text transition-[border-color,box-shadow] duration-200",
+				highlighted
+					? "border-panel-accent! ring-2 ring-panel-accent/40 shadow-[0_0_0_4px_rgba(59,129,246,0.12)]"
+					: "border-panel-border!",
+			)}
 			data-testid="browser-notifications"
 		>
 			<div className="flex flex-row flex-wrap items-center justify-between gap-2.5">
@@ -140,8 +169,16 @@ export const BrowserNotificationsCard = () => {
 							size="sm"
 							variant={subscribed ? "outline" : "default"}
 							loading={busy}
-							onClick={toggle}
-							className="h-8 rounded-[10px] text-xs font-semibold"
+							onClick={() => {
+								setHighlighted(false);
+								void toggle();
+							}}
+							className={cn(
+								"h-8 rounded-[10px] text-xs font-semibold max-md:min-h-11",
+								highlighted && !subscribed
+									? "ring-2 ring-panel-accent ring-offset-2 ring-offset-panel-surface animate-pulse motion-reduce:animate-none"
+									: undefined,
+							)}
 						>
 							<BellRing className="size-3.5" />
 							<span>

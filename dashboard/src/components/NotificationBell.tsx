@@ -36,7 +36,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getNotifications, markNotificationsRead } from "service/notifications";
 import {
 	getBrowserSubscription,
@@ -68,15 +68,19 @@ const NotificationContext = createContext<NotificationContextValue | null>(
 	null,
 );
 
+const PUSH_PROMPT_DISMISSED_KEY = "rb-push-prompt-dismissed";
+
 export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	children,
 }) => {
 	const { t, i18n } = useTranslation();
 	const navigate = useNavigate();
+	const location = useLocation();
 	const queryClient = useQueryClient();
 	const { isOpen, onOpen, onClose } = useDisclosure();
 	const [incomingNotification, setIncomingNotification] =
 		useState<NotificationItem | null>(null);
+	const [showPushPrompt, setShowPushPrompt] = useState(false);
 	const previousItemsRef = useRef<number[] | null>(null);
 	const initialFetchDone = useRef(false);
 
@@ -179,6 +183,43 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 			cancelled = true;
 		};
 	}, [pushLang]);
+
+	useEffect(() => {
+		if (!pushSupported()) return;
+		if (Notification.permission === "denied") return;
+		if (window.localStorage.getItem(PUSH_PROMPT_DISMISSED_KEY) === "1") return;
+		if (location.pathname.endsWith("/notifications")) {
+			setShowPushPrompt(false);
+			return;
+		}
+		let cancelled = false;
+		const timer = window.setTimeout(() => {
+			void (async () => {
+				try {
+					const existing = await getBrowserSubscription();
+					if (!cancelled && !existing) {
+						setShowPushPrompt(true);
+					}
+				} catch {
+					return;
+				}
+			})();
+		}, 1800);
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [location.pathname]);
+
+	const dismissPushPromptForever = useCallback(() => {
+		window.localStorage.setItem(PUSH_PROMPT_DISMISSED_KEY, "1");
+		setShowPushPrompt(false);
+	}, []);
+
+	const goToEnablePush = useCallback(() => {
+		setShowPushPrompt(false);
+		navigate("/notifications?highlight=push");
+	}, [navigate]);
 
 	const localizedIncoming = incomingNotification
 		? localizeSystemNotification(incomingNotification, t, i18n.language)
@@ -322,6 +363,63 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 															<span>{t("notifications.bell.viewAll")}</span>
 															<ArrowIcon className="size-3" />
 														</button>
+													</div>
+												</div>
+											</div>
+										</div>
+									</motion.div>
+								</div>
+							) : null}
+						</AnimatePresence>,
+						document.body,
+					)
+				: null}
+			{typeof document !== "undefined"
+				? createPortal(
+						<AnimatePresence>
+							{showPushPrompt &&
+							!incomingNotification &&
+							!location.pathname.endsWith("/notifications") ? (
+								<div className="pointer-events-auto fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10008] w-full max-w-[min(360px,calc(100vw-28px))] min-[769px]:bottom-4">
+									<motion.div
+										initial={{ opacity: 0, y: 12, scale: 0.97 }}
+										animate={{ opacity: 1, y: 0, scale: 1 }}
+										exit={{ opacity: 0, y: 8, scale: 0.97 }}
+										transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+									>
+										<div
+											dir={isRTL ? "rtl" : "ltr"}
+											className="rounded-[18px] border border-panel-border-strong! bg-panel-surface p-4 text-panel-text shadow-[0_20px_52px_-12px_rgba(0,0,0,0.42)]"
+										>
+											<div className="flex items-start gap-3">
+												<div className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-panel-accent/14 text-panel-accent">
+													<Bell className="size-4" strokeWidth={1.75} />
+												</div>
+												<div className="min-w-0 flex-1">
+													<p className="text-[13.5px] font-bold tracking-[-0.01em] text-panel-text">
+														{t("notifications.pushPrompt.title")}
+													</p>
+													<p className="mt-1 text-[12px] leading-relaxed text-panel-text-secondary">
+														{t("notifications.pushPrompt.description")}
+													</p>
+													<div className="mt-3 flex flex-wrap items-center gap-2">
+														<Button
+															type="button"
+															size="sm"
+															onClick={goToEnablePush}
+															className="h-8 rounded-[10px] px-3 text-xs font-semibold max-md:min-h-11"
+														>
+															{t("notifications.pushPrompt.enable")}
+														</Button>
+														<Button
+															type="button"
+															variant="ghost"
+															size="sm"
+															onClick={dismissPushPromptForever}
+															className="h-8 rounded-[10px] px-2.5 text-xs font-medium text-panel-text-muted min-[769px]:hover:text-panel-text max-md:min-h-11"
+														>
+															{t("notifications.pushPrompt.dismiss")}
+														</Button>
 													</div>
 												</div>
 											</div>

@@ -1,4 +1,8 @@
 {
+	"notifications.pushPrompt.title": "Не пропускайте важные уведомления",
+	"notifications.pushPrompt.description": "Включите уведомления браузера, чтобы заранее узнавать об окончании трафика или срока действия аккаунта.",
+	"notifications.pushPrompt.enable": "К уведомлениям",
+	"notifications.pushPrompt.dismiss": "Больше не показывать",
 	"notifications.inbox.senderSystem": "Система",
 	"notifications.send.deleteTitle": "Удалить отправленное уведомление",
 	"notifications.send.deleteConfirm": "Это сообщение будет навсегда удалено у вас и у всех получателей.",
