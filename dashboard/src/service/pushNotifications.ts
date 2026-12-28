@@ -17,7 +17,8 @@ export const isIosDevice = () =>
 export const isStandalone = () =>
 	typeof window !== "undefined" &&
 	((window.matchMedia?.("(display-mode: standalone)").matches ?? false) ||
-		(window.navigator as Navigator & { standalone?: boolean }).standalone === true);
+		(window.navigator as Navigator & { standalone?: boolean }).standalone ===
+			true);
 
 export const currentPermission = (): PushPermission =>
 	pushSupported() ? Notification.permission : "unsupported";
@@ -28,10 +29,16 @@ const keyBytes = (value: string) => {
 	return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 };
 
-const sameKey = (current: ArrayBuffer | null | undefined, wanted: Uint8Array) => {
+const sameKey = (
+	current: ArrayBuffer | null | undefined,
+	wanted: Uint8Array,
+) => {
 	if (!current) return false;
 	const bytes = new Uint8Array(current);
-	return bytes.length === wanted.length && bytes.every((value, index) => value === wanted[index]);
+	return (
+		bytes.length === wanted.length &&
+		bytes.every((value, index) => value === wanted[index])
+	);
 };
 
 const registerWorker = async () => {
@@ -40,45 +47,53 @@ const registerWorker = async () => {
 	return navigator.serviceWorker.ready;
 };
 
-const subscriptionPayload = (subscription: PushSubscription) => {
+const subscriptionPayload = (subscription: PushSubscription, lang?: string) => {
 	const json = subscription.toJSON();
 	return {
 		endpoint: json.endpoint,
 		keys: json.keys,
 		page_url: dashboardPath("/notifications"),
+		lang: lang || "en",
 	};
 };
 
-const sendSubscription = (subscription: PushSubscription) =>
+const sendSubscription = (subscription: PushSubscription, lang?: string) =>
 	apiFetch("/notifications/push/subscribe", {
 		method: "POST",
-		body: JSON.stringify(subscriptionPayload(subscription)),
+		body: JSON.stringify(subscriptionPayload(subscription, lang)),
 	});
 
 export const getBrowserSubscription = async () => {
 	if (!pushSupported()) return null;
-	const registration = await navigator.serviceWorker.getRegistration(dashboardPath("/"));
+	const registration = await navigator.serviceWorker.getRegistration(
+		dashboardPath("/"),
+	);
 	return registration ? registration.pushManager.getSubscription() : null;
 };
 
-export const syncPushSubscription = async () => {
+export const syncPushSubscription = async (lang?: string) => {
 	if (!pushSupported() || Notification.permission !== "granted") return false;
 	const registration = await registerWorker();
 	const subscription = await registration.pushManager.getSubscription();
 	if (!subscription) return false;
-	await sendSubscription(subscription);
+	await sendSubscription(subscription, lang);
 	return true;
 };
 
-export const enablePush = async () => {
+export const enablePush = async (lang?: string) => {
 	if (!pushSupported()) throw new Error("unsupported");
 	const permission = await Notification.requestPermission();
 	if (permission !== "granted") return false;
 	const registration = await registerWorker();
-	const config = await apiFetch<{ public_key: string }>("/notifications/push/config");
+	const config = await apiFetch<{ public_key: string }>(
+		"/notifications/push/config",
+	);
 	const wanted = keyBytes(config.public_key);
 	let subscription = await registration.pushManager.getSubscription();
-	if (subscription && !sameKey(subscription.options.applicationServerKey, wanted)) {
+	if (
+		subscription &&
+		!sameKey(subscription.options.applicationServerKey, wanted)
+	) {
 		await subscription.unsubscribe();
 		subscription = null;
 	}
@@ -88,7 +103,7 @@ export const enablePush = async () => {
 			applicationServerKey: wanted as BufferSource,
 		});
 	}
-	await sendSubscription(subscription);
+	await sendSubscription(subscription, lang);
 	return true;
 };
 

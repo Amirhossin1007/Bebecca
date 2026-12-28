@@ -53,6 +53,7 @@ type PushSubscription struct {
 	Auth      string
 	UserAgent string
 	PageURL   string
+	Lang      string
 }
 
 type PushDevices struct {
@@ -83,6 +84,8 @@ type pushJob struct {
 	title      string
 	body       string
 	id         int64
+	lang       string
+	dir        string
 }
 
 func ValidPushEndpoint(raw string) bool {
@@ -223,17 +226,18 @@ func (s Service) SubscribePush(ctx context.Context, in PushSubscription) error {
 		agent = agent[:255]
 	}
 	hash := pushEndpointHash(in.Endpoint)
+	lang := normalizeNotificationLang(in.Lang)
 	now := s.clock().Unix()
-	res, err := s.db.ExecContext(ctx, `UPDATE admin_push_subscriptions SET admin_id = ?, p256dh = ?, auth = ?, user_agent = ?, page_url = ?, updated_at = ? WHERE endpoint_hash = ?`,
-		in.AdminID, in.P256dh, in.Auth, agent, cleanPageURL(in.PageURL), now, hash)
+	res, err := s.db.ExecContext(ctx, `UPDATE admin_push_subscriptions SET admin_id = ?, p256dh = ?, auth = ?, user_agent = ?, page_url = ?, lang = ?, updated_at = ? WHERE endpoint_hash = ?`,
+		in.AdminID, in.P256dh, in.Auth, agent, cleanPageURL(in.PageURL), lang, now, hash)
 	if err != nil {
 		return err
 	}
 	if affected, _ := res.RowsAffected(); affected > 0 {
 		return nil
 	}
-	if _, err := s.db.ExecContext(ctx, `INSERT INTO admin_push_subscriptions (admin_id, endpoint_hash, endpoint, p256dh, auth, user_agent, page_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		in.AdminID, hash, in.Endpoint, in.P256dh, in.Auth, agent, cleanPageURL(in.PageURL), now, now); err != nil {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO admin_push_subscriptions (admin_id, endpoint_hash, endpoint, p256dh, auth, user_agent, page_url, lang, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		in.AdminID, hash, in.Endpoint, in.P256dh, in.Auth, agent, cleanPageURL(in.PageURL), lang, now, now); err != nil {
 		return err
 	}
 	return s.trimPushDevices(ctx, in.AdminID)
@@ -358,7 +362,7 @@ func (s Service) deliverPush(ctx context.Context, jobs []pushJob) {
 		if err != nil {
 			continue
 		}
-		message := pushMessage{Title: job.title, Body: job.body, Tag: "n" + strconv.FormatInt(job.id, 10), Icon: pushIcon}
+		message := pushMessage{Title: job.title, Body: job.body, Tag: "n" + strconv.FormatInt(job.id, 10), Icon: pushIcon, Lang: job.lang, Dir: job.dir}
 		for _, target := range targets {
 			wg.Add(1)
 			slots <- struct{}{}

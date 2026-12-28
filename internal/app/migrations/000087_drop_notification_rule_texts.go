@@ -13,36 +13,32 @@ func init() {
 
 func up000087DropNotificationRuleTexts(ctx context.Context, tx *sql.Tx) error {
 	dialect := NormalizeDialect(activeDialect())
-	exists, err := HasTable(ctx, tx, dialect, "notification_rules")
+	hasRules, err := HasTable(ctx, tx, dialect, "notification_rules")
 	if err != nil {
 		return err
 	}
-	if !exists {
-		return nil
-	}
-	hasLang, err := HasColumn(ctx, tx, dialect, "notification_rules", "lang")
-	if err != nil {
-		return err
-	}
-	if !hasLang {
-		if err := addColumn(ctx, tx, dialect, "notification_rules", "lang", "TEXT NOT NULL DEFAULT ''", "VARCHAR(16) NOT NULL DEFAULT ''"); err != nil {
-			return err
+	if hasRules {
+		_, _ = tx.ExecContext(ctx, `DELETE FROM notification_rules WHERE rule_key = '_panel_lang'`)
+		for _, col := range []string{"title", "body", "lang"} {
+			if _, err := DropColumnIfExists(ctx, tx, dialect, "notification_rules", col); err != nil {
+				return err
+			}
 		}
 	}
-	hasTitle, err := HasColumn(ctx, tx, dialect, "notification_rules", "title")
+	hasPush, err := HasTable(ctx, tx, dialect, "admin_push_subscriptions")
 	if err != nil {
 		return err
 	}
-	if hasTitle {
-		if _, err := tx.ExecContext(ctx, `UPDATE notification_rules SET lang = title WHERE rule_key = '_panel_lang' AND (lang = '' OR lang IS NULL)`); err != nil {
+	if hasPush {
+		hasLang, err := HasColumn(ctx, tx, dialect, "admin_push_subscriptions", "lang")
+		if err != nil {
 			return err
 		}
-	}
-	if _, err := DropColumnIfExists(ctx, tx, dialect, "notification_rules", "title"); err != nil {
-		return err
-	}
-	if _, err := DropColumnIfExists(ctx, tx, dialect, "notification_rules", "body"); err != nil {
-		return err
+		if !hasLang {
+			if err := addColumn(ctx, tx, dialect, "admin_push_subscriptions", "lang", "TEXT NOT NULL DEFAULT 'en'", "VARCHAR(16) NOT NULL DEFAULT 'en'"); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

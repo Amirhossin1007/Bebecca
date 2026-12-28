@@ -15,6 +15,7 @@ import { Textarea } from "components/ui/textarea";
 import useGetUser from "hooks/useGetUser";
 import { cn } from "lib/cn";
 import {
+	Bell,
 	Check,
 	CheckCheck,
 	MailOpen,
@@ -42,6 +43,13 @@ import type { NotificationRule } from "types/Notification";
 
 const INBOX_PAGE_SIZE = 50;
 
+const SYSTEM_RULE_KEYS = new Set([
+	"admin_traffic",
+	"admin_expiry",
+	"admin_users_limit",
+	"node_offline",
+]);
+
 const formatTime = (unix: number, isFa: boolean) => {
 	const date = new Date(unix * 1000);
 	const formatter = new Intl.DateTimeFormat(
@@ -65,6 +73,11 @@ const InboxPanel = () => {
 	const queryClient = useQueryClient();
 	const [filter, setFilter] = useState<"all" | "unread">("all");
 	const [offset, setOffset] = useState(0);
+	const [selected, setSelected] = useState<number[]>([]);
+	const [pendingDelete, setPendingDelete] = useState<number[] | "all" | null>(
+		null,
+	);
+
 	const inbox = useQuery({
 		queryKey: ["notifications", "inbox", filter, offset],
 		queryFn: () =>
@@ -74,18 +87,17 @@ const InboxPanel = () => {
 				unread_only: filter === "unread" ? true : undefined,
 			}),
 	});
-	const [selected, setSelected] = useState<number[]>([]);
-	const [pendingDelete, setPendingDelete] = useState<number[] | "all" | null>(
-		null,
-	);
+
 	const refresh = () => {
 		setSelected([]);
 		return queryClient.invalidateQueries({ queryKey: ["notifications"] });
 	};
+
 	const onMarkError = (error: unknown) =>
 		toast.error(
 			getAPIErrorMessage(error) ?? t("notifications.inbox.markFailed"),
 		);
+
 	const markAll = useMutation({
 		mutationFn: () => markNotificationsRead({ all: true }),
 		onSuccess: refresh,
@@ -115,10 +127,13 @@ const InboxPanel = () => {
 				getAPIErrorMessage(error) ?? t("notifications.inbox.deleteFailed"),
 			),
 	});
+
 	const items = inbox.data?.items ?? [];
 	const total = inbox.data?.total ?? 0;
+	const unread = inbox.data?.unread ?? 0;
 	const hasPrev = offset > 0;
 	const hasNext = offset + INBOX_PAGE_SIZE < total;
+
 	const toggle = (id: number) =>
 		setSelected((current) =>
 			current.includes(id)
@@ -129,7 +144,8 @@ const InboxPanel = () => {
 	return (
 		<div className="flex flex-col gap-4">
 			<BrowserNotificationsCard />
-			<div className="flex flex-row flex-wrap items-center justify-between gap-2 rounded-[14px] border border-panel-border/80! bg-panel-surface px-4 py-2.5">
+
+			<div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[16px] border border-panel-border/80! bg-panel-surface px-4 py-2.5">
 				<div className="flex flex-wrap items-center gap-3">
 					<Checkbox
 						disabled={items.length === 0}
@@ -145,7 +161,7 @@ const InboxPanel = () => {
 						}
 						aria-label={t("selectAll")}
 					/>
-					<div className="flex items-center rounded-[10px] border border-panel-border! bg-panel-elevated/50 p-0.5">
+					<div className="flex items-center rounded-[12px] border border-panel-border/80! bg-panel-elevated/55 p-0.5">
 						<button
 							type="button"
 							onClick={() => {
@@ -154,7 +170,7 @@ const InboxPanel = () => {
 								setSelected([]);
 							}}
 							className={cn(
-								"rounded-[8px] px-2.5 py-1 text-xs font-semibold transition-colors max-md:min-h-11",
+								"rounded-[10px] px-3 py-1 text-xs font-semibold transition-colors max-md:min-h-11",
 								filter === "all"
 									? "bg-panel-surface text-panel-text shadow-xs"
 									: "text-panel-text-muted min-[769px]:hover:text-panel-text",
@@ -170,7 +186,7 @@ const InboxPanel = () => {
 								setSelected([]);
 							}}
 							className={cn(
-								"rounded-[8px] px-2.5 py-1 text-xs font-semibold transition-colors max-md:min-h-11",
+								"rounded-[10px] px-3 py-1 text-xs font-semibold transition-colors max-md:min-h-11",
 								filter === "unread"
 									? "bg-panel-surface text-panel-text shadow-xs"
 									: "text-panel-text-muted min-[769px]:hover:text-panel-text",
@@ -179,21 +195,19 @@ const InboxPanel = () => {
 							{t("notifications.inbox.filterUnread")}
 						</button>
 					</div>
-					<p className="text-[13px] font-medium text-panel-text-secondary">
-						{t("notifications.inbox.summary", {
-							unread: inbox.data?.unread ?? 0,
-							total,
-						})}
+					<p className="text-[12.5px] font-medium text-panel-text-secondary rb-tabular tabular-nums">
+						{t("notifications.inbox.summary", { unread, total })}
 					</p>
 				</div>
+
 				<div className="flex flex-wrap items-center gap-2">
 					<Button
-						disabled={!inbox.data?.unread}
+						disabled={!unread}
 						onClick={() => markAll.mutate()}
 						variant="outline"
 						size="sm"
 						loading={markAll.isPending}
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
+						className="h-8 rounded-[12px] border-panel-border/80! text-xs font-semibold max-md:min-h-11"
 					>
 						<CheckCheck className="size-3.5 text-panel-accent" />
 						<span>{t("notifications.inbox.markAllRead")}</span>
@@ -203,101 +217,111 @@ const InboxPanel = () => {
 						onClick={() => setPendingDelete("all")}
 						variant="outline"
 						size="sm"
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold text-panel-danger max-md:min-h-11"
+						className="h-8 rounded-[12px] border-panel-border/80! text-xs font-semibold text-panel-danger min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11"
 					>
 						<Trash2 className="size-3.5" />
 						<span>{t("notifications.inbox.deleteAll")}</span>
 					</Button>
 				</div>
 			</div>
-			{items.length === 0 && (
-				<div className="flex flex-col items-center justify-center gap-2 rounded-[16px] border border-panel-border! bg-panel-surface px-6 py-10 text-center">
-					<span className="flex size-10 items-center justify-center rounded-[12px] bg-panel-elevated text-panel-text-muted">
+
+			{items.length === 0 ? (
+				<div className="flex flex-col items-center justify-center gap-2.5 rounded-[20px] border border-panel-border/80! bg-panel-surface px-6 py-12 text-center">
+					<span className="flex size-11 items-center justify-center rounded-[14px] bg-panel-elevated text-panel-text-muted">
 						<MailOpen className="size-5" strokeWidth={1.75} />
 					</span>
 					<p className="text-[13px] font-medium text-panel-text-muted">
 						{t("notifications.inbox.empty")}
 					</p>
 				</div>
-			)}
-			<div className="flex flex-col gap-2.5">
-				{items.map((item) => {
-					const isUnread = item.read_at === null;
-					return (
-						<div
-							key={item.id}
-							className={cn(
-								"rounded-[16px] border p-4 transition-colors",
-								isUnread
-									? "border-panel-border-strong! bg-panel-elevated/60"
-									: "border-panel-border! bg-panel-surface",
-							)}
-						>
-							<div className="mb-1.5 flex flex-row items-start justify-between gap-3">
-								<div className="flex min-w-0 flex-wrap items-center gap-2">
-									<Checkbox
-										checked={selected.includes(item.id)}
-										onCheckedChange={() => toggle(item.id)}
-										aria-label={item.title}
-									/>
-									{isUnread ? (
-										<span className="size-2 shrink-0 rounded-full bg-panel-accent" />
-									) : null}
-									<p className="text-[14px] font-bold text-panel-text">
-										{item.title}
-									</p>
-									{isUnread && (
-										<Badge className="rounded-full bg-panel-accent/14 text-panel-accent">
-											{t("notifications.inbox.unread")}
-										</Badge>
-									)}
+			) : (
+				<div className="flex flex-col gap-2.5">
+					{items.map((item) => {
+						const isUnread = item.read_at === null;
+						const displayTitle =
+							item.sender_username === "system" &&
+							SYSTEM_RULE_KEYS.has(item.kind)
+								? t(`notifications.rules.defaultTitle.${item.kind}`, {
+										defaultValue: item.title,
+									})
+								: item.title;
+						return (
+							<article
+								key={item.id}
+								className={cn(
+									"rounded-[16px] border p-4 transition-colors",
+									isUnread
+										? "border-panel-border-strong! bg-panel-elevated/55"
+										: "border-panel-border/80! bg-panel-surface",
+								)}
+							>
+								<div className="mb-1.5 flex items-start justify-between gap-3">
+									<div className="flex min-w-0 flex-wrap items-center gap-2">
+										<Checkbox
+											checked={selected.includes(item.id)}
+											onCheckedChange={() => toggle(item.id)}
+											aria-label={displayTitle}
+										/>
+										{isUnread ? (
+											<span className="size-2 shrink-0 rounded-full bg-panel-accent" />
+										) : null}
+										<h3 className="text-[14px] font-semibold tracking-[-0.01em] text-panel-text">
+											{displayTitle}
+										</h3>
+										{isUnread ? (
+											<Badge className="rounded-full bg-panel-accent/14 px-2 py-0.5 text-[11px] font-semibold text-panel-accent">
+												{t("notifications.inbox.unread")}
+											</Badge>
+										) : null}
+									</div>
+									<time
+										dir="ltr"
+										className="shrink-0 whitespace-nowrap text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+									>
+										{formatTime(item.created_at, isFa)}
+									</time>
 								</div>
-								<p
-									dir="ltr"
-									className="shrink-0 whitespace-nowrap text-[11px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
-								>
-									{formatTime(item.created_at, isFa)}
+								<p className="whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
+									{item.body}
 								</p>
-							</div>
-							<p className="whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
-								{item.body}
-							</p>
-							<div className="mt-3 flex flex-row flex-wrap items-center justify-between gap-2">
-								<p className="text-[11.5px] font-medium text-panel-text-muted">
-									{t("notifications.inbox.from", {
-										sender: item.sender_username,
-									})}
-								</p>
-								<div className="flex items-center gap-1">
-									{isUnread && (
+								<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-panel-border/50! pt-2.5">
+									<p className="text-[11.5px] font-medium text-panel-text-muted">
+										{t("notifications.inbox.from", {
+											sender: item.sender_username,
+										})}
+									</p>
+									<div className="flex items-center gap-1">
+										{isUnread ? (
+											<Button
+												onClick={() => markOne.mutate(item.id)}
+												variant="ghost"
+												size="xs"
+												loading={markOne.isPending}
+												className="h-8 rounded-[10px] px-2.5 text-[11.5px] font-semibold max-md:min-h-11"
+											>
+												<Check className="size-3.5 text-panel-accent" />
+												<span>{t("notifications.inbox.markRead")}</span>
+											</Button>
+										) : null}
 										<Button
-											onClick={() => markOne.mutate(item.id)}
+											onClick={() => setPendingDelete([item.id])}
 											variant="ghost"
 											size="xs"
-											loading={markOne.isPending}
-											className="h-8 rounded-[9px] px-2.5 text-[11.5px] font-semibold max-md:min-h-11"
+											aria-label={t("delete")}
+											className="h-8 rounded-[10px] px-2 text-panel-danger min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11 max-md:min-w-11"
 										>
-											<Check className="size-3.5 text-panel-accent" />
-											<span>{t("notifications.inbox.markRead")}</span>
+											<Trash2 className="size-3.5" />
 										</Button>
-									)}
-									<Button
-										onClick={() => setPendingDelete([item.id])}
-										variant="ghost"
-										size="xs"
-										aria-label={t("delete")}
-										className="h-8 rounded-[9px] px-2 text-panel-danger min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11 max-md:min-w-11"
-									>
-										<Trash2 className="size-3.5" />
-									</Button>
+									</div>
 								</div>
-							</div>
-						</div>
-					);
-				})}
-			</div>
-			{(hasPrev || hasNext) && (
-				<div className="flex items-center justify-between gap-2 rounded-[14px] border border-panel-border/80! bg-panel-surface px-4 py-2.5">
+							</article>
+						);
+					})}
+				</div>
+			)}
+
+			{hasPrev || hasNext ? (
+				<div className="flex items-center justify-between gap-2 rounded-[16px] border border-panel-border/80! bg-panel-surface px-4 py-2.5">
 					<Button
 						variant="outline"
 						size="sm"
@@ -306,13 +330,13 @@ const InboxPanel = () => {
 							setOffset((prev) => Math.max(0, prev - INBOX_PAGE_SIZE));
 							setSelected([]);
 						}}
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
+						className="h-8 rounded-[12px] border-panel-border/80! text-xs font-semibold max-md:min-h-11"
 					>
 						{t("notifications.pagination.prev")}
 					</Button>
 					<span
 						dir="ltr"
-						className="text-xs font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+						className="text-xs font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 					>
 						{offset + 1}-{Math.min(offset + items.length, total)} / {total}
 					</span>
@@ -324,12 +348,13 @@ const InboxPanel = () => {
 							setOffset((prev) => prev + INBOX_PAGE_SIZE);
 							setSelected([]);
 						}}
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
+						className="h-8 rounded-[12px] border-panel-border/80! text-xs font-semibold max-md:min-h-11"
 					>
 						{t("notifications.pagination.next")}
 					</Button>
 				</div>
-			)}
+			) : null}
+
 			<BulkActionBar
 				selectedCount={selected.length}
 				onClear={() => setSelected([])}
@@ -357,6 +382,7 @@ const InboxPanel = () => {
 					{t("delete")}
 				</Button>
 			</BulkActionBar>
+
 			<ConfirmDialog
 				open={pendingDelete !== null}
 				onClose={() => setPendingDelete(null)}
@@ -384,14 +410,6 @@ const SendPanel = () => {
 	const { t, i18n } = useTranslation();
 	const isFa = i18n.language.toLowerCase().startsWith("fa");
 	const queryClient = useQueryClient();
-	const recipients = useQuery({
-		queryKey: ["notifications", "recipients"],
-		queryFn: () => getNotificationRecipients(),
-	});
-	const sent = useQuery({
-		queryKey: ["notifications", "sent"],
-		queryFn: () => getSentNotifications(),
-	});
 	const [title, setTitle] = useState("");
 	const [body, setBody] = useState("");
 	const [audience, setAudience] = useState<"all" | "selected">("all");
@@ -400,19 +418,17 @@ const SendPanel = () => {
 	const [pendingDeleteSentId, setPendingDeleteSentId] = useState<number | null>(
 		null,
 	);
-	const deleteSentMutation = useMutation({
-		mutationFn: deleteSentNotification,
-		onSuccess: () => {
-			setPendingDeleteSentId(null);
-			queryClient.invalidateQueries({ queryKey: ["notifications"] });
-		},
-		onError: (error) => {
-			toast.error(
-				getAPIErrorMessage(error) ?? t("notifications.send.deleteFailed"),
-			);
-		},
+
+	const recipients = useQuery({
+		queryKey: ["notifications", "recipients"],
+		queryFn: () => getNotificationRecipients(),
 	});
-	const mutation = useMutation({
+	const sent = useQuery({
+		queryKey: ["notifications", "sent"],
+		queryFn: () => getSentNotifications(),
+	});
+
+	const sendMutation = useMutation({
 		mutationFn: sendNotification,
 		onSuccess: (result) => {
 			toast.success(t("notifications.send.sent", { count: result.recipients }));
@@ -427,6 +443,19 @@ const SendPanel = () => {
 		},
 	});
 
+	const deleteSentMutation = useMutation({
+		mutationFn: deleteSentNotification,
+		onSuccess: () => {
+			setPendingDeleteSentId(null);
+			queryClient.invalidateQueries({ queryKey: ["notifications"] });
+		},
+		onError: (error) => {
+			toast.error(
+				getAPIErrorMessage(error) ?? t("notifications.send.deleteFailed"),
+			);
+		},
+	});
+
 	const filteredRecipients = useMemo(() => {
 		const list = recipients.data?.items ?? [];
 		const q = adminSearch.trim().toLowerCase();
@@ -438,22 +467,23 @@ const SendPanel = () => {
 		);
 	}, [recipients.data?.items, adminSearch]);
 
-	const toggle = (id: number) => {
+	const toggle = (id: number) =>
 		setSelected((current) =>
 			current.includes(id)
 				? current.filter((item) => item !== id)
 				: [...current, id],
 		);
-	};
 
 	const selectFiltered = () => {
 		const ids = filteredRecipients.map((admin) => admin.id);
 		setSelected((current) => Array.from(new Set([...current, ...ids])));
 	};
 
+	const sentItems = sent.data?.items ?? [];
+
 	return (
 		<div className="flex flex-col gap-6">
-			<div className="flex flex-col gap-4 max-w-[42rem]">
+			<section className="flex max-w-[44rem] flex-col gap-4 rounded-[20px] border border-panel-border/80! bg-panel-surface p-5">
 				<Field>
 					<FieldLabel>{t("notifications.send.title")}</FieldLabel>
 					<Input value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -472,20 +502,21 @@ const SendPanel = () => {
 						value={audience}
 						onValueChange={(value) => setAudience(value as "all" | "selected")}
 					>
-						<div className="flex flex-row gap-6">
-							<label className="flex cursor-pointer items-center gap-2 text-sm">
+						<div className="flex flex-wrap gap-6">
+							<label className="flex cursor-pointer items-center gap-2 text-sm text-panel-text max-md:min-h-11">
 								<RadioGroupItem value="all" />
 								<span>{t("notifications.send.audienceAll")}</span>
 							</label>
-							<label className="flex cursor-pointer items-center gap-2 text-sm">
+							<label className="flex cursor-pointer items-center gap-2 text-sm text-panel-text max-md:min-h-11">
 								<RadioGroupItem value="selected" />
 								<span>{t("notifications.send.audienceSelected")}</span>
 							</label>
 						</div>
 					</RadioGroup>
 				</Field>
-				{audience === "selected" && (
-					<div className="flex flex-col gap-2.5 rounded-[14px] border border-panel-border! bg-panel-surface p-3">
+
+				{audience === "selected" ? (
+					<div className="flex flex-col gap-2.5 rounded-[14px] border border-panel-border/80! bg-panel-elevated/35 p-3">
 						<div className="flex flex-wrap items-center gap-2">
 							<div className="relative min-w-[180px] flex-1">
 								<Search className="pointer-events-none absolute top-1/2 start-3 size-3.5 -translate-y-1/2 text-panel-text-muted" />
@@ -502,46 +533,45 @@ const SendPanel = () => {
 								size="sm"
 								disabled={filteredRecipients.length === 0}
 								onClick={selectFiltered}
-								className="h-9 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
+								className="h-9 rounded-[12px] border-panel-border/80! text-xs font-semibold max-md:min-h-11"
 							>
 								{t("notifications.send.selectFiltered")}
 							</Button>
-							{selected.length > 0 && (
+							{selected.length > 0 ? (
 								<Button
 									type="button"
 									variant="ghost"
 									size="sm"
 									onClick={() => setSelected([])}
-									className="h-9 rounded-[10px] text-xs font-semibold max-md:min-h-11"
+									className="h-9 rounded-[12px] text-xs font-semibold max-md:min-h-11"
 								>
 									{t("clear")}
 								</Button>
-							)}
+							) : null}
 						</div>
-						<div className="flex max-h-[240px] flex-col gap-2 overflow-y-auto px-1">
+						<div className="flex max-h-[240px] flex-col gap-1.5 overflow-y-auto px-1">
 							{filteredRecipients.map((admin) => (
 								<label
 									key={admin.id}
-									className="flex cursor-pointer items-center gap-2 text-sm text-panel-text"
+									className="flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-sm text-panel-text transition-colors min-[769px]:hover:bg-panel-elevated/70 max-md:min-h-11"
 								>
 									<Checkbox
 										checked={selected.includes(admin.id)}
 										onCheckedChange={() => toggle(admin.id)}
 									/>
-									<span>
-										{admin.username}
-										<span className="ms-2 text-[0.75rem] text-panel-text-muted">
-											{t(`admins.role.${admin.role}`, {
-												defaultValue: admin.role,
-											})}
-										</span>
+									<span className="truncate font-medium">{admin.username}</span>
+									<span className="ms-auto shrink-0 text-[11px] font-medium text-panel-text-muted">
+										{t(`admins.role.${admin.role}`, {
+											defaultValue: admin.role,
+										})}
 									</span>
 								</label>
 							))}
 						</div>
 					</div>
-				)}
-				<div className="flex flex-row items-center gap-2">
+				) : null}
+
+				<div>
 					<Button
 						disabled={
 							!title.trim() ||
@@ -549,70 +579,74 @@ const SendPanel = () => {
 							(audience === "selected" && selected.length === 0)
 						}
 						onClick={() =>
-							mutation.mutate({
+							sendMutation.mutate({
 								title,
 								body,
 								audience,
 								admin_ids: selected,
 							})
 						}
-						loading={mutation.isPending}
+						loading={sendMutation.isPending}
 						className="h-9 rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11"
 					>
 						<Send className="size-3.5" />
 						<span>{t("notifications.send.submit")}</span>
 					</Button>
 				</div>
-			</div>
-			<hr className="w-full border-0 border-b border-panel-border! opacity-60" />
-			<div className="flex flex-col gap-3">
-				<p className="text-[14px] font-bold text-panel-text">
+			</section>
+
+			<section className="flex flex-col gap-3">
+				<h2 className="text-[14px] font-bold tracking-[-0.01em] text-panel-text">
 					{t("notifications.send.history")}
-				</p>
-				{(sent.data?.items ?? []).length === 0 && (
-					<p className="text-[13px] text-panel-text-muted">
+				</h2>
+				{sentItems.length === 0 ? (
+					<div className="rounded-[16px] border border-panel-border/80! bg-panel-surface px-5 py-8 text-center text-[13px] text-panel-text-muted">
 						{t("notifications.send.historyEmpty")}
-					</p>
-				)}
-				{(sent.data?.items ?? []).map((item) => (
-					<div
-						key={item.id}
-						className="rounded-[16px] border border-panel-border! bg-panel-surface p-3.5"
-					>
-						<div className="flex flex-row items-center justify-between gap-2">
-							<p className="text-[13px] font-bold text-panel-text">
-								{item.title}
-							</p>
-							<p
-								dir="ltr"
-								className="shrink-0 text-[11px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
-							>
-								{formatTime(item.created_at, isFa)}
-							</p>
-						</div>
-						<p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
-							{item.body}
-						</p>
-						<div className="mt-2 flex items-center justify-between gap-2">
-							<p className="text-[11.5px] font-medium text-panel-text-muted">
-								{t("notifications.send.readCount", {
-									read: item.read,
-									total: item.recipients,
-								})}
-							</p>
-							<Button
-								onClick={() => setPendingDeleteSentId(item.id)}
-								variant="ghost"
-								size="xs"
-								aria-label={t("delete")}
-								className="h-8 rounded-[9px] px-2 text-panel-danger min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11 max-md:min-w-11"
-							>
-								<Trash2 className="size-3.5" />
-							</Button>
-						</div>
 					</div>
-				))}
-			</div>
+				) : (
+					<div className="flex flex-col gap-2.5">
+						{sentItems.map((item) => (
+							<article
+								key={item.id}
+								className="rounded-[16px] border border-panel-border/80! bg-panel-surface p-4"
+							>
+								<div className="flex items-start justify-between gap-2">
+									<h3 className="text-[13.5px] font-semibold text-panel-text">
+										{item.title}
+									</h3>
+									<time
+										dir="ltr"
+										className="shrink-0 whitespace-nowrap text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+									>
+										{formatTime(item.created_at, isFa)}
+									</time>
+								</div>
+								<p className="mt-1.5 whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
+									{item.body}
+								</p>
+								<div className="mt-3 flex items-center justify-between gap-2 border-t border-panel-border/50! pt-2.5">
+									<p className="text-[11.5px] font-medium text-panel-text-muted rb-tabular tabular-nums">
+										{t("notifications.send.readCount", {
+											read: item.read,
+											total: item.recipients,
+										})}
+									</p>
+									<Button
+										onClick={() => setPendingDeleteSentId(item.id)}
+										variant="ghost"
+										size="xs"
+										aria-label={t("delete")}
+										className="h-8 rounded-[10px] px-2 text-panel-danger min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11 max-md:min-w-11"
+									>
+										<Trash2 className="size-3.5" />
+									</Button>
+								</div>
+							</article>
+						))}
+					</div>
+				)}
+			</section>
+
 			<ConfirmDialog
 				open={pendingDeleteSentId !== null}
 				onClose={() => setPendingDeleteSentId(null)}
@@ -633,7 +667,6 @@ const SendPanel = () => {
 
 const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 	const { t } = useTranslation();
-
 	const queryClient = useQueryClient();
 	const [enabled, setEnabled] = useState(rule.enabled);
 	const [threshold, setThreshold] = useState(String(rule.threshold));
@@ -689,17 +722,31 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 	};
 
 	return (
-		<div className="rounded-[16px] border border-panel-border! bg-panel-surface p-4">
-			<div className="mb-3 flex flex-row items-center justify-between gap-2">
-				<p className="text-[14px] font-bold text-panel-text">
-					{t(`notifications.rules.name.${rule.key}`)}
-				</p>
-				<div className="flex flex-row items-center gap-2">
-					<p className="text-[13px] font-medium text-panel-text-secondary">
+		<article className="flex flex-col gap-3.5 rounded-[16px] border border-panel-border/80! bg-panel-surface p-4">
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div className="flex min-w-0 items-center gap-2.5">
+					<span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-elevated text-panel-text-secondary">
+						<Bell className="size-4" strokeWidth={1.75} />
+					</span>
+					<div className="min-w-0">
+						<h3 className="text-[14px] font-semibold tracking-[-0.01em] text-panel-text">
+							{t(`notifications.rules.name.${rule.key}`)}
+						</h3>
+						<p className="text-[11.5px] text-panel-text-muted">
+							{t(
+								rule.recipients === "admin"
+									? "notifications.rules.recipientsAdmin"
+									: "notifications.rules.recipientsOperators",
+							)}
+						</p>
+					</div>
+				</div>
+				<div className="flex items-center gap-2">
+					<span className="text-[12.5px] font-medium text-panel-text-secondary">
 						{rule.mandatory
 							? t("notifications.rules.mandatory")
 							: t("notifications.rules.enabled")}
-					</p>
+					</span>
 					<Switch
 						checked={rule.mandatory ? true : enabled}
 						disabled={rule.mandatory}
@@ -707,79 +754,68 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 					/>
 				</div>
 			</div>
-			<div className="flex flex-col gap-3">
-				{rule.unit !== "none" && (
-					<Field className="max-w-[200px]">
-						<FieldLabel>
-							{t("notifications.rules.threshold")} (
-							{rule.unit === "percent"
-								? t("notifications.rules.unitPercent")
-								: t("notifications.rules.unitDays")}
-							)
-						</FieldLabel>
-						<Input
-							type="number"
-							min={1}
-							max={rule.unit === "percent" ? 100 : 365}
-							value={threshold}
-							onChange={(e) => setThreshold(e.target.value)}
-						/>
-					</Field>
-				)}
-				<p className="text-[11.5px] text-panel-text-muted">
-					{t(
-						rule.recipients === "admin"
-							? "notifications.rules.recipientsAdmin"
-							: "notifications.rules.recipientsOperators",
-					)}
-				</p>
-				<div className="flex flex-row items-center gap-2 pt-1">
-					<Button
-						onClick={submit}
-						size="sm"
-						loading={save.isPending}
-						className="h-8 rounded-[10px] text-xs font-semibold max-md:min-h-11"
-					>
-						{t("notifications.rules.save")}
-					</Button>
-					<Button
-						onClick={resetToDefaults}
-						variant="outline"
-						size="sm"
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
-					>
-						<RotateCcw className="size-3.5" />
-						<span>{t("notifications.rules.reset")}</span>
-					</Button>
-				</div>
+
+			{rule.unit !== "none" ? (
+				<Field className="max-w-[220px]">
+					<FieldLabel>
+						{t("notifications.rules.threshold")} (
+						{rule.unit === "percent"
+							? t("notifications.rules.unitPercent")
+							: t("notifications.rules.unitDays")}
+						)
+					</FieldLabel>
+					<Input
+						dir="ltr"
+						type="number"
+						min={1}
+						max={maxThreshold}
+						value={threshold}
+						onChange={(e) => setThreshold(e.target.value)}
+						className="h-9 rounded-[12px] rb-tabular tabular-nums"
+					/>
+				</Field>
+			) : null}
+
+			<div className="flex flex-wrap items-center gap-2 border-t border-panel-border/50! pt-3">
+				<Button
+					onClick={submit}
+					size="sm"
+					loading={save.isPending}
+					className="h-8 rounded-[12px] px-3.5 text-xs font-semibold max-md:min-h-11"
+				>
+					{t("notifications.rules.save")}
+				</Button>
+				<Button
+					onClick={resetToDefaults}
+					variant="outline"
+					size="sm"
+					className="h-8 rounded-[12px] border-panel-border/80! px-3 text-xs font-semibold max-md:min-h-11"
+				>
+					<RotateCcw className="size-3.5" />
+					<span>{t("notifications.rules.reset")}</span>
+				</Button>
 			</div>
-		</div>
+		</article>
 	);
 };
 
-const normalizePanelLang = (language: string) => {
-	const value = language.toLowerCase();
-	if (value.startsWith("fa")) return "fa";
-	if (value.startsWith("ru")) return "ru";
-	if (value.startsWith("zh")) return "zh";
-	return "en";
-};
-
 const RulesPanel = () => {
-	const { t, i18n } = useTranslation();
-	const lang = normalizePanelLang(i18n.language);
+	const { t } = useTranslation();
 	const rules = useQuery({
-		queryKey: ["notifications", "rules", lang],
-		queryFn: () => getNotificationRules(lang),
+		queryKey: ["notifications", "rules"],
+		queryFn: () => getNotificationRules(),
 	});
+
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-3.5">
 			<p className="text-[13px] text-panel-text-secondary">
 				{t("notifications.rules.description")}
 			</p>
-			{(rules.data?.items ?? []).map((rule) => (
-				<RuleEditor key={rule.key} rule={rule} />
-			))}
+			<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+				{(rules.data?.items ?? []).map((rule) => (
+					<RuleEditor key={rule.key} rule={rule} />
+				))}
+			</div>
 		</div>
 	);
 };
@@ -817,7 +853,7 @@ export default function NotificationsPage() {
 	}
 
 	return (
-		<div className="flex flex-col gap-5">
+		<div className="flex flex-col gap-4 pb-6 min-[769px]:pb-1">
 			<PageHeader
 				title={t("notifications.menu")}
 				description={t("notifications.description")}

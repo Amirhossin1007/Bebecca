@@ -10,6 +10,7 @@ import (
 type notificationPushRequest struct {
 	Endpoint string `json:"endpoint"`
 	PageURL  string `json:"page_url"`
+	Lang     string `json:"lang"`
 	Keys     struct {
 		P256dh string `json:"p256dh"`
 		Auth   string `json:"auth"`
@@ -59,6 +60,7 @@ func (s *Server) handleNotificationPushSubscribe(w http.ResponseWriter, r *http.
 		Auth:      req.Keys.Auth,
 		UserAgent: r.Header.Get("User-Agent"),
 		PageURL:   req.PageURL,
+		Lang:      req.Lang,
 	})
 	if err == notifications.ErrInvalidSubscription {
 		writeError(w, http.StatusBadRequest, "invalid push subscription")

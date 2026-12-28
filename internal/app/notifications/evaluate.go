@@ -180,13 +180,34 @@ func (s Service) applyCandidates(ctx context.Context, rule Rule, candidates []ca
 		jobs = nil
 		for _, c := range changes {
 			if c.active && rule.Enabled && len(c.recipients) > 0 {
-				title := renderTemplate(rule.Title, c.values)
-				body := renderTemplate(rule.Body, c.values)
-				id, err := s.createTx(ctx, tx, rule.Key, title, body, 0, SystemSender, c.recipients)
-				if err != nil {
-					return err
+				langs := s.adminLanguages(ctx, c.recipients)
+				grouped := map[string][]int64{}
+				for _, recipientID := range c.recipients {
+					lang := langs[recipientID]
+					if lang == "" {
+						lang = "en"
+					}
+					grouped[lang] = append(grouped[lang], recipientID)
 				}
-				jobs = append(jobs, pushJob{recipients: c.recipients, title: title, body: body, id: id})
+				for lang, groupIDs := range grouped {
+					tplTitle := rule.Title
+					tplBody := rule.Body
+					if tTitle, tBody, ok := localizedRuleDefaults(rule.Key, lang); ok {
+						tplTitle = tTitle
+						tplBody = tBody
+					}
+					title := renderTemplate(tplTitle, c.values)
+					body := renderTemplate(tplBody, c.values)
+					id, err := s.createTx(ctx, tx, rule.Key, title, body, 0, SystemSender, groupIDs)
+					if err != nil {
+						return err
+					}
+					dir := "ltr"
+					if lang == "fa" {
+						dir = "rtl"
+					}
+					jobs = append(jobs, pushJob{recipients: groupIDs, title: title, body: body, id: id, lang: lang, dir: dir})
+				}
 			}
 			if err := setRuleState(ctx, tx, rule.Key, c.subject, c.active, now); err != nil {
 				return err

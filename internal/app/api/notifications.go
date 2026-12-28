@@ -269,18 +269,7 @@ func (s *Server) handleNotificationRules(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusForbidden, "Only full access admins can manage notification rules.")
 		return
 	}
-	svc := s.notificationService()
-	if lang := strings.TrimSpace(r.URL.Query().Get("lang")); lang != "" {
-		_ = svc.SetPanelLanguage(r.Context(), lang)
-		rules, err := svc.ListRulesForLang(r.Context(), lang)
-		if err != nil {
-			writeNotificationError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"items": rules})
-		return
-	}
-	rules, err := svc.ListRules(r.Context())
+	rules, err := s.notificationService().ListRules(r.Context())
 	if err != nil {
 		writeNotificationError(w, err)
 		return

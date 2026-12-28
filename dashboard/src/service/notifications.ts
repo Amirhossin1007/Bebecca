@@ -72,15 +72,10 @@ export const getNotificationRecipients = async (): Promise<{
 	return apiFetch("/notifications/recipients");
 };
 
-export const getNotificationRules = async (
-	lang?: string,
-): Promise<{
+export const getNotificationRules = async (): Promise<{
 	items: NotificationRule[];
 }> => {
-	return apiFetch(
-		"/notifications/rules",
-		lang ? { query: { lang } } : undefined,
-	);
+	return apiFetch("/notifications/rules");
 };
 
 export const updateNotificationRule = async (
