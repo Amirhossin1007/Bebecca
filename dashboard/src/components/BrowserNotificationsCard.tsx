@@ -19,6 +19,8 @@ import {
 	subscribeInstallPrompt,
 } from "utils/dashboardBase";
 
+const PUSH_SYNC_SESSION_KEY = "rb-push-synced-endpoint";
+
 export const BrowserNotificationsCard = () => {
 	const { t } = useTranslation();
 	const [permission, setPermission] = useState(currentPermission());
@@ -26,21 +28,35 @@ export const BrowserNotificationsCard = () => {
 	const [busy, setBusy] = useState(false);
 	const [installable, setInstallable] = useState(Boolean(getInstallPrompt()));
 
-	useEffect(() => subscribeInstallPrompt(() => setInstallable(Boolean(getInstallPrompt()))), []);
+	useEffect(
+		() =>
+			subscribeInstallPrompt(() => setInstallable(Boolean(getInstallPrompt()))),
+		[],
+	);
 
-	const refresh = useCallback(async () => {
+	const refresh = useCallback(async (forceSync = false) => {
 		setPermission(currentPermission());
 		if (!pushSupported()) return;
 		try {
-			if (Notification.permission === "granted") await syncPushSubscription();
-			setSubscribed(Boolean(await getBrowserSubscription()));
+			const existing = await getBrowserSubscription();
+			if (Notification.permission === "granted" && existing) {
+				const synced = window.sessionStorage.getItem(PUSH_SYNC_SESSION_KEY);
+				if (forceSync || synced !== existing.endpoint) {
+					await syncPushSubscription();
+					window.sessionStorage.setItem(
+						PUSH_SYNC_SESSION_KEY,
+						existing.endpoint,
+					);
+				}
+			}
+			setSubscribed(Boolean(existing));
 		} catch {
 			setSubscribed(false);
 		}
 	}, []);
 
 	useEffect(() => {
-		void refresh();
+		void refresh(false);
 	}, [refresh]);
 
 	const toggle = async () => {
@@ -48,13 +64,23 @@ export const BrowserNotificationsCard = () => {
 		try {
 			if (subscribed) {
 				await disablePush();
+				window.sessionStorage.removeItem(PUSH_SYNC_SESSION_KEY);
 			} else {
-				await enablePush();
+				const enabled = await enablePush();
+				if (enabled) {
+					const current = await getBrowserSubscription();
+					if (current) {
+						window.sessionStorage.setItem(
+							PUSH_SYNC_SESSION_KEY,
+							current.endpoint,
+						);
+					}
+				}
 			}
 		} catch {
 			toast.error(t("notifications.push.failed"));
 		} finally {
-			await refresh();
+			await refresh(false);
 			setBusy(false);
 		}
 	};
@@ -70,7 +96,9 @@ export const BrowserNotificationsCard = () => {
 	const needsInstall = !supported && isIosDevice() && !isStandalone();
 	let status = t("notifications.push.description");
 	if (!supported) {
-		status = needsInstall ? t("notifications.push.iosInstall") : t("notifications.push.unsupported");
+		status = needsInstall
+			? t("notifications.push.iosInstall")
+			: t("notifications.push.unsupported");
 	} else if (permission === "denied") {
 		status = t("notifications.push.denied");
 	} else if (subscribed) {

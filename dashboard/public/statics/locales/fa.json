@@ -1,4 +1,12 @@
 {
+	"notifications.inbox.filterAll": "همه",
+	"notifications.inbox.filterUnread": "خوانده‌نشده",
+	"notifications.inbox.markFailed": "به‌روزرسانی وضعیت خوانده‌شدن انجام نشد.",
+	"notifications.send.searchRecipients": "جستجوی ادمین...",
+	"notifications.send.selectFiltered": "انتخاب موارد نمایش‌داده‌شده",
+	"notifications.rules.invalidThreshold": "یک عدد صحیح بین {{min}} تا {{max}} وارد کنید.",
+	"notifications.pagination.prev": "قبلی",
+	"notifications.pagination.next": "بعدی",
 	"usersTable.usageModal.rangeUsage": "مصرف بازه انتخابی",
 	"usersTable.usageModal.hourly": "ساعتی",
 	"usersTable.usageModal.daily": "روزانه",

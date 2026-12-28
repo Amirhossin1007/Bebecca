@@ -1,4 +1,12 @@
 {
+	"notifications.inbox.filterAll": "All",
+	"notifications.inbox.filterUnread": "Unread",
+	"notifications.inbox.markFailed": "Could not update read status.",
+	"notifications.send.searchRecipients": "Search admins...",
+	"notifications.send.selectFiltered": "Select all shown",
+	"notifications.rules.invalidThreshold": "Enter a whole number between {{min}} and {{max}}.",
+	"notifications.pagination.prev": "Previous",
+	"notifications.pagination.next": "Next",
 	"usersTable.usageModal.rangeUsage": "Selected range",
 	"usersTable.usageModal.hourly": "Hourly",
 	"usersTable.usageModal.daily": "Daily",

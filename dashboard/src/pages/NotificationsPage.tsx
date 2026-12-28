@@ -1,31 +1,36 @@
-import { Button } from "components/ui/button";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { BrowserNotificationsCard } from "components/BrowserNotificationsCard";
+import { ConfirmDialog } from "components/dialogs/ConfirmDialog";
+import { PageHeader, PageLoadingSkeleton, TabSystem } from "components/ui";
+import { BulkActionBar } from "components/ui/BulkActionBar";
 import { Badge } from "components/ui/badge";
+import { Button } from "components/ui/button";
+import { Checkbox } from "components/ui/checkbox";
 import { Field, FieldLabel } from "components/ui/field";
 import { Input } from "components/ui/input";
-import { Textarea } from "components/ui/textarea";
 import { RadioGroup, RadioGroupItem } from "components/ui/radio-group";
-import { Checkbox } from "components/ui/checkbox";
-import { Switch } from "components/ui/switch";
 import { toast } from "components/ui/sonner";
-import { Check, CheckCheck, MailOpen, RotateCcw, Send, Trash2 } from "lucide-react";
-import { BulkActionBar } from "components/ui/BulkActionBar";
-import { ConfirmDialog } from "components/dialogs/ConfirmDialog";
-
-
-import { cn } from "lib/cn";
-import dayjs from "dayjs";
-import { BrowserNotificationsCard } from "components/BrowserNotificationsCard";
-import { PageHeader, PageLoadingSkeleton, TabSystem } from "components/ui";
+import { Switch } from "components/ui/switch";
+import { Textarea } from "components/ui/textarea";
 import useGetUser from "hooks/useGetUser";
-import { useState } from "react";
+import { cn } from "lib/cn";
+import {
+	Check,
+	CheckCheck,
+	MailOpen,
+	RotateCcw,
+	Search,
+	Send,
+	Trash2,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getAPIErrorMessage } from "service/http";
 import {
+	deleteNotifications,
 	getNotificationRecipients,
 	getNotificationRules,
 	getNotifications,
-	deleteNotifications,
 	getSentNotifications,
 	markNotificationsRead,
 	sendNotification,
@@ -34,50 +39,149 @@ import {
 import { AdminRole } from "types/Admin";
 import type { NotificationRule } from "types/Notification";
 
-const formatTime = (unix: number) =>
-	dayjs.unix(unix).format("YYYY-MM-DD HH:mm");
+const INBOX_PAGE_SIZE = 50;
+
+const formatTime = (unix: number, isFa: boolean) => {
+	const date = new Date(unix * 1000);
+	const formatter = new Intl.DateTimeFormat(
+		isFa ? "fa-IR-u-ca-persian" : "en-US",
+		{
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false,
+			numberingSystem: "latn",
+		},
+	);
+	return formatter.format(date).replace(",", "");
+};
 
 const InboxPanel = () => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isFa = i18n.language.toLowerCase().startsWith("fa");
 	const queryClient = useQueryClient();
-	const inbox = useQuery({ queryKey: ["notifications", "inbox"], queryFn: () =>
-		getNotifications({ limit: 100 }) });
+	const [filter, setFilter] = useState<"all" | "unread">("all");
+	const [offset, setOffset] = useState(0);
+	const inbox = useQuery({
+		queryKey: ["notifications", "inbox", filter, offset],
+		queryFn: () =>
+			getNotifications({
+				limit: INBOX_PAGE_SIZE,
+				offset,
+				unread_only: filter === "unread" ? true : undefined,
+			}),
+	});
 	const [selected, setSelected] = useState<number[]>([]);
-	const [pendingDelete, setPendingDelete] = useState<number[] | "all" | null>(null);
+	const [pendingDelete, setPendingDelete] = useState<number[] | "all" | null>(
+		null,
+	);
 	const refresh = () => {
 		setSelected([]);
 		return queryClient.invalidateQueries({ queryKey: ["notifications"] });
 	};
-	const markAll = useMutation({ mutationFn: () => markNotificationsRead({ all: true }), onSuccess: refresh });
-	const markOne = useMutation({ mutationFn: (id: number) => markNotificationsRead({ ids: [id] }), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }), });
-	const markSelected = useMutation({ mutationFn: (ids: number[]) => markNotificationsRead({ ids }), onSuccess: refresh });
+	const onMarkError = (error: unknown) =>
+		toast.error(
+			getAPIErrorMessage(error) ?? t("notifications.inbox.markFailed"),
+		);
+	const markAll = useMutation({
+		mutationFn: () => markNotificationsRead({ all: true }),
+		onSuccess: refresh,
+		onError: onMarkError,
+	});
+	const markOne = useMutation({
+		mutationFn: (id: number) => markNotificationsRead({ ids: [id] }),
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+		onError: onMarkError,
+	});
+	const markSelected = useMutation({
+		mutationFn: (ids: number[]) => markNotificationsRead({ ids }),
+		onSuccess: refresh,
+		onError: onMarkError,
+	});
 	const remove = useMutation({
-		mutationFn: (target: number[] | "all") => deleteNotifications(target === "all" ? { all: true } : { ids: target }),
+		mutationFn: (target: number[] | "all") =>
+			deleteNotifications(target === "all" ? { all: true } : { ids: target }),
 		onSuccess: () => {
 			setPendingDelete(null);
+			setOffset(0);
 			return refresh();
 		},
-		onError: (error) => toast.error(getAPIErrorMessage(error) ?? t("notifications.inbox.deleteFailed")),
+		onError: (error) =>
+			toast.error(
+				getAPIErrorMessage(error) ?? t("notifications.inbox.deleteFailed"),
+			),
 	});
 	const items = inbox.data?.items ?? [];
+	const total = inbox.data?.total ?? 0;
+	const hasPrev = offset > 0;
+	const hasNext = offset + INBOX_PAGE_SIZE < total;
 	const toggle = (id: number) =>
-		setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+		setSelected((current) =>
+			current.includes(id)
+				? current.filter((item) => item !== id)
+				: [...current, id],
+		);
 
 	return (
 		<div className="flex flex-col gap-4">
 			<BrowserNotificationsCard />
 			<div className="flex flex-row flex-wrap items-center justify-between gap-2 rounded-[14px] border border-panel-border/80! bg-panel-surface px-4 py-2.5">
-				<div className="flex items-center gap-3">
+				<div className="flex flex-wrap items-center gap-3">
 					<Checkbox
 						disabled={items.length === 0}
-						checked={items.length > 0 && selected.length === items.length ? true : selected.length > 0 ? "indeterminate" : false}
-						onCheckedChange={(checked) => setSelected(checked === true ? items.map((item) => item.id) : [])}
+						checked={
+							items.length > 0 && selected.length === items.length
+								? true
+								: selected.length > 0
+									? "indeterminate"
+									: false
+						}
+						onCheckedChange={(checked) =>
+							setSelected(checked === true ? items.map((item) => item.id) : [])
+						}
 						aria-label={t("selectAll")}
 					/>
+					<div className="flex items-center rounded-[10px] border border-panel-border! bg-panel-elevated/50 p-0.5">
+						<button
+							type="button"
+							onClick={() => {
+								setFilter("all");
+								setOffset(0);
+								setSelected([]);
+							}}
+							className={cn(
+								"rounded-[8px] px-2.5 py-1 text-xs font-semibold transition-colors max-md:min-h-11",
+								filter === "all"
+									? "bg-panel-surface text-panel-text shadow-xs"
+									: "text-panel-text-muted min-[769px]:hover:text-panel-text",
+							)}
+						>
+							{t("notifications.inbox.filterAll")}
+						</button>
+						<button
+							type="button"
+							onClick={() => {
+								setFilter("unread");
+								setOffset(0);
+								setSelected([]);
+							}}
+							className={cn(
+								"rounded-[8px] px-2.5 py-1 text-xs font-semibold transition-colors max-md:min-h-11",
+								filter === "unread"
+									? "bg-panel-surface text-panel-text shadow-xs"
+									: "text-panel-text-muted min-[769px]:hover:text-panel-text",
+							)}
+						>
+							{t("notifications.inbox.filterUnread")}
+						</button>
+					</div>
 					<p className="text-[13px] font-medium text-panel-text-secondary">
 						{t("notifications.inbox.summary", {
 							unread: inbox.data?.unread ?? 0,
-							total: inbox.data?.total ?? 0,
+							total,
 						})}
 					</p>
 				</div>
@@ -88,17 +192,17 @@ const InboxPanel = () => {
 						variant="outline"
 						size="sm"
 						loading={markAll.isPending}
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold"
+						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
 					>
 						<CheckCheck className="size-3.5 text-panel-accent" />
 						<span>{t("notifications.inbox.markAllRead")}</span>
 					</Button>
 					<Button
-						disabled={!inbox.data?.total}
+						disabled={!total}
 						onClick={() => setPendingDelete("all")}
 						variant="outline"
 						size="sm"
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold text-panel-danger"
+						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold text-panel-danger max-md:min-h-11"
 					>
 						<Trash2 className="size-3.5" />
 						<span>{t("notifications.inbox.deleteAll")}</span>
@@ -142,7 +246,7 @@ const InboxPanel = () => {
 										{item.title}
 									</p>
 									{isUnread && (
-										<Badge className="rounded-full bg-panel-accent/14 text-panel-accent hover:bg-panel-accent/14">
+										<Badge className="rounded-full bg-panel-accent/14 text-panel-accent">
 											{t("notifications.inbox.unread")}
 										</Badge>
 									)}
@@ -151,37 +255,90 @@ const InboxPanel = () => {
 									dir="ltr"
 									className="shrink-0 whitespace-nowrap text-[11px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
 								>
-									{formatTime(item.created_at)}
+									{formatTime(item.created_at, isFa)}
 								</p>
 							</div>
 							<p className="whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
 								{item.body}
 							</p>
-							<div className="mt-3 flex flex-row items-center justify-between gap-2">
+							<div className="mt-3 flex flex-row flex-wrap items-center justify-between gap-2">
 								<p className="text-[11.5px] font-medium text-panel-text-muted">
 									{t("notifications.inbox.from", {
 										sender: item.sender_username,
 									})}
 								</p>
-								{isUnread && (
+								<div className="flex items-center gap-1">
+									{isUnread && (
+										<Button
+											onClick={() => markOne.mutate(item.id)}
+											variant="ghost"
+											size="xs"
+											loading={markOne.isPending}
+											className="h-8 rounded-[9px] px-2.5 text-[11.5px] font-semibold max-md:min-h-11"
+										>
+											<Check className="size-3.5 text-panel-accent" />
+											<span>{t("notifications.inbox.markRead")}</span>
+										</Button>
+									)}
 									<Button
-										onClick={() => markOne.mutate(item.id)}
+										onClick={() => setPendingDelete([item.id])}
 										variant="ghost"
 										size="xs"
-										className="h-7 rounded-[9px] px-2.5 text-[11.5px] font-semibold"
+										aria-label={t("delete")}
+										className="h-8 rounded-[9px] px-2 text-panel-danger min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11 max-md:min-w-11"
 									>
-										<Check className="size-3.5 text-panel-accent" />
-										<span>{t("notifications.inbox.markRead")}</span>
+										<Trash2 className="size-3.5" />
 									</Button>
-								)}
+								</div>
 							</div>
 						</div>
 					);
 				})}
 			</div>
-			<BulkActionBar selectedCount={selected.length} onClear={() => setSelected([])}>
+			{(hasPrev || hasNext) && (
+				<div className="flex items-center justify-between gap-2 rounded-[14px] border border-panel-border/80! bg-panel-surface px-4 py-2.5">
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={!hasPrev}
+						onClick={() => {
+							setOffset((prev) => Math.max(0, prev - INBOX_PAGE_SIZE));
+							setSelected([]);
+						}}
+						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
+					>
+						{t("notifications.pagination.prev")}
+					</Button>
+					<span
+						dir="ltr"
+						className="text-xs font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+					>
+						{offset + 1}-{Math.min(offset + items.length, total)} / {total}
+					</span>
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={!hasNext}
+						onClick={() => {
+							setOffset((prev) => prev + INBOX_PAGE_SIZE);
+							setSelected([]);
+						}}
+						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
+					>
+						{t("notifications.pagination.next")}
+					</Button>
+				</div>
+			)}
+			<BulkActionBar
+				selectedCount={selected.length}
+				onClear={() => setSelected([])}
+			>
 				<Button
-					disabled={!items.some((item) => item.read_at === null && selected.includes(item.id))}
+					disabled={
+						!items.some(
+							(item) => item.read_at === null && selected.includes(item.id),
+						)
+					}
 					onClick={() => markSelected.mutate(selected)}
 					loading={markSelected.isPending}
 					size="sm"
@@ -190,7 +347,11 @@ const InboxPanel = () => {
 					<CheckCheck className="size-4" />
 					{t("notifications.inbox.markRead")}
 				</Button>
-				<Button onClick={() => setPendingDelete(selected)} size="sm" variant="destructive">
+				<Button
+					onClick={() => setPendingDelete(selected)}
+					size="sm"
+					variant="destructive"
+				>
 					<Trash2 className="size-4" />
 					{t("delete")}
 				</Button>
@@ -202,9 +363,14 @@ const InboxPanel = () => {
 					if (pendingDelete) remove.mutate(pendingDelete);
 				}}
 				title={t("notifications.inbox.deleteTitle")}
-				description={t(pendingDelete === "all" ? "notifications.inbox.deleteAllConfirm" : "notifications.inbox.deleteConfirm", {
-					count: Array.isArray(pendingDelete) ? pendingDelete.length : 0,
-				})}
+				description={t(
+					pendingDelete === "all"
+						? "notifications.inbox.deleteAllConfirm"
+						: "notifications.inbox.deleteConfirm",
+					{
+						count: Array.isArray(pendingDelete) ? pendingDelete.length : 0,
+					},
+				)}
 				confirmLabel={t("delete")}
 				colorScheme="red"
 				loading={remove.isPending}
@@ -214,27 +380,47 @@ const InboxPanel = () => {
 };
 
 const SendPanel = () => {
-	const { t } = useTranslation();
-	
+	const { t, i18n } = useTranslation();
+	const isFa = i18n.language.toLowerCase().startsWith("fa");
 	const queryClient = useQueryClient();
-	const recipients = useQuery({ queryKey: ["notifications", "recipients"], queryFn: () =>
-		getNotificationRecipients() });
-	const sent = useQuery({ queryKey: ["notifications", "sent"], queryFn: () =>
-		getSentNotifications() });
+	const recipients = useQuery({
+		queryKey: ["notifications", "recipients"],
+		queryFn: () => getNotificationRecipients(),
+	});
+	const sent = useQuery({
+		queryKey: ["notifications", "sent"],
+		queryFn: () => getSentNotifications(),
+	});
 	const [title, setTitle] = useState("");
 	const [body, setBody] = useState("");
 	const [audience, setAudience] = useState<"all" | "selected">("all");
 	const [selected, setSelected] = useState<number[]>([]);
-	const mutation = useMutation({ mutationFn: sendNotification, onSuccess: (result) => {
+	const [adminSearch, setAdminSearch] = useState("");
+	const mutation = useMutation({
+		mutationFn: sendNotification,
+		onSuccess: (result) => {
 			toast.success(t("notifications.send.sent", { count: result.recipients }));
 			setTitle("");
 			setBody("");
 			setSelected([]);
+			setAdminSearch("");
 			queryClient.invalidateQueries({ queryKey: ["notifications"] });
 		},
 		onError: (error) => {
 			toast.error(getAPIErrorMessage(error) ?? t("notifications.send.failed"));
-		}, });
+		},
+	});
+
+	const filteredRecipients = useMemo(() => {
+		const list = recipients.data?.items ?? [];
+		const q = adminSearch.trim().toLowerCase();
+		if (!q) return list;
+		return list.filter(
+			(admin) =>
+				admin.username.toLowerCase().includes(q) ||
+				admin.role.toLowerCase().includes(q),
+		);
+	}, [recipients.data?.items, adminSearch]);
 
 	const toggle = (id: number) => {
 		setSelected((current) =>
@@ -242,6 +428,11 @@ const SendPanel = () => {
 				? current.filter((item) => item !== id)
 				: [...current, id],
 		);
+	};
+
+	const selectFiltered = () => {
+		const ids = filteredRecipients.map((admin) => admin.id);
+		setSelected((current) => Array.from(new Set([...current, ...ids])));
 	};
 
 	return (
@@ -253,36 +444,85 @@ const SendPanel = () => {
 				</Field>
 				<Field>
 					<FieldLabel>{t("notifications.send.body")}</FieldLabel>
-					<Textarea value={body} rows={4} onChange={(e) => setBody(e.target.value)} />
+					<Textarea
+						value={body}
+						rows={4}
+						onChange={(e) => setBody(e.target.value)}
+					/>
 				</Field>
 				<Field>
 					<FieldLabel>{t("notifications.send.audience")}</FieldLabel>
-					<RadioGroup value={audience} onValueChange={(value) => setAudience(value as "all" | "selected")}>
+					<RadioGroup
+						value={audience}
+						onValueChange={(value) => setAudience(value as "all" | "selected")}
+					>
 						<div className="flex flex-row gap-6">
-							<label className="flex cursor-pointer items-center gap-2 text-sm"><RadioGroupItem value="all" /><span>{t("notifications.send.audienceAll")}</span></label>
-							<label className="flex cursor-pointer items-center gap-2 text-sm"><RadioGroupItem value="selected" /><span>{t("notifications.send.audienceSelected")}</span></label>
+							<label className="flex cursor-pointer items-center gap-2 text-sm">
+								<RadioGroupItem value="all" />
+								<span>{t("notifications.send.audienceAll")}</span>
+							</label>
+							<label className="flex cursor-pointer items-center gap-2 text-sm">
+								<RadioGroupItem value="selected" />
+								<span>{t("notifications.send.audienceSelected")}</span>
+							</label>
 						</div>
 					</RadioGroup>
 				</Field>
 				{audience === "selected" && (
-					<div className="flex flex-col gap-2 max-h-[240px] overflow-y-auto">
-						{(recipients.data?.items ?? []).map((admin) => (
-							<label
-								key={admin.id}
-								className="flex cursor-pointer items-center gap-2 text-sm text-panel-text"
-							>
-								<Checkbox
-									checked={selected.includes(admin.id)}
-									onCheckedChange={() => toggle(admin.id)}
+					<div className="flex flex-col gap-2.5 rounded-[14px] border border-panel-border! bg-panel-surface p-3">
+						<div className="flex flex-wrap items-center gap-2">
+							<div className="relative min-w-[180px] flex-1">
+								<Search className="pointer-events-none absolute top-1/2 start-3 size-3.5 -translate-y-1/2 text-panel-text-muted" />
+								<Input
+									value={adminSearch}
+									onChange={(e) => setAdminSearch(e.target.value)}
+									placeholder={t("notifications.send.searchRecipients")}
+									className="h-9 ps-8 text-xs"
 								/>
-								<span>
-									{admin.username}
-									<span className="ms-2 text-[0.75rem] text-panel-text-muted">
-										{admin.role}
+							</div>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={filteredRecipients.length === 0}
+								onClick={selectFiltered}
+								className="h-9 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
+							>
+								{t("notifications.send.selectFiltered")}
+							</Button>
+							{selected.length > 0 && (
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setSelected([])}
+									className="h-9 rounded-[10px] text-xs font-semibold max-md:min-h-11"
+								>
+									{t("clear")}
+								</Button>
+							)}
+						</div>
+						<div className="flex max-h-[240px] flex-col gap-2 overflow-y-auto px-1">
+							{filteredRecipients.map((admin) => (
+								<label
+									key={admin.id}
+									className="flex cursor-pointer items-center gap-2 text-sm text-panel-text"
+								>
+									<Checkbox
+										checked={selected.includes(admin.id)}
+										onCheckedChange={() => toggle(admin.id)}
+									/>
+									<span>
+										{admin.username}
+										<span className="ms-2 text-[0.75rem] text-panel-text-muted">
+											{t(`admins.role.${admin.role}`, {
+												defaultValue: admin.role,
+											})}
+										</span>
 									</span>
-								</span>
-							</label>
-						))}
+								</label>
+							))}
+						</div>
 					</div>
 				)}
 				<div className="flex flex-row items-center gap-2">
@@ -301,7 +541,7 @@ const SendPanel = () => {
 							})
 						}
 						loading={mutation.isPending}
-						className="h-9 rounded-[12px] px-4 text-xs font-semibold"
+						className="h-9 rounded-[12px] px-4 text-xs font-semibold max-md:min-h-11"
 					>
 						<Send className="size-3.5" />
 						<span>{t("notifications.send.submit")}</span>
@@ -331,7 +571,7 @@ const SendPanel = () => {
 								dir="ltr"
 								className="shrink-0 text-[11px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
 							>
-								{formatTime(item.created_at)}
+								{formatTime(item.created_at, isFa)}
 							</p>
 						</div>
 						<p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
@@ -352,32 +592,61 @@ const SendPanel = () => {
 
 const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 	const { t } = useTranslation();
-	
+
 	const queryClient = useQueryClient();
 	const [enabled, setEnabled] = useState(rule.enabled);
 	const [threshold, setThreshold] = useState(String(rule.threshold));
 	const [title, setTitle] = useState(rule.title);
 	const [body, setBody] = useState(rule.body);
-	const save = useMutation({ mutationFn: (payload: {
+
+	useEffect(() => {
+		setEnabled(rule.enabled);
+		setThreshold(String(rule.threshold));
+		setTitle(rule.title);
+		setBody(rule.body);
+	}, [rule.enabled, rule.threshold, rule.title, rule.body]);
+
+	const save = useMutation({
+		mutationFn: (payload: {
 			enabled: boolean;
 			threshold: number;
 			title: string;
 			body: string;
-		}) => updateNotificationRule(rule.key, payload), onSuccess: () => {
-				toast.success(t("notifications.rules.saved"));
-				queryClient.invalidateQueries({ queryKey: ["notifications", "rules"] });
-			},
-			onError: (error) => {
-				toast.error(getAPIErrorMessage(error) ?? t("notifications.rules.failed"));
-			}, });
+		}) => updateNotificationRule(rule.key, payload),
+		onSuccess: () => {
+			toast.success(t("notifications.rules.saved"));
+			queryClient.invalidateQueries({ queryKey: ["notifications", "rules"] });
+		},
+		onError: (error) => {
+			toast.error(getAPIErrorMessage(error) ?? t("notifications.rules.failed"));
+		},
+	});
 
-	const submit = () =>
+	const maxThreshold = rule.unit === "percent" ? 100 : 365;
+	const submit = () => {
+		const numeric = Number(threshold);
+		if (
+			rule.unit !== "none" &&
+			(!threshold.trim() ||
+				!Number.isInteger(numeric) ||
+				numeric < 1 ||
+				numeric > maxThreshold)
+		) {
+			toast.error(
+				t("notifications.rules.invalidThreshold", {
+					min: 1,
+					max: maxThreshold,
+				}),
+			);
+			return;
+		}
 		save.mutate({
 			enabled: rule.mandatory ? true : enabled,
-			threshold: rule.unit === "none" ? 0 : Number(threshold),
+			threshold: rule.unit === "none" ? 0 : numeric,
 			title,
 			body,
 		});
+	};
 
 	const resetToDefaults = () => {
 		setEnabled(rule.mandatory ? true : rule.default_enabled);
@@ -400,9 +669,15 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 				</p>
 				<div className="flex flex-row items-center gap-2">
 					<p className="text-[13px] font-medium text-panel-text-secondary">
-						{rule.mandatory ? t("notifications.rules.mandatory") : t("notifications.rules.enabled")}
+						{rule.mandatory
+							? t("notifications.rules.mandatory")
+							: t("notifications.rules.enabled")}
 					</p>
-					<Switch checked={rule.mandatory ? true : enabled} disabled={rule.mandatory} onCheckedChange={(checked: boolean) => setEnabled(checked)} />
+					<Switch
+						checked={rule.mandatory ? true : enabled}
+						disabled={rule.mandatory}
+						onCheckedChange={(checked: boolean) => setEnabled(checked)}
+					/>
 				</div>
 			</div>
 			<div className="flex flex-col gap-3">
@@ -415,7 +690,13 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 								: t("notifications.rules.unitDays")}
 							)
 						</FieldLabel>
-						<Input type="number" min={1} max={rule.unit === "percent" ? 100 : 365} value={threshold} onChange={(e) => setThreshold(e.target.value)} />
+						<Input
+							type="number"
+							min={1}
+							max={rule.unit === "percent" ? 100 : 365}
+							value={threshold}
+							onChange={(e) => setThreshold(e.target.value)}
+						/>
 					</Field>
 				)}
 				<Field>
@@ -424,7 +705,11 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 				</Field>
 				<Field>
 					<FieldLabel>{t("notifications.send.body")}</FieldLabel>
-					<Textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+					<Textarea
+						rows={3}
+						value={body}
+						onChange={(e) => setBody(e.target.value)}
+					/>
 				</Field>
 				<p className="text-[11.5px] text-panel-text-muted">
 					{t("notifications.rules.placeholders", {
@@ -464,8 +749,10 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 
 const RulesPanel = () => {
 	const { t } = useTranslation();
-	const rules = useQuery({ queryKey: ["notifications", "rules"], queryFn: () =>
-		getNotificationRules() });
+	const rules = useQuery({
+		queryKey: ["notifications", "rules"],
+		queryFn: () => getNotificationRules(),
+	});
 	return (
 		<div className="flex flex-col gap-4">
 			<p className="text-[13px] text-panel-text-secondary">
@@ -486,11 +773,25 @@ export default function NotificationsPage() {
 	const isFullAccess = userData.role === AdminRole.FullAccess;
 	const [tab, setTab] = useState<"inbox" | "send" | "rules">("inbox");
 	const sections = [
-		{ id: "inbox" as const, label: t("notifications.tabs.inbox"), visible: true },
-		{ id: "send" as const, label: t("notifications.tabs.send"), visible: canSend },
-		{ id: "rules" as const, label: t("notifications.tabs.rules"), visible: isFullAccess },
+		{
+			id: "inbox" as const,
+			label: t("notifications.tabs.inbox"),
+			visible: true,
+		},
+		{
+			id: "send" as const,
+			label: t("notifications.tabs.send"),
+			visible: canSend,
+		},
+		{
+			id: "rules" as const,
+			label: t("notifications.tabs.rules"),
+			visible: isFullAccess,
+		},
 	].filter((section) => section.visible);
-	const current = sections.some((section) => section.id === tab) ? tab : "inbox";
+	const current = sections.some((section) => section.id === tab)
+		? tab
+		: "inbox";
 
 	if (getUserIsPending) {
 		return <PageLoadingSkeleton />;

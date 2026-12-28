@@ -58,7 +58,8 @@ func writeNotificationError(w http.ResponseWriter, err error) {
 	case errors.Is(err, notifications.ErrUnknownRule):
 		writeError(w, http.StatusNotFound, err.Error())
 	default:
-		writeError(w, http.StatusInternalServerError, err.Error())
+		logging.Errorf("notifications", "api error: %v", err)
+		writeError(w, http.StatusInternalServerError, "Internal server error")
 	}
 }
 
@@ -133,6 +134,9 @@ func (s *Server) notificationRecipientIDs(ctx context.Context, principal adminPr
 			if allowed[id] {
 				ids = append(ids, id)
 			}
+		}
+		if len(ids) == 0 {
+			return nil, fmt.Errorf("%w: select at least one recipient", notifications.ErrInvalid)
 		}
 	default:
 		return nil, fmt.Errorf("%w: audience must be all or selected", notifications.ErrInvalid)
