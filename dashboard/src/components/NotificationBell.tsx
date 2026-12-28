@@ -380,11 +380,11 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 							{showPushPrompt &&
 							!incomingNotification &&
 							!location.pathname.endsWith("/notifications") ? (
-								<div className="pointer-events-auto fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10008] w-full max-w-[min(360px,calc(100vw-28px))] min-[769px]:bottom-4">
+								<div className="pointer-events-auto fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10008] w-full max-w-[min(360px,calc(100vw-28px))] min-[769px]:bottom-auto min-[769px]:top-[76px]">
 									<motion.div
-										initial={{ opacity: 0, y: 12, scale: 0.97 }}
+										initial={{ opacity: 0, y: -10, scale: 0.97 }}
 										animate={{ opacity: 1, y: 0, scale: 1 }}
-										exit={{ opacity: 0, y: 8, scale: 0.97 }}
+										exit={{ opacity: 0, y: -8, scale: 0.97 }}
 										transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
 									>
 										<div
