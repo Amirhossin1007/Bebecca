@@ -235,7 +235,11 @@ const InboxPanel = () => {
 				<div className="flex flex-col gap-2.5">
 					{items.map((item) => {
 						const isUnread = item.read_at === null;
-						const localized = localizeSystemNotification(item, t);
+						const localized = localizeSystemNotification(
+							item,
+							t,
+							i18n.language,
+						);
 						const displayTitle = localized.title;
 						const displayBody = localized.body;
 						return (

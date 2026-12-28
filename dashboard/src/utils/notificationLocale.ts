@@ -111,9 +111,26 @@ export const formatNotificationSender = (
 		? t("notifications.inbox.senderSystem", { defaultValue: "System" })
 		: senderUsername;
 
+const formatExpiryDateForLang = (rawDate: string, lang: string): string => {
+	const match = rawDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+	if (!match) return rawDate;
+	if (!lang.toLowerCase().startsWith("fa")) return rawDate;
+	const parsed = new Date(
+		Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+	);
+	if (Number.isNaN(parsed.getTime())) return rawDate;
+	return new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		numberingSystem: "latn",
+	}).format(parsed);
+};
+
 export const localizeSystemNotification = (
 	item: Pick<NotificationItem, "kind" | "sender_username" | "title" | "body">,
 	t: TFunction,
+	language?: string,
 ): { title: string; body: string } => {
 	if (item.sender_username !== "system" || !SYSTEM_RULE_KEYS.has(item.kind)) {
 		return { title: item.title, body: item.body };
@@ -130,9 +147,16 @@ export const localizeSystemNotification = (
 			defaultValue: "",
 		});
 		if (!bodyTemplate) break;
+		const values = entry.map(match);
+		if (values.expire_date && language) {
+			values.expire_date = formatExpiryDateForLang(
+				values.expire_date,
+				language,
+			);
+		}
 		return {
 			title,
-			body: renderPlaceholders(bodyTemplate, entry.map(match)),
+			body: renderPlaceholders(bodyTemplate, values),
 		};
 	}
 

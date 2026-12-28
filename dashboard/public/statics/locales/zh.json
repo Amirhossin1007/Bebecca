@@ -6,7 +6,7 @@
 	"notifications.rules.defaultTitle.admin_traffic": "流量使用警告",
 	"notifications.rules.defaultBody.admin_traffic": "您的流量使用量已达到限额的 {percent}%（{usage} / {limit}）。",
 	"notifications.rules.defaultTitle.admin_expiry": "管理员账户即将到期",
-	"notifications.rules.defaultBody.admin_expiry": "您的管理员账户将在 {days} 天后到期（{expire_date}）。",
+	"notifications.rules.defaultBody.admin_expiry": "您的账户将在 {days} 天后到期（{expire_date}）。",
 	"notifications.rules.defaultTitle.admin_users_limit": "用户数量接近上限",
 	"notifications.rules.defaultBody.admin_users_limit": "您已使用 {users_count} / {users_limit} 个允许的用户（{percent}%）。",
 	"notifications.rules.defaultTitle.node_offline": "节点不可用",

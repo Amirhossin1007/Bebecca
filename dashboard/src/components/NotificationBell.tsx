@@ -181,7 +181,7 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	}, [pushLang]);
 
 	const localizedIncoming = incomingNotification
-		? localizeSystemNotification(incomingNotification, t)
+		? localizeSystemNotification(incomingNotification, t, i18n.language)
 		: null;
 
 	const contextValue = useMemo(
@@ -371,7 +371,7 @@ const NotificationListPanel: FC<NotificationListPanelProps> = ({
 	onViewAll,
 	onClosePanel,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
 	return (
@@ -468,7 +468,10 @@ const NotificationListPanel: FC<NotificationListPanelProps> = ({
 													isUnread ? "font-bold" : "font-semibold",
 												)}
 											>
-												{localizeSystemNotification(item, t).title}
+												{
+													localizeSystemNotification(item, t, i18n.language)
+														.title
+												}
 											</span>
 										</div>
 										<span
@@ -479,7 +482,7 @@ const NotificationListPanel: FC<NotificationListPanelProps> = ({
 										</span>
 									</div>
 									<p className="line-clamp-2 text-[11.5px] leading-relaxed text-panel-text-secondary">
-										{localizeSystemNotification(item, t).body}
+										{localizeSystemNotification(item, t, i18n.language).body}
 									</p>
 									{item.sender_username ? (
 										<span className="text-[10.5px] font-medium text-panel-text-muted">
