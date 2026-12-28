@@ -131,9 +131,9 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 							byId.set(entry.id, entry);
 						}
 					}
-					return Array.from(byId.values())
-						.sort((a, b) => b.created_at - a.created_at || b.id - a.id)
-						.slice(0, MAX_VISIBLE_POPUPS);
+					return Array.from(byId.values()).sort(
+						(a, b) => b.created_at - a.created_at || b.id - a.id,
+					);
 				});
 			} else {
 				const unreadSet = new Set(
@@ -178,7 +178,46 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 		[markOneMutation],
 	);
 
-	const incomingNotification = incomingNotifications[0] ?? null;
+	const visiblePopups = incomingNotifications.slice(0, MAX_VISIBLE_POPUPS);
+	const overflowCount = Math.max(
+		0,
+		incomingNotifications.length - MAX_VISIBLE_POPUPS,
+	);
+	const incomingNotification = visiblePopups[0] ?? null;
+
+	const dismissAllPopups = useCallback(() => {
+		const unreadIds = incomingNotifications
+			.filter((entry) => entry.read_at === null)
+			.map((entry) => entry.id);
+		setIncomingNotifications([]);
+		if (unreadIds.length > 0) {
+			markNotificationsRead({ ids: unreadIds })
+				.then(() =>
+					queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+				)
+				.catch(() => undefined);
+		}
+	}, [incomingNotifications, queryClient]);
+
+	useEffect(() => {
+		if (visiblePopups.length === 0) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			if (
+				document.querySelector(
+					'[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+				)
+			) {
+				return;
+			}
+			const newest = visiblePopups[0];
+			if (newest) {
+				dismissPopupItem(newest);
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [dismissPopupItem, visiblePopups]);
 
 	const dismissIncomingNotification = useCallback(() => {
 		if (!incomingNotification) return;
@@ -253,7 +292,7 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	const shouldShowPushPrompt =
 		showPushPrompt &&
 		!location.pathname.endsWith("/notifications") &&
-		incomingNotifications.length < MAX_VISIBLE_POPUPS;
+		visiblePopups.length < MAX_VISIBLE_POPUPS;
 
 	const contextValue = useMemo(
 		() => ({
@@ -322,18 +361,25 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 			</Dialog>
 			{typeof document !== "undefined"
 				? createPortal(
-						<div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10010] flex w-full max-w-[min(368px,calc(100vw-28px))] flex-col gap-2.5 min-[769px]:bottom-auto min-[769px]:top-[76px]">
+						<aside
+							aria-label={t("notifications.menu")}
+							className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10010] flex w-full max-w-[min(368px,calc(100vw-28px))] flex-col gap-2.5 min-[769px]:bottom-auto min-[769px]:top-[76px]"
+						>
 							<AnimatePresence initial={false}>
-								{incomingNotifications.map((entry) => {
+								{visiblePopups.map((entry) => {
 									const localized = localizeSystemNotification(
 										entry,
 										t,
 										i18n.language,
 									);
+									const isUrgent = entry.kind === "node_offline";
 									return (
 										<motion.div
 											key={`notif-${entry.id}`}
 											layout
+											role={isUrgent ? "alert" : "status"}
+											aria-live={isUrgent ? "assertive" : "polite"}
+											aria-atomic="true"
 											initial={{ opacity: 0, y: -10, scale: 0.97 }}
 											animate={{ opacity: 1, y: 0, scale: 1 }}
 											exit={{ opacity: 0, y: -8, scale: 0.96 }}
@@ -363,11 +409,11 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 																</span>
 																<button
 																	type="button"
-																	aria-label={t("close")}
+																	aria-label={`${t("close")}: ${localized.title}`}
 																	onClick={() => dismissPopupItem(entry)}
 																	className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] text-panel-text-muted transition-[background-color,color,transform] duration-150 active:scale-[0.94] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-9"
 																>
-																	<X className="size-3.5" />
+																	<X className="size-3.5" aria-hidden="true" />
 																</button>
 															</div>
 														</div>
@@ -402,6 +448,41 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 										</motion.div>
 									);
 								})}
+								{visiblePopups.length >= 2 || overflowCount > 0 ? (
+									<motion.div
+										key="popup-stack-controls"
+										layout
+										initial={{ opacity: 0, y: -6 }}
+										animate={{ opacity: 1, y: 0 }}
+										exit={{ opacity: 0, y: -6 }}
+										transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+										className="pointer-events-auto flex items-center justify-between gap-2 rounded-[12px] border border-panel-border/80! bg-panel-surface px-3 py-1.5 shadow-sm"
+										dir={isRTL ? "rtl" : "ltr"}
+									>
+										{overflowCount > 0 ? (
+											<button
+												type="button"
+												onClick={() => {
+													onClose();
+													navigate("/notifications");
+												}}
+												className="text-[11px] font-semibold text-panel-accent min-[769px]:hover:underline max-md:min-h-9"
+											>
+												+{overflowCount} {t("notifications.bell.viewAll")}
+											</button>
+										) : (
+											<span />
+										)}
+										<button
+											type="button"
+											onClick={dismissAllPopups}
+											className="inline-flex items-center gap-1 text-[11px] font-semibold text-panel-text-muted transition-colors min-[769px]:hover:text-panel-text max-md:min-h-9"
+										>
+											<CheckCheck className="size-3.5" aria-hidden="true" />
+											<span>{t("notifications.inbox.markAllRead")}</span>
+										</button>
+									</motion.div>
+								) : null}
 								{shouldShowPushPrompt ? (
 									<motion.div
 										key="push-prompt"
@@ -452,7 +533,7 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 									</motion.div>
 								) : null}
 							</AnimatePresence>
-						</div>,
+						</aside>,
 						document.body,
 					)
 				: null}
