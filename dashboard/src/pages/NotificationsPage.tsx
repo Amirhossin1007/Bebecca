@@ -28,6 +28,7 @@ import { useTranslation } from "react-i18next";
 import { getAPIErrorMessage } from "service/http";
 import {
 	deleteNotifications,
+	deleteSentNotification,
 	getNotificationRecipients,
 	getNotificationRules,
 	getNotifications,
@@ -396,6 +397,21 @@ const SendPanel = () => {
 	const [audience, setAudience] = useState<"all" | "selected">("all");
 	const [selected, setSelected] = useState<number[]>([]);
 	const [adminSearch, setAdminSearch] = useState("");
+	const [pendingDeleteSentId, setPendingDeleteSentId] = useState<number | null>(
+		null,
+	);
+	const deleteSentMutation = useMutation({
+		mutationFn: deleteSentNotification,
+		onSuccess: () => {
+			setPendingDeleteSentId(null);
+			queryClient.invalidateQueries({ queryKey: ["notifications"] });
+		},
+		onError: (error) => {
+			toast.error(
+				getAPIErrorMessage(error) ?? t("notifications.send.deleteFailed"),
+			);
+		},
+	});
 	const mutation = useMutation({
 		mutationFn: sendNotification,
 		onSuccess: (result) => {
@@ -577,15 +593,40 @@ const SendPanel = () => {
 						<p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-panel-text-secondary">
 							{item.body}
 						</p>
-						<p className="mt-2 text-[11.5px] font-medium text-panel-text-muted">
-							{t("notifications.send.readCount", {
-								read: item.read,
-								total: item.recipients,
-							})}
-						</p>
+						<div className="mt-2 flex items-center justify-between gap-2">
+							<p className="text-[11.5px] font-medium text-panel-text-muted">
+								{t("notifications.send.readCount", {
+									read: item.read,
+									total: item.recipients,
+								})}
+							</p>
+							<Button
+								onClick={() => setPendingDeleteSentId(item.id)}
+								variant="ghost"
+								size="xs"
+								aria-label={t("delete")}
+								className="h-8 rounded-[9px] px-2 text-panel-danger min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11 max-md:min-w-11"
+							>
+								<Trash2 className="size-3.5" />
+							</Button>
+						</div>
 					</div>
 				))}
 			</div>
+			<ConfirmDialog
+				open={pendingDeleteSentId !== null}
+				onClose={() => setPendingDeleteSentId(null)}
+				onConfirm={() => {
+					if (pendingDeleteSentId !== null) {
+						deleteSentMutation.mutate(pendingDeleteSentId);
+					}
+				}}
+				title={t("notifications.send.deleteTitle")}
+				description={t("notifications.send.deleteConfirm")}
+				confirmLabel={t("delete")}
+				colorScheme="red"
+				loading={deleteSentMutation.isPending}
+			/>
 		</div>
 	);
 };
@@ -596,15 +637,11 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 	const queryClient = useQueryClient();
 	const [enabled, setEnabled] = useState(rule.enabled);
 	const [threshold, setThreshold] = useState(String(rule.threshold));
-	const [title, setTitle] = useState(rule.title);
-	const [body, setBody] = useState(rule.body);
 
 	useEffect(() => {
 		setEnabled(rule.enabled);
 		setThreshold(String(rule.threshold));
-		setTitle(rule.title);
-		setBody(rule.body);
-	}, [rule.enabled, rule.threshold, rule.title, rule.body]);
+	}, [rule.enabled, rule.threshold]);
 
 	const save = useMutation({
 		mutationFn: (payload: {
@@ -643,16 +680,14 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 		save.mutate({
 			enabled: rule.mandatory ? true : enabled,
 			threshold: rule.unit === "none" ? 0 : numeric,
-			title,
-			body,
+			title: rule.default_title,
+			body: rule.default_body,
 		});
 	};
 
 	const resetToDefaults = () => {
 		setEnabled(rule.mandatory ? true : rule.default_enabled);
 		setThreshold(String(rule.default_threshold));
-		setTitle(rule.default_title);
-		setBody(rule.default_body);
 		save.mutate({
 			enabled: rule.mandatory ? true : rule.default_enabled,
 			threshold: rule.unit === "none" ? 0 : rule.default_threshold,
@@ -699,23 +734,6 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 						/>
 					</Field>
 				)}
-				<Field>
-					<FieldLabel>{t("notifications.send.title")}</FieldLabel>
-					<Input value={title} onChange={(e) => setTitle(e.target.value)} />
-				</Field>
-				<Field>
-					<FieldLabel>{t("notifications.send.body")}</FieldLabel>
-					<Textarea
-						rows={3}
-						value={body}
-						onChange={(e) => setBody(e.target.value)}
-					/>
-				</Field>
-				<p className="text-[11.5px] text-panel-text-muted">
-					{t("notifications.rules.placeholders", {
-						list: rule.placeholders.map((item) => `{${item}}`).join(", "),
-					})}
-				</p>
 				<p className="text-[11.5px] text-panel-text-muted">
 					{t(
 						rule.recipients === "admin"
@@ -728,7 +746,7 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 						onClick={submit}
 						size="sm"
 						loading={save.isPending}
-						className="h-8 rounded-[10px] text-xs font-semibold"
+						className="h-8 rounded-[10px] text-xs font-semibold max-md:min-h-11"
 					>
 						{t("notifications.rules.save")}
 					</Button>
@@ -736,7 +754,7 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 						onClick={resetToDefaults}
 						variant="outline"
 						size="sm"
-						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold"
+						className="h-8 rounded-[10px] border-panel-border! text-xs font-semibold max-md:min-h-11"
 					>
 						<RotateCcw className="size-3.5" />
 						<span>{t("notifications.rules.reset")}</span>

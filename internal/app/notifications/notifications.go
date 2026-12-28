@@ -519,6 +519,40 @@ LIMIT ?`, args...)
 	return result, rows.Err()
 }
 
+func (s Service) DeleteSent(ctx context.Context, senderID *int64, id int64) (bool, error) {
+	if id <= 0 {
+		return false, fmt.Errorf("%w: invalid notification id", ErrInvalid)
+	}
+	deleted := false
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		where := `id = ? AND kind = ?`
+		args := []any{id, KindManual}
+		if senderID != nil {
+			where += ` AND sender_admin_id = ?`
+			args = append(args, *senderID)
+		}
+		var existing int64
+		err := tx.QueryRowContext(ctx, `SELECT id FROM notifications WHERE `+where, args...).Scan(&existing)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM notification_recipients WHERE notification_id = ?`, id); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM notifications WHERE `+where, args...)
+		if err != nil {
+			return err
+		}
+		affected, _ := res.RowsAffected()
+		deleted = affected > 0
+		return nil
+	})
+	return deleted, err
+}
+
 func (s Service) Recipients(ctx context.Context, operatorsOnly bool, excludeID int64) ([]Recipient, error) {
 	where := `status = ? AND id <> ?`
 	args := []any{"active", excludeID}

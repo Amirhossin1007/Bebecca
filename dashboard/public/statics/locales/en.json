@@ -1,4 +1,7 @@
 {
+	"notifications.send.deleteTitle": "Delete sent notification",
+	"notifications.send.deleteConfirm": "This message will be permanently deleted for you and all recipients.",
+	"notifications.send.deleteFailed": "Could not delete sent notification.",
 	"notifications.rules.defaultTitle.admin_traffic": "Traffic usage warning",
 	"notifications.rules.defaultBody.admin_traffic": "Your traffic usage has reached {percent}% of its limit ({usage} of {limit}).",
 	"notifications.rules.defaultTitle.admin_expiry": "Admin account expires soon",

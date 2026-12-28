@@ -1,4 +1,7 @@
 {
+	"notifications.send.deleteTitle": "Удалить отправленное уведомление",
+	"notifications.send.deleteConfirm": "Это сообщение будет навсегда удалено у вас и у всех получателей.",
+	"notifications.send.deleteFailed": "Не удалось удалить отправленное уведомление.",
 	"notifications.rules.defaultTitle.admin_traffic": "Предупреждение о расходе трафика",
 	"notifications.rules.defaultBody.admin_traffic": "Расход трафика достиг {percent}% от лимита ({usage} из {limit}).",
 	"notifications.rules.defaultTitle.admin_expiry": "Срок действия аккаунта скоро истекает",

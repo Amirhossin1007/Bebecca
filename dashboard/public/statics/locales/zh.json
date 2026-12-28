@@ -1,4 +1,7 @@
 {
+	"notifications.send.deleteTitle": "删除已发送通知",
+	"notifications.send.deleteConfirm": "此消息将为您和所有接收者永久删除。",
+	"notifications.send.deleteFailed": "无法删除已发送通知。",
 	"notifications.rules.defaultTitle.admin_traffic": "流量使用警告",
 	"notifications.rules.defaultBody.admin_traffic": "您的流量使用量已达到限额的 {percent}%（{usage} / {limit}）。",
 	"notifications.rules.defaultTitle.admin_expiry": "管理员账户即将到期",

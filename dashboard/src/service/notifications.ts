@@ -57,6 +57,15 @@ export const getSentNotifications = async (): Promise<{
 	return apiFetch("/notifications/sent");
 };
 
+export const deleteSentNotification = async (
+	id: number,
+): Promise<{ deleted: boolean }> => {
+	return apiFetch("/notifications/sent/delete", {
+		method: "POST",
+		body: JSON.stringify({ id }),
+	});
+};
+
 export const getNotificationRecipients = async (): Promise<{
 	items: NotificationRecipient[];
 }> => {

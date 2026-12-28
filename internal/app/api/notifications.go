@@ -24,6 +24,7 @@ func (s *Server) registerNotificationRoutes(r chi.Router) {
 	r.HandleFunc("/notifications/read", s.requireAdmin(s.handleNotificationsRead))
 	r.HandleFunc("/notifications/delete", s.requireAdmin(s.handleNotificationsDelete))
 	r.HandleFunc("/notifications/sent", s.requireAdmin(s.handleNotificationsSent))
+	r.Post("/notifications/sent/delete", s.requireAdmin(s.handleNotificationsSentDelete))
 	r.HandleFunc("/notifications/recipients", s.requireAdmin(s.handleNotificationRecipients))
 	r.HandleFunc("/notifications/rules", s.requireAdmin(s.handleNotificationRules))
 	r.HandleFunc("/notifications/rules/*", s.requireAdmin(s.handleNotificationRule))
@@ -209,6 +210,36 @@ func (s *Server) handleNotificationsSent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (s *Server) handleNotificationsSentDelete(w http.ResponseWriter, r *http.Request) {
+	principal := notificationPrincipal(r)
+	if !canSendNotifications(principal) {
+		writeError(w, http.StatusForbidden, "You're not allowed to send notifications.")
+		return
+	}
+	var payload struct {
+		ID int64 `json:"id"`
+	}
+	if err := decodeOptionalJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var senderID *int64
+	if !principal.Context.Admin.HasFullAccess() {
+		id := principal.ID
+		senderID = &id
+	}
+	deleted, err := s.notificationService().DeleteSent(r.Context(), senderID, payload.ID)
+	if err != nil {
+		writeNotificationError(w, err)
+		return
+	}
+	if !deleted {
+		writeError(w, http.StatusNotFound, "Notification not found.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
 }
 
 func (s *Server) handleNotificationRecipients(w http.ResponseWriter, r *http.Request) {
