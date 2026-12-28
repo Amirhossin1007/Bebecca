@@ -748,10 +748,11 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 };
 
 const RulesPanel = () => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.language.toLowerCase().startsWith("fa") ? "fa" : "en";
 	const rules = useQuery({
-		queryKey: ["notifications", "rules"],
-		queryFn: () => getNotificationRules(),
+		queryKey: ["notifications", "rules", lang],
+		queryFn: () => getNotificationRules(lang),
 	});
 	return (
 		<div className="flex flex-col gap-4">

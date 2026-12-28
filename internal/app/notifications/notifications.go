@@ -152,8 +152,66 @@ func (s Service) clock() time.Time {
 	return s.now().UTC()
 }
 
+const panelLangRuleKey = "_panel_lang"
+
+func normalizeNotificationLang(lang string) string {
+	normalized := strings.ToLower(strings.TrimSpace(lang))
+	if strings.HasPrefix(normalized, "fa") {
+		return "fa"
+	}
+	return "en"
+}
+
+func localizedRuleDefaults(key string, lang string) (string, string, bool) {
+	if normalizeNotificationLang(lang) != "fa" {
+		return "", "", false
+	}
+	switch key {
+	case RuleAdminTraffic:
+		return "هشدار مصرف ترافیک", "مصرف ترافیک شما به {percent}٪ از سقف مجاز رسیده است ({usage} از {limit}).", true
+	case RuleAdminExpiry:
+		return "نزدیک شدن به پایان اعتبار حساب", "اعتبار حساب ادمین شما تا {days} روز دیگر (در تاریخ {expire_date}) به پایان می‌رسد.", true
+	case RuleAdminUsers:
+		return "نزدیک شدن به سقف تعداد کاربران", "تاکنون {users_count} از {users_limit} کاربر مجاز خود را استفاده کرده‌اید ({percent}٪).", true
+	case RuleNodeOffline:
+		return "خطا در دسترس‌پذیری نود", "نود {node} در وضعیت خطا قرار دارد.", true
+	default:
+		return "", "", false
+	}
+}
+
+func (s Service) GetPanelLanguage(ctx context.Context) string {
+	var lang string
+	err := s.db.QueryRowContext(ctx, `SELECT title FROM notification_rules WHERE rule_key = ?`, panelLangRuleKey).Scan(&lang)
+	if err != nil {
+		return "en"
+	}
+	return normalizeNotificationLang(lang)
+}
+
+func (s Service) SetPanelLanguage(ctx context.Context, lang string) error {
+	normalized := normalizeNotificationLang(lang)
+	now := s.clock().Unix()
+	updated, err := s.db.ExecContext(ctx, `UPDATE notification_rules SET title = ?, updated_at = ? WHERE rule_key = ?`,
+		normalized, now, panelLangRuleKey)
+	if err != nil {
+		return err
+	}
+	if affected, _ := updated.RowsAffected(); affected == 0 {
+		_, err = s.db.ExecContext(ctx, `INSERT INTO notification_rules (rule_key, enabled, threshold, title, body, updated_at) VALUES (?, 0, 0, ?, '', ?)`,
+			panelLangRuleKey, normalized, now)
+		return err
+	}
+	return nil
+}
+
 func (s Service) ListRules(ctx context.Context) ([]Rule, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT rule_key, enabled, threshold, title, body FROM notification_rules`)
+	return s.ListRulesForLang(ctx, s.GetPanelLanguage(ctx))
+}
+
+func (s Service) ListRulesForLang(ctx context.Context, lang string) ([]Rule, error) {
+	resolvedLang := normalizeNotificationLang(lang)
+	rows, err := s.db.QueryContext(ctx, `SELECT rule_key, enabled, threshold, title, body FROM notification_rules WHERE rule_key <> ?`, panelLangRuleKey)
 	if err != nil {
 		return nil, err
 	}
@@ -174,6 +232,12 @@ func (s Service) ListRules(ctx context.Context) ([]Rule, error) {
 	rules := make([]Rule, 0, len(ruleDefinitions))
 	for _, definition := range ruleDefinitions {
 		rule := definition.rule()
+		if title, body, ok := localizedRuleDefaults(definition.key, resolvedLang); ok {
+			rule.DefaultTitle = title
+			rule.DefaultBody = body
+			rule.Title = title
+			rule.Body = body
+		}
 		if override, ok := overrides[definition.key]; ok {
 			rule.Enabled = override.Enabled || definition.mandatory
 			rule.Threshold = override.Threshold
@@ -254,6 +318,10 @@ func (s Service) SaveRule(ctx context.Context, key string, update RuleUpdate) (R
 		}
 	}
 	rule := definition.rule()
+	if titleDef, bodyDef, ok := localizedRuleDefaults(definition.key, s.GetPanelLanguage(ctx)); ok {
+		rule.DefaultTitle = titleDef
+		rule.DefaultBody = bodyDef
+	}
 	rule.Enabled = update.Enabled
 	rule.Threshold = threshold
 	rule.Title = title
