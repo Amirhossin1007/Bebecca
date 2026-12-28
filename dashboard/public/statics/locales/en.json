@@ -1,4 +1,5 @@
 {
+	"notifications.inbox.senderSystem": "System",
 	"notifications.send.deleteTitle": "Delete sent notification",
 	"notifications.send.deleteConfirm": "This message will be permanently deleted for you and all recipients.",
 	"notifications.send.deleteFailed": "Could not delete sent notification.",

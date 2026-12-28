@@ -46,6 +46,7 @@ import {
 import type { NotificationItem } from "types/Notification";
 import {
 	PUSH_SYNC_STORAGE_KEY,
+	formatNotificationSender,
 	localizeSystemNotification,
 	normalizePushLang,
 } from "utils/notificationLocale";
@@ -301,7 +302,10 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 														{incomingNotification.sender_username ? (
 															<span className="truncate text-[11px] font-medium text-panel-text-muted">
 																{t("notifications.inbox.from", {
-																	sender: incomingNotification.sender_username,
+																	sender: formatNotificationSender(
+																		incomingNotification.sender_username,
+																		t,
+																	),
 																})}
 															</span>
 														) : (
@@ -480,7 +484,10 @@ const NotificationListPanel: FC<NotificationListPanelProps> = ({
 									{item.sender_username ? (
 										<span className="text-[10.5px] font-medium text-panel-text-muted">
 											{t("notifications.inbox.from", {
-												sender: item.sender_username,
+												sender: formatNotificationSender(
+													item.sender_username,
+													t,
+												),
 											})}
 										</span>
 									) : null}

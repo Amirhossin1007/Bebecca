@@ -103,6 +103,14 @@ const BODY_PATTERNS: Record<
 	],
 };
 
+export const formatNotificationSender = (
+	senderUsername: string,
+	t: TFunction,
+) =>
+	senderUsername === "system"
+		? t("notifications.inbox.senderSystem", { defaultValue: "System" })
+		: senderUsername;
+
 export const localizeSystemNotification = (
 	item: Pick<NotificationItem, "kind" | "sender_username" | "title" | "body">,
 	t: TFunction,

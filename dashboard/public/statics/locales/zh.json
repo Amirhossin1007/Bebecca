@@ -1,4 +1,5 @@
 {
+	"notifications.inbox.senderSystem": "系统",
 	"notifications.send.deleteTitle": "删除已发送通知",
 	"notifications.send.deleteConfirm": "此消息将为您和所有接收者永久删除。",
 	"notifications.send.deleteFailed": "无法删除已发送通知。",

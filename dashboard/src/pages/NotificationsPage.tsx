@@ -40,7 +40,10 @@ import {
 } from "service/notifications";
 import { AdminRole } from "types/Admin";
 import type { NotificationRule } from "types/Notification";
-import { localizeSystemNotification } from "utils/notificationLocale";
+import {
+	localizeSystemNotification,
+	formatNotificationSender,
+} from "utils/notificationLocale";
 
 const INBOX_PAGE_SIZE = 50;
 
@@ -277,7 +280,7 @@ const InboxPanel = () => {
 								<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-panel-border/50! pt-2.5">
 									<p className="text-[11.5px] font-medium text-panel-text-muted">
 										{t("notifications.inbox.from", {
-											sender: item.sender_username,
+											sender: formatNotificationSender(item.sender_username, t),
 										})}
 									</p>
 									<div className="flex items-center gap-1">

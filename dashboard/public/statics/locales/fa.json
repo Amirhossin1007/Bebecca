@@ -1,4 +1,5 @@
 {
+	"notifications.inbox.senderSystem": "سیستم",
 	"notifications.send.deleteTitle": "حذف پیام ارسالی",
 	"notifications.send.deleteConfirm": "این پیام به‌صورت کامل برای شما و تمامی گیرندگان حذف خواهد شد.",
 	"notifications.send.deleteFailed": "حذف پیام ارسالی انجام نشد.",
