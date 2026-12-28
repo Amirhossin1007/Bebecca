@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
 import dayjs from "dayjs";
 import { AnimatePresence, motion } from "framer-motion";
 import { useDisclosure } from "hooks/useDisclosure";
+import useGetUser from "hooks/useGetUser";
 import { useMediaQuery } from "hooks/useMediaQuery";
 import { cn } from "lib/cn";
 import {
@@ -96,10 +97,10 @@ const getPopupDurationMs = (kind: string): number => {
 	return 7500;
 };
 
-const loadDismissedPopupIds = (): Set<number> => {
-	if (typeof window === "undefined") return new Set();
+const loadDismissedPopupIds = (storageKey: string | null): Set<number> => {
+	if (typeof window === "undefined" || !storageKey) return new Set();
 	try {
-		const raw = window.localStorage.getItem(DISMISSED_POPUPS_STORAGE_KEY);
+		const raw = window.localStorage.getItem(storageKey);
 		if (!raw) return new Set();
 		const parsed = JSON.parse(raw);
 		if (!Array.isArray(parsed)) return new Set();
@@ -111,14 +112,11 @@ const loadDismissedPopupIds = (): Set<number> => {
 	}
 };
 
-const saveDismissedPopupIds = (ids: Set<number>) => {
-	if (typeof window === "undefined") return;
+const saveDismissedPopupIds = (storageKey: string | null, ids: Set<number>) => {
+	if (typeof window === "undefined" || !storageKey) return;
 	try {
 		const trimmed = Array.from(ids).slice(-MAX_STORED_DISMISSED_IDS);
-		window.localStorage.setItem(
-			DISMISSED_POPUPS_STORAGE_KEY,
-			JSON.stringify(trimmed),
-		);
+		window.localStorage.setItem(storageKey, JSON.stringify(trimmed));
 	} catch {
 		return;
 	}
@@ -271,6 +269,14 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	const location = useLocation();
 	const queryClient = useQueryClient();
 	const isDesktop = useMediaQuery("(min-width: 769px)");
+	const { userData } = useGetUser();
+	const adminScope = userData.username.trim().toLowerCase();
+	const dismissedPopupsKey = adminScope
+		? `${DISMISSED_POPUPS_STORAGE_KEY}:${adminScope}`
+		: null;
+	const pushPromptDismissedKey = adminScope
+		? `${PUSH_PROMPT_DISMISSED_KEY}:${adminScope}`
+		: null;
 	const { isOpen, onOpen, onClose } = useDisclosure();
 	const [incomingNotifications, setIncomingNotifications] = useState<
 		NotificationItem[]
@@ -279,11 +285,19 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	const [isStackHovered, setIsStackHovered] = useState(false);
 	const [popupOffsetY, setPopupOffsetY] = useState(0);
 	const previousItemsRef = useRef<number[] | null>(null);
-	const dismissedPopupIdsRef = useRef<Set<number>>(loadDismissedPopupIds());
+	const dismissedPopupIdsRef = useRef<Set<number>>(new Set());
 	const initialFetchDone = useRef(false);
 	const asideRef = useRef<HTMLElement | null>(null);
 	const popupOffsetRef = useRef(0);
 	const settleUpTimerRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		dismissedPopupIdsRef.current = loadDismissedPopupIds(dismissedPopupsKey);
+		setIncomingNotifications([]);
+		setShowPushPrompt(false);
+		previousItemsRef.current = null;
+		initialFetchDone.current = false;
+	}, [dismissedPopupsKey]);
 
 	const inbox = useQuery({
 		queryKey: ["notifications", "bell"],
@@ -357,20 +371,23 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 		markAllMutation.mutate();
 	}, [markAllMutation]);
 
-	const rememberDismissedPopupIds = useCallback((ids: number[]) => {
-		if (ids.length === 0) return;
-		const set = dismissedPopupIdsRef.current;
-		let changed = false;
-		for (const id of ids) {
-			if (!set.has(id)) {
-				set.add(id);
-				changed = true;
+	const rememberDismissedPopupIds = useCallback(
+		(ids: number[]) => {
+			if (ids.length === 0) return;
+			const set = dismissedPopupIdsRef.current;
+			let changed = false;
+			for (const id of ids) {
+				if (!set.has(id)) {
+					set.add(id);
+					changed = true;
+				}
 			}
-		}
-		if (changed) {
-			saveDismissedPopupIds(set);
-		}
-	}, []);
+			if (changed) {
+				saveDismissedPopupIds(dismissedPopupsKey, set);
+			}
+		},
+		[dismissedPopupsKey],
+	);
 
 	const openItem = useCallback(
 		(item: NotificationItem) => {
@@ -486,9 +503,10 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	}, [pushLang]);
 
 	useEffect(() => {
+		if (!pushPromptDismissedKey) return;
 		if (!pushSupported()) return;
 		if (Notification.permission === "denied") return;
-		if (window.localStorage.getItem(PUSH_PROMPT_DISMISSED_KEY) === "1") return;
+		if (window.localStorage.getItem(pushPromptDismissedKey) === "1") return;
 		if (location.pathname.endsWith("/notifications")) {
 			setShowPushPrompt(false);
 			return;
@@ -510,12 +528,14 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [location.pathname]);
+	}, [location.pathname, pushPromptDismissedKey]);
 
 	const dismissPushPromptForever = useCallback(() => {
-		window.localStorage.setItem(PUSH_PROMPT_DISMISSED_KEY, "1");
+		if (pushPromptDismissedKey) {
+			window.localStorage.setItem(pushPromptDismissedKey, "1");
+		}
 		setShowPushPrompt(false);
-	}, []);
+	}, [pushPromptDismissedKey]);
 
 	const goToEnablePush = useCallback(() => {
 		setShowPushPrompt(false);

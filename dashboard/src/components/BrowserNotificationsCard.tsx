@@ -138,7 +138,7 @@ export const BrowserNotificationsCard = () => {
 			className={cn(
 				"flex flex-col gap-2.5 rounded-[16px] border bg-panel-surface p-4 text-panel-text transition-[border-color,box-shadow] duration-200",
 				highlighted
-					? "border-panel-accent! ring-2 ring-panel-accent/40 shadow-[0_0_0_4px_rgba(59,129,246,0.12)]"
+					? "border-panel-accent! ring-2 ring-panel-accent/35"
 					: "border-panel-border!",
 			)}
 			data-testid="browser-notifications"

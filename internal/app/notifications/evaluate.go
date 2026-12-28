@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
@@ -91,12 +92,12 @@ FROM admins WHERE status = ?`, "used_traffic", "active")
 		}
 		usedPercent := int64(0)
 		if dataLimit > 0 {
-			usedPercent = usage * 100 / dataLimit
+			usedPercent = int64(math.Round((float64(usage) * 100) / float64(dataLimit)))
 		}
 		userCount := userCounts[id]
 		usersPercent := int64(0)
 		if usersLimit > 0 {
-			usersPercent = userCount * 100 / usersLimit
+			usersPercent = int64(math.Round((float64(userCount) * 100) / float64(usersLimit)))
 		}
 		daysLeft := int64(0)
 		if expire > now.Unix() {
@@ -175,12 +176,27 @@ func (s Service) applyCandidates(ctx context.Context, rule Rule, candidates []ca
 	if len(changes) == 0 {
 		return nil
 	}
+	allRecipientIDs := make([]int64, 0)
+	if rule.Enabled {
+		seenRecipients := map[int64]bool{}
+		for _, c := range changes {
+			if !c.active {
+				continue
+			}
+			for _, id := range c.recipients {
+				if id > 0 && !seenRecipients[id] {
+					seenRecipients[id] = true
+					allRecipientIDs = append(allRecipientIDs, id)
+				}
+			}
+		}
+	}
+	langs := s.adminLanguages(ctx, allRecipientIDs)
 	var jobs []pushJob
 	err = s.withTx(ctx, func(tx *sql.Tx) error {
 		jobs = nil
 		for _, c := range changes {
 			if c.active && rule.Enabled && len(c.recipients) > 0 {
-				langs := s.adminLanguages(ctx, c.recipients)
 				grouped := map[string][]int64{}
 				for _, recipientID := range c.recipients {
 					lang := langs[recipientID]

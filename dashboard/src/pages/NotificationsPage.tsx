@@ -114,9 +114,13 @@ const InboxPanel = () => {
 	const remove = useMutation({
 		mutationFn: (target: number[] | "all") =>
 			deleteNotifications(target === "all" ? { all: true } : { ids: target }),
-		onSuccess: () => {
+		onSuccess: (_data, target) => {
 			setPendingDelete(null);
-			setOffset(0);
+			if (target === "all") {
+				setOffset(0);
+			} else if (target.length >= items.length && offset > 0) {
+				setOffset((prev) => Math.max(0, prev - INBOX_PAGE_SIZE));
+			}
 			return refresh();
 		},
 		onError: (error) =>
@@ -482,12 +486,33 @@ const SendPanel = () => {
 		<div className="flex flex-col gap-6">
 			<section className="flex max-w-[44rem] flex-col gap-4 rounded-[20px] border border-panel-border/80! bg-panel-surface p-5">
 				<Field>
-					<FieldLabel>{t("notifications.send.title")}</FieldLabel>
-					<Input value={title} onChange={(e) => setTitle(e.target.value)} />
+					<div className="flex items-center justify-between gap-2">
+						<FieldLabel>{t("notifications.send.title")}</FieldLabel>
+						<span
+							dir="ltr"
+							className="text-[11px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+						>
+							{title.length}/255
+						</span>
+					</div>
+					<Input
+						maxLength={255}
+						value={title}
+						onChange={(e) => setTitle(e.target.value)}
+					/>
 				</Field>
 				<Field>
-					<FieldLabel>{t("notifications.send.body")}</FieldLabel>
+					<div className="flex items-center justify-between gap-2">
+						<FieldLabel>{t("notifications.send.body")}</FieldLabel>
+						<span
+							dir="ltr"
+							className="text-[11px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+						>
+							{body.length}/1000
+						</span>
+					</div>
 					<Textarea
+						maxLength={1000}
 						value={body}
 						rows={4}
 						onChange={(e) => setBody(e.target.value)}
@@ -710,8 +735,7 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 	};
 
 	const resetToDefaults = () => {
-		setEnabled(rule.mandatory ? true : rule.default_enabled);
-		setThreshold(String(rule.default_threshold));
+		if (save.isPending) return;
 		save.mutate({
 			enabled: rule.mandatory ? true : rule.default_enabled,
 			threshold: rule.unit === "none" ? 0 : rule.default_threshold,
@@ -777,6 +801,7 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 				<Button
 					onClick={submit}
 					size="sm"
+					disabled={save.isPending}
 					loading={save.isPending}
 					className="h-8 rounded-[12px] px-3.5 text-xs font-semibold max-md:min-h-11"
 				>
@@ -784,6 +809,7 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 				</Button>
 				<Button
 					onClick={resetToDefaults}
+					disabled={save.isPending}
 					variant="outline"
 					size="sm"
 					className="h-8 rounded-[12px] border-panel-border/80! px-3 text-xs font-semibold max-md:min-h-11"
