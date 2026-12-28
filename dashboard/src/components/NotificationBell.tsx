@@ -69,6 +69,7 @@ const NotificationContext = createContext<NotificationContextValue | null>(
 );
 
 const PUSH_PROMPT_DISMISSED_KEY = "rb-push-prompt-dismissed";
+const MAX_VISIBLE_POPUPS = 3;
 
 export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	children,
@@ -78,8 +79,9 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 	const location = useLocation();
 	const queryClient = useQueryClient();
 	const { isOpen, onOpen, onClose } = useDisclosure();
-	const [incomingNotification, setIncomingNotification] =
-		useState<NotificationItem | null>(null);
+	const [incomingNotifications, setIncomingNotifications] = useState<
+		NotificationItem[]
+	>([]);
 	const [showPushPrompt, setShowPushPrompt] = useState(false);
 	const previousItemsRef = useRef<number[] | null>(null);
 	const initialFetchDone = useRef(false);
@@ -122,20 +124,29 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 				(item) => !previousIds.has(item.id) && item.read_at === null,
 			);
 			if (newItems.length > 0) {
-				setIncomingNotification(newItems[0]);
+				setIncomingNotifications((current) => {
+					const byId = new Map<number, NotificationItem>();
+					for (const entry of [...newItems, ...current]) {
+						if (!byId.has(entry.id)) {
+							byId.set(entry.id, entry);
+						}
+					}
+					return Array.from(byId.values())
+						.sort((a, b) => b.created_at - a.created_at || b.id - a.id)
+						.slice(0, MAX_VISIBLE_POPUPS);
+				});
+			} else {
+				const unreadSet = new Set(
+					items.filter((item) => item.read_at === null).map((item) => item.id),
+				);
+				setIncomingNotifications((current) =>
+					current.filter((entry) => unreadSet.has(entry.id)),
+				);
 			}
 		}
 
 		previousItemsRef.current = currentIds;
 	}, [inbox.data, items]);
-
-	useEffect(() => {
-		if (!incomingNotification) return;
-		const timer = window.setTimeout(() => {
-			setIncomingNotification(null);
-		}, 7000);
-		return () => window.clearTimeout(timer);
-	}, [incomingNotification]);
 
 	const markAll = useCallback(() => {
 		markAllMutation.mutate();
@@ -146,15 +157,33 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 			if (item.read_at === null) {
 				markOneMutation.mutate(item.id);
 			}
+			setIncomingNotifications((current) =>
+				current.filter((entry) => entry.id !== item.id),
+			);
 			onClose();
 			navigate("/notifications");
 		},
 		[markOneMutation, navigate, onClose],
 	);
 
+	const dismissPopupItem = useCallback(
+		(item: NotificationItem) => {
+			setIncomingNotifications((current) =>
+				current.filter((entry) => entry.id !== item.id),
+			);
+			if (item.read_at === null) {
+				markOneMutation.mutate(item.id);
+			}
+		},
+		[markOneMutation],
+	);
+
+	const incomingNotification = incomingNotifications[0] ?? null;
+
 	const dismissIncomingNotification = useCallback(() => {
-		setIncomingNotification(null);
-	}, []);
+		if (!incomingNotification) return;
+		dismissPopupItem(incomingNotification);
+	}, [dismissPopupItem, incomingNotification]);
 
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
@@ -221,9 +250,10 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 		navigate("/notifications?highlight=push");
 	}, [navigate]);
 
-	const localizedIncoming = incomingNotification
-		? localizeSystemNotification(incomingNotification, t, i18n.language)
-		: null;
+	const shouldShowPushPrompt =
+		showPushPrompt &&
+		!location.pathname.endsWith("/notifications") &&
+		incomingNotifications.length < MAX_VISIBLE_POPUPS;
 
 	const contextValue = useMemo(
 		() => ({
@@ -292,100 +322,95 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 			</Dialog>
 			{typeof document !== "undefined"
 				? createPortal(
-						<AnimatePresence>
-							{incomingNotification ? (
-								<div className="pointer-events-auto fixed top-[calc(env(safe-area-inset-top,0px)+14px)] end-4 z-[10010] w-full max-w-[min(372px,calc(100vw-28px))]">
-									<motion.div
-										initial={{ opacity: 0, y: -12, scale: 0.97 }}
-										animate={{ opacity: 1, y: 0, scale: 1 }}
-										exit={{ opacity: 0, y: -8, scale: 0.97 }}
-										transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
-									>
-										<div
-											dir={isRTL ? "rtl" : "ltr"}
-											className="relative overflow-hidden rounded-[18px] border border-panel-border! bg-panel-surface p-3.5 text-panel-text shadow-[0_20px_52px_-12px_rgba(0,0,0,0.42)]"
+						<div className="pointer-events-none fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10010] flex w-full max-w-[min(368px,calc(100vw-28px))] flex-col gap-2.5 min-[769px]:bottom-auto min-[769px]:top-[76px]">
+							<AnimatePresence initial={false}>
+								{incomingNotifications.map((entry) => {
+									const localized = localizeSystemNotification(
+										entry,
+										t,
+										i18n.language,
+									);
+									return (
+										<motion.div
+											key={`notif-${entry.id}`}
+											layout
+											initial={{ opacity: 0, y: -10, scale: 0.97 }}
+											animate={{ opacity: 1, y: 0, scale: 1 }}
+											exit={{ opacity: 0, y: -8, scale: 0.96 }}
+											transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+											className="pointer-events-auto"
 										>
-											<div className="flex items-start gap-3">
-												<div className="relative flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-panel-border! bg-panel-elevated text-panel-text-secondary">
-													<Bell className="size-4" strokeWidth={1.75} />
-													<span className="absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-panel-surface bg-panel-accent" />
-												</div>
-												<div className="flex min-w-0 flex-1 flex-col gap-1">
-													<div className="flex items-center justify-between gap-2">
-														<p className="truncate text-[13px] font-bold tracking-[-0.01em] text-panel-text">
-															{localizedIncoming?.title ??
-																incomingNotification.title}
+											<div
+												dir={isRTL ? "rtl" : "ltr"}
+												className="relative overflow-hidden rounded-[18px] border border-panel-border-strong! bg-panel-surface p-3.5 text-panel-text shadow-[0_20px_52px_-12px_rgba(0,0,0,0.42)]"
+											>
+												<div className="flex items-start gap-3">
+													<div className="relative flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-panel-border! bg-panel-elevated text-panel-text-secondary">
+														<Bell className="size-4" strokeWidth={1.75} />
+														<span className="absolute -top-0.5 -end-0.5 size-2.5 rounded-full border-2 border-panel-surface bg-panel-accent" />
+													</div>
+													<div className="flex min-w-0 flex-1 flex-col gap-1">
+														<div className="flex items-center justify-between gap-2">
+															<p className="truncate text-[13px] font-bold tracking-[-0.01em] text-panel-text">
+																{localized.title}
+															</p>
+															<div className="flex shrink-0 items-center gap-1.5">
+																<span
+																	dir="ltr"
+																	className="text-[10.5px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
+																>
+																	{dayjs.unix(entry.created_at).format("HH:mm")}
+																</span>
+																<button
+																	type="button"
+																	aria-label={t("close")}
+																	onClick={() => dismissPopupItem(entry)}
+																	className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] text-panel-text-muted transition-[background-color,color,transform] duration-150 active:scale-[0.94] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-9"
+																>
+																	<X className="size-3.5" />
+																</button>
+															</div>
+														</div>
+														<p className="line-clamp-2 text-[12px] leading-relaxed text-panel-text-secondary">
+															{localized.body}
 														</p>
-														<div className="flex shrink-0 items-center gap-1.5">
-															<span
-																dir="ltr"
-																className="text-[10.5px] font-medium text-panel-text-muted tabular-nums [unicode-bidi:isolate]"
-															>
-																{dayjs
-																	.unix(incomingNotification.created_at)
-																	.format("HH:mm")}
-															</span>
+														<div className="mt-1 flex items-center justify-between gap-2 pt-0.5">
+															{entry.sender_username ? (
+																<span className="truncate text-[11px] font-medium text-panel-text-muted">
+																	{t("notifications.inbox.from", {
+																		sender: formatNotificationSender(
+																			entry.sender_username,
+																			t,
+																		),
+																	})}
+																</span>
+															) : (
+																<span />
+															)}
 															<button
 																type="button"
-																aria-label={t("close")}
-																onClick={dismissIncomingNotification}
-																className="inline-flex size-6 shrink-0 items-center justify-center rounded-[8px] text-panel-text-muted transition-[background-color,color,transform] duration-150 active:scale-[0.94] min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text"
+																onClick={() => openItem(entry)}
+																className="inline-flex shrink-0 items-center gap-1 rounded-[9px] bg-panel-elevated px-2.5 py-1 text-[11px] font-semibold text-panel-text transition-[background-color,transform] duration-150 active:scale-[0.96] min-[769px]:hover:bg-panel-accent min-[769px]:hover:text-white max-md:min-h-9"
 															>
-																<X className="size-3.5" />
+																<span>{t("notifications.bell.viewAll")}</span>
+																<ArrowIcon className="size-3" />
 															</button>
 														</div>
 													</div>
-													<p className="line-clamp-2 text-[12px] leading-relaxed text-panel-text-secondary">
-														{localizedIncoming?.body ??
-															incomingNotification.body}
-													</p>
-													<div className="mt-1 flex items-center justify-between gap-2 pt-0.5">
-														{incomingNotification.sender_username ? (
-															<span className="truncate text-[11px] font-medium text-panel-text-muted">
-																{t("notifications.inbox.from", {
-																	sender: formatNotificationSender(
-																		incomingNotification.sender_username,
-																		t,
-																	),
-																})}
-															</span>
-														) : (
-															<span />
-														)}
-														<button
-															type="button"
-															onClick={() => {
-																openItem(incomingNotification);
-																dismissIncomingNotification();
-															}}
-															className="inline-flex shrink-0 items-center gap-1 rounded-[9px] bg-panel-elevated px-2.5 py-1 text-[11px] font-semibold text-panel-text transition-[background-color,transform] duration-150 active:scale-[0.96] min-[769px]:hover:bg-panel-accent min-[769px]:hover:text-white"
-														>
-															<span>{t("notifications.bell.viewAll")}</span>
-															<ArrowIcon className="size-3" />
-														</button>
-													</div>
 												</div>
 											</div>
-										</div>
-									</motion.div>
-								</div>
-							) : null}
-						</AnimatePresence>,
-						document.body,
-					)
-				: null}
-			{typeof document !== "undefined"
-				? createPortal(
-						<AnimatePresence>
-							{showPushPrompt &&
-							!incomingNotification &&
-							!location.pathname.endsWith("/notifications") ? (
-								<div className="pointer-events-auto fixed bottom-[calc(env(safe-area-inset-bottom,0px)+84px)] end-4 z-[10008] w-full max-w-[min(360px,calc(100vw-28px))] min-[769px]:bottom-auto min-[769px]:top-[76px]">
+										</motion.div>
+									);
+								})}
+								{shouldShowPushPrompt ? (
 									<motion.div
+										key="push-prompt"
+										layout
 										initial={{ opacity: 0, y: -10, scale: 0.97 }}
 										animate={{ opacity: 1, y: 0, scale: 1 }}
-										exit={{ opacity: 0, y: -8, scale: 0.97 }}
+										exit={{ opacity: 0, y: -8, scale: 0.96 }}
 										transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+										className="pointer-events-auto"
 									>
 										<div
 											dir={isRTL ? "rtl" : "ltr"}
@@ -425,9 +450,9 @@ export const NotificationProvider: FC<{ children: ReactNode }> = ({
 											</div>
 										</div>
 									</motion.div>
-								</div>
-							) : null}
-						</AnimatePresence>,
+								) : null}
+							</AnimatePresence>
+						</div>,
 						document.body,
 					)
 				: null}
