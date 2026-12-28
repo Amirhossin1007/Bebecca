@@ -162,12 +162,21 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 	}) => (
 		<Fragment>
 			<TableRow
+				tabIndex={0}
+				aria-expanded={isExpanded}
 				data-state={isSelected ? "selected" : undefined}
 				data-expanded={isExpanded ? "true" : undefined}
 				onClick={() => onToggleExpand(user.username)}
+				onKeyDown={(event) => {
+					if (event.target !== event.currentTarget) return;
+					if (event.key === "Enter" || event.key === " ") {
+						event.preventDefault();
+						onToggleExpand(user.username);
+					}
+				}}
 				onContextMenu={(event) => onRowContextMenu(event, user)}
 				className={cn(
-					"group/row cursor-pointer border-b border-panel-border/60 transition-[background-color] duration-100 last:border-b-0 min-[769px]:hover:bg-panel-elevated/45",
+					"group/row cursor-pointer border-b border-panel-border/60 transition-[background-color] duration-100 last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/45",
 					isSelected &&
 						"bg-panel-accent/[0.05] min-[769px]:hover:bg-panel-accent/[0.08]",
 					isExpanded && "border-b-0 bg-panel-elevated/35",
@@ -393,15 +402,17 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	useEffect(() => {
 		if (users.length === 0) return;
 		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.defaultPrevented) return;
 			if (!(event.ctrlKey || event.metaKey)) return;
 			if (event.key.toLowerCase() !== "a") return;
 			if (isEditableTarget(event.target) || hasOpenDialog()) return;
+			if (isDesktop && containerRef.current?.offsetParent === null) return;
 			event.preventDefault();
 			onSelectionChange(users.map((user) => user.username));
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [onSelectionChange, users]);
+	}, [isDesktop, onSelectionChange, users]);
 
 	const activeColumns = useMemo(
 		() => columns.filter((column) => columnVisibility[column.id] !== false),

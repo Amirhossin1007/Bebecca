@@ -32,12 +32,15 @@ import {
 import {
 	type CSSProperties,
 	type FC,
+	lazy,
 	type ReactNode,
+	Suspense,
 	useMemo,
 	useState,
 } from "react";
-import ReactApexChart from "react-apexcharts";
 import { useTranslation } from "react-i18next";
+
+const ReactApexChart = lazy(() => import("react-apexcharts"));
 import type { UserListItem } from "types/User";
 import {
 	buildRelativeTimeParts,
@@ -670,13 +673,19 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 
 								{hasAnyChartData ? (
 									<div dir="ltr" className="w-full overflow-hidden">
-										<ReactApexChart
-											key={chartType}
-											options={trendChart.options}
-											series={trendChart.series}
-											type={chartType}
-											height={180}
-										/>
+										<Suspense
+											fallback={
+												<Skeleton className="h-[180px] w-full rounded-[12px]" />
+											}
+										>
+											<ReactApexChart
+												key={chartType}
+												options={trendChart.options}
+												series={trendChart.series}
+												type={chartType}
+												height={180}
+											/>
+										</Suspense>
 									</div>
 								) : (
 									<div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
@@ -745,12 +754,18 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 									{usageNodes.length > 0 ? (
 										<div className="grid grid-cols-1 md:grid-cols-[204px_minmax(0,1fr)]">
 											<div className="flex items-center justify-center border-b border-panel-border/60 p-4 md:border-b-0 md:border-e">
-												<ReactApexChart
-													options={usage.options}
-													series={usage.series}
-													type="donut"
-													height={184}
-												/>
+												<Suspense
+													fallback={
+														<Skeleton className="size-[160px] rounded-full" />
+													}
+												>
+													<ReactApexChart
+														options={usage.options}
+														series={usage.series}
+														type="donut"
+														height={184}
+													/>
+												</Suspense>
 											</div>
 											<div className="min-w-0">
 												{renderNodeRows(usageNodes)}

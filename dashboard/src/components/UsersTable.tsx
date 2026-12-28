@@ -528,7 +528,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						disabledColumnIds={unavailableColumns}
 						onChange={setColumnVisibility}
 						showLabel
-						triggerClassName="rounded-none border-0 bg-transparent dark:bg-transparent shadow-none min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
+						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
 					/>,
 				)
 			) : (

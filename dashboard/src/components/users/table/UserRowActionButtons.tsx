@@ -88,7 +88,9 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 	}, [copied]);
 
 	return (
-		<fieldset
+		<div
+			role="toolbar"
+			aria-label={t("actions")}
 			dir={isRTL ? "rtl" : "ltr"}
 			onClick={(event) => {
 				event.preventDefault();
@@ -98,7 +100,7 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 				event.stopPropagation();
 			}}
 			className={cn(
-				"m-0 flex flex-row flex-nowrap items-center justify-end gap-0.5 border-0 p-0 transition-opacity duration-150 min-[769px]:opacity-65 min-[769px]:group-hover/row:opacity-100 focus-within:opacity-100",
+				"m-0 flex flex-row flex-nowrap items-center justify-end gap-0.5 border-0 p-0",
 			)}
 		>
 			{!menuOnly && (
@@ -204,7 +206,7 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 					label={t("actions")}
 				/>
 			)}
-		</fieldset>
+		</div>
 	);
 };
 

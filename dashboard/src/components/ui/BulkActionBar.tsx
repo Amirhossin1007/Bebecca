@@ -1,5 +1,4 @@
 import { Button } from "components/ui/button";
-import { spotlightRef } from "components/users/pointerSpotlight";
 import { cn } from "lib/cn";
 import {
 	type ComponentPropsWithoutRef,
@@ -26,20 +25,48 @@ const isModalOpen = () =>
 		),
 	).some((element) => !element.closest("[data-radix-popper-content-wrapper]"));
 
-const useModalOpen = () => {
+const useModalOpen = (active: boolean) => {
 	const [isOpen, setIsOpen] = useState(false);
 	useEffect(() => {
-		const update = () => setIsOpen(isModalOpen());
+		if (!active) {
+			setIsOpen(false);
+			return undefined;
+		}
+		let rafId: number | null = null;
+		const update = () => {
+			rafId = null;
+			setIsOpen(isModalOpen());
+		};
+		const schedule = () => {
+			if (rafId !== null) return;
+			rafId = window.requestAnimationFrame(update);
+		};
 		update();
-		const observer = new MutationObserver(update);
+		const observer = new MutationObserver((mutations) => {
+			for (const mutation of mutations) {
+				if (mutation.attributeName === "data-state") {
+					schedule();
+					return;
+				}
+				if (mutation.type === "childList") {
+					schedule();
+					return;
+				}
+			}
+		});
 		observer.observe(document.body, {
 			childList: true,
 			subtree: true,
 			attributes: true,
 			attributeFilter: ["data-state"],
 		});
-		return () => observer.disconnect();
-	}, []);
+		return () => {
+			observer.disconnect();
+			if (rafId !== null) {
+				window.cancelAnimationFrame(rafId);
+			}
+		};
+	}, [active]);
 	return isOpen;
 };
 
@@ -52,12 +79,11 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 	...props
 }) => {
 	const { t } = useTranslation();
-	const isModalOpenNow = useModalOpen();
+	const isModalOpenNow = useModalOpen(selectedCount > 0);
 	const isVisible = selectedCount > 0 && !isModalOpenNow;
 
 	return (
 		<div
-			ref={spotlightRef}
 			data-slot="bulk-action-bar"
 			data-visible={isVisible ? "true" : undefined}
 			aria-hidden={!isVisible}
@@ -71,7 +97,6 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 				className,
 			)}
 		>
-			<div aria-hidden="true" className="rb-spotlight-overlay" />
 			<div className="relative z-[1] flex flex-wrap items-center justify-between gap-3">
 				<div className="flex flex-row items-center gap-3">
 					<p className="text-sm font-semibold text-panel-text tabular-nums">

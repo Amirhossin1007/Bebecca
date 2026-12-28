@@ -281,12 +281,12 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		const labelText = isCopied ? t("copied") : String(action.label);
 
 		const stateClasses = isCopied
-			? "border-emerald-600/40 bg-emerald-600/12 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-500/16 dark:text-emerald-300 min-[769px]:hover:border-emerald-500/60 min-[769px]:hover:bg-emerald-500/20 min-[769px]:hover:text-emerald-600 dark:min-[769px]:hover:border-emerald-400/70 dark:min-[769px]:hover:bg-emerald-400/25 dark:min-[769px]:hover:text-emerald-200"
+			? "border-panel-success/40 bg-panel-success/12 text-panel-success min-[769px]:hover:border-panel-success/60 min-[769px]:hover:bg-panel-success/18 min-[769px]:hover:text-panel-success"
 			: options?.danger
-				? "border-red-600/35 bg-red-600/10 text-red-600 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-400 min-[769px]:hover:border-red-500/55 min-[769px]:hover:bg-red-500/18 min-[769px]:hover:text-red-500 dark:min-[769px]:hover:border-red-400/70 dark:min-[769px]:hover:bg-red-400/25 dark:min-[769px]:hover:text-red-300"
+				? "border-panel-danger/35 bg-panel-danger/10 text-panel-danger min-[769px]:hover:border-panel-danger/55 min-[769px]:hover:bg-panel-danger/16 min-[769px]:hover:text-panel-danger"
 				: options?.primary
-					? "border-blue-600/35 bg-blue-600/10 font-semibold text-blue-600 dark:border-blue-500/45 dark:bg-blue-500/18 dark:text-blue-400 min-[769px]:hover:border-blue-500/55 min-[769px]:hover:bg-blue-500/18 min-[769px]:hover:text-blue-500 dark:min-[769px]:hover:border-blue-400/75 dark:min-[769px]:hover:bg-blue-400/28 dark:min-[769px]:hover:text-blue-300"
-					: "border-panel-border/80 bg-panel-surface text-panel-text-secondary dark:border-panel-border/80 dark:bg-panel-surface dark:text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:border-panel-border-strong dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text";
+					? "border-panel-accent/35 bg-panel-accent/10 font-semibold text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/16 min-[769px]:hover:text-panel-accent"
+					: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text";
 
 		return (
 			<Button
@@ -404,11 +404,13 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			)}
 
 			{hasFooter && (
-				<fieldset
+				<div
+					role="toolbar"
+					aria-label={t("actions")}
 					onClick={(event) => event.stopPropagation()}
 					onKeyDown={(event) => event.stopPropagation()}
 					className={cn(
-						"m-0 border-0 p-0",
+						"m-0",
 						detailFields.length > 0 && "border-t border-panel-border/50 pt-3",
 					)}
 				>
@@ -516,7 +518,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 							</div>
 						</div>
 					)}
-				</fieldset>
+				</div>
 			)}
 		</div>
 	);

@@ -15,6 +15,7 @@ import type { UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
 import { generateUserLinks } from "utils/userLinks";
 import { UserExpandedPanel } from "./UserExpandedPanel";
+import { useExpandPresence } from "./ExpandReveal";
 import { toMenuItems } from "./UserRowActionButtons";
 import {
 	formatUsernamePreview,
@@ -132,6 +133,11 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 	const canTriggerDelete = Boolean(
 		(onRequestDelete || onDelete) && (canDelete ?? true),
 	);
+	const {
+		mounted: expandMounted,
+		revealed: expandRevealed,
+		handleTransitionEnd: handleExpandTransitionEnd,
+	} = useExpandPresence(expanded, 240);
 
 	return (
 		<article
@@ -183,17 +189,17 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						/>
 					</div>
 
-					<div className="flex w-full min-w-0 items-center justify-between gap-2 text-xs">
+					<div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs">
 						<UserStatusLabel
 							status={user.status}
 							className="shrink-0 text-xs"
 						/>
 						{user.service_name ? (
-							<span className="min-w-0 truncate text-end font-medium text-panel-text-secondary">
+							<span className="max-w-full min-w-0 truncate text-end font-medium text-panel-text-secondary">
 								<AppleEmojiText>{user.service_name}</AppleEmojiText>
 							</span>
 						) : (
-							<span className="min-w-0 truncate text-end text-panel-text-muted">
+							<span className="max-w-full min-w-0 truncate text-end text-panel-text-muted">
 								{t("usersTable.defaultService")}
 							</span>
 						)}
@@ -235,23 +241,36 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 				</div>
 			</div>
 
-			{expanded ? (
-				<div className="rb-tab-enter">
-					<UserExpandedPanel
-						user={user}
-						columns={columns}
-						rowActions={resolvedRowActions}
-						variant="mobile"
-						onEdit={canTriggerEdit && onEdit ? () => onEdit(user) : undefined}
-						onRequestDelete={
-							canTriggerDelete && onRequestDelete
-								? () => onRequestDelete(user)
-								: undefined
+			{expandMounted ? (
+				<div
+					inert={!expanded || undefined}
+					onTransitionEnd={(event) => {
+						if (event.propertyName === "grid-template-rows") {
+							handleExpandTransitionEnd(event.target === event.currentTarget);
 						}
-						onDelete={
-							canTriggerDelete && onDelete ? () => onDelete(user) : undefined
-						}
-					/>
+					}}
+					className={cn(
+						"grid overflow-hidden transition-[grid-template-rows] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+						expandRevealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+					)}
+				>
+					<div className="min-h-0 overflow-hidden">
+						<UserExpandedPanel
+							user={user}
+							columns={columns}
+							rowActions={resolvedRowActions}
+							variant="mobile"
+							onEdit={canTriggerEdit && onEdit ? () => onEdit(user) : undefined}
+							onRequestDelete={
+								canTriggerDelete && onRequestDelete
+									? () => onRequestDelete(user)
+									: undefined
+							}
+							onDelete={
+								canTriggerDelete && onDelete ? () => onDelete(user) : undefined
+							}
+						/>
+					</div>
 				</div>
 			) : null}
 		</article>

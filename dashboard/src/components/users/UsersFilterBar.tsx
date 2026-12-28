@@ -252,12 +252,12 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 	const filterTriggerButton = (
 		<Button
 			aria-label={t("filters.advancedButton")}
-			variant="ghost"
+			variant="outline"
 			size="default"
 			className={cn(
-				"h-9 gap-1.5 rounded-none border-0 bg-transparent px-2.5 text-xs font-medium text-panel-text-secondary shadow-none min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:h-10 max-sm:w-full max-sm:justify-center sm:px-3 sm:text-[13px]",
+				"h-9 min-w-0 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:h-10 max-sm:w-full max-sm:justify-center sm:px-3 sm:text-[13px]",
 				hasClearableFilters &&
-					"bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent-hover",
+					"border-panel-accent/40 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent-hover",
 			)}
 		>
 			<Filter aria-hidden="true" className="size-3.5 shrink-0" />
@@ -347,7 +347,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					}
 				/>
 
-				<div className="inline-flex shrink-0 items-stretch overflow-hidden rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs divide-x divide-panel-border/65 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+				<div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
 					{isDesktop ? (
 						<Popover>
 							<PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>
@@ -421,7 +421,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 						sorting={userSorting}
 						onSortingChange={handleUserSortChange}
 						showLabel
-						triggerClassName="rounded-none border-0 bg-transparent shadow-none min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
+						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
 					/>
 
 					{endActions}

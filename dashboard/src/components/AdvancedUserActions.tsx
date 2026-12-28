@@ -34,18 +34,27 @@ import useGetUser from "hooks/useGetUser";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
-import { NO_GROUP_FILTER, useGroups, useInvalidateLabels, useTags } from "service/labels";
+import {
+	NO_GROUP_FILTER,
+	useGroups,
+	useInvalidateLabels,
+	useTags,
+} from "service/labels";
 import { AdminRole, AdminTrafficLimitMode } from "types/Admin";
-import type { AdvancedUserActionPayload, AdvancedUserActionScopeStatus, AdvancedUserActionStatus } from "types/User";
+import type {
+	AdvancedUserActionPayload,
+	AdvancedUserActionScopeStatus,
+	AdvancedUserActionStatus,
+} from "types/User";
 import { isUserManagementLocked } from "utils/adminTraffic";
 
-// `className="w-4 h-4"` (Tailwind) is a no-op in this project - there is no
-// Tailwind build step - so the raw 24x24 heroicon rendered ~2.4x oversized
-// next to the neighboring 16px icons. Size it the same way every other
-// toolbar icon in this codebase is sized, via Chakra's style props.
 const AdvancedActionsIcon = withClass(Sparkles, "w-4 h-4");
 
-type FactorAction = "multiply_expire" | "divide_expire" | "multiply_traffic" | "divide_traffic";
+type FactorAction =
+	| "multiply_expire"
+	| "divide_expire"
+	| "multiply_traffic"
+	| "divide_traffic";
 const factorLabelKeys = {
 	multiply_expire: "filters.advancedActions.expireSection.multiplyButton",
 	divide_expire: "filters.advancedActions.expireSection.divideButton",
@@ -53,7 +62,13 @@ const factorLabelKeys = {
 	divide_traffic: "filters.advancedActions.trafficSection.divideButton",
 } as const;
 const cleanupOptions: AdvancedUserActionStatus[] = ["expired", "limited"];
-const scopeStatusOptions: AdvancedUserActionScopeStatus[] = ["active", "on_hold", "limited", "expired", "disabled"];
+const scopeStatusOptions: AdvancedUserActionScopeStatus[] = [
+	"active",
+	"on_hold",
+	"limited",
+	"expired",
+	"disabled",
+];
 const MAX_RECENT_RUNS = 8;
 
 type OwnerSelection = "my_users" | "all_users" | `admin:${string}`;
@@ -84,16 +99,19 @@ const parseTargetUsernames = (value: string) =>
 	).slice(0, 500);
 
 type AdvancedUserActionsProps = {
-	/** Render the trigger as a round icon button for tight toolbars. */
 	compact?: boolean;
-	/** Render the controls directly inside the Bulk Actions page. */
 	embedded?: boolean;
 };
 
-const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUserActionsProps) => {
+const AdvancedUserActions = ({
+	compact = false,
+	embedded = false,
+}: AdvancedUserActionsProps) => {
 	const { t } = useTranslation();
-	
-	const performBulkUserAction = useDashboard((state) => state.performBulkUserAction);
+
+	const performBulkUserAction = useDashboard(
+		(state) => state.performBulkUserAction,
+	);
 	const { userData } = useGetUser();
 	const userManagementLocked = isUserManagementLocked(userData);
 	const { isOpen, onOpen, onClose } = useDisclosure();
@@ -102,12 +120,17 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	const [expireFactor, setExpireFactor] = useState("");
 	const [trafficFactor, setTrafficFactor] = useState("");
 	const [cleanupDays, setCleanupDays] = useState("");
-	const [selectedStatuses, setSelectedStatuses] = useState<AdvancedUserActionStatus[]>(["expired", "limited"]);
-	const [selectedScopeStatuses, setSelectedScopeStatuses] = useState<AdvancedUserActionScopeStatus[]>(["active"]);
+	const [selectedStatuses, setSelectedStatuses] = useState<
+		AdvancedUserActionStatus[]
+	>(["expired", "limited"]);
+	const [selectedScopeStatuses, setSelectedScopeStatuses] = useState<
+		AdvancedUserActionScopeStatus[]
+	>(["active"]);
 	const [busy, setBusy] = useState<string | null>(null);
 	const [pending, setPending] = useState<PendingRun | null>(null);
 	const [recentRuns, setRecentRuns] = useState<RecentRun[]>([]);
-	const [ownerSelection, setOwnerSelection] = useState<OwnerSelection>("my_users");
+	const [ownerSelection, setOwnerSelection] =
+		useState<OwnerSelection>("my_users");
 	const [selectedServiceValue, setSelectedServiceValue] = useState("");
 	const [targetServiceValue, setTargetServiceValue] = useState("");
 	const [targetUsernames, setTargetUsernames] = useState("");
@@ -117,7 +140,9 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	const location = useLocation();
 	const [labelTarget, setLabelTarget] = useState<LabelFilterValue>(() => {
 		const group = new URLSearchParams(location.search).get("group");
-		return group ? { ...EMPTY_LABEL_FILTER, groups: [group] } : EMPTY_LABEL_FILTER;
+		return group
+			? { ...EMPTY_LABEL_FILTER, groups: [group] }
+			: EMPTY_LABEL_FILTER;
 	});
 	const [newGroupId, setNewGroupId] = useState<number | null>(null);
 	const [labelTags, setLabelTags] = useState<string[]>([]);
@@ -125,17 +150,27 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	const { data: userTags = [] } = useTags("user");
 	const invalidateLabels = useInvalidateLabels();
 	const adminList = useAdminsStore((store) => store.adminOptions);
-	const adminOptionsLoading = useAdminsStore((store) => store.adminOptionsLoading);
+	const adminOptionsLoading = useAdminsStore(
+		(store) => store.adminOptionsLoading,
+	);
 	const fetchAdminOptions = useAdminsStore((store) => store.fetchAdminOptions);
 	const serviceOptions = useServicesStore((store) => store.serviceOptions);
-	const serviceOptionsLoading = useServicesStore((store) => store.isOptionsLoading);
-	const fetchServiceOptions = useServicesStore((store) => store.fetchServiceOptions);
+	const serviceOptionsLoading = useServicesStore(
+		(store) => store.isOptionsLoading,
+	);
+	const fetchServiceOptions = useServicesStore(
+		(store) => store.fetchServiceOptions,
+	);
 
-	const hasScopeSelect = userData.role === AdminRole.Sudo || userData.role === AdminRole.FullAccess;
+	const hasScopeSelect =
+		userData.role === AdminRole.Sudo || userData.role === AdminRole.FullAccess;
 	const canSeeServiceControls = hasScopeSelect;
-	const canUseAdvanced = Boolean(userData.permissions?.users?.advanced_actions ?? true);
+	const canUseAdvanced = Boolean(
+		userData.permissions?.users?.advanced_actions ?? true,
+	);
 	const serviceTransferDisabled = Boolean(
-		userData.use_service_traffic_limits || userData.traffic_limit_mode === AdminTrafficLimitMode.CreatedTraffic,
+		userData.use_service_traffic_limits ||
+			userData.traffic_limit_mode === AdminTrafficLimitMode.CreatedTraffic,
 	);
 
 	useEffect(() => {
@@ -161,12 +196,16 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	const resolveTargetAdminUsername = () => {
 		if (!hasScopeSelect) return userData.username;
 		if (ownerSelection === "all_users") return null;
-		if (ownerSelection.startsWith("admin:")) return ownerSelection.replace(/^admin:/, "");
+		if (ownerSelection.startsWith("admin:"))
+			return ownerSelection.replace(/^admin:/, "");
 		return userData.username;
 	};
 
-	const showToast = (description: string, status: "success" | "error" | "warning") => {
-		toast(t("filters.advancedActions.modalTitle"));
+	const showToast = (
+		description: string,
+		status: "success" | "error" | "warning",
+	) => {
+		toast[status](t("filters.advancedActions.modalTitle"), { description });
 	};
 
 	const resolveErrorMessage = (error?: unknown, fallback?: string) => {
@@ -181,12 +220,16 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 		showToast(message ?? t("filters.advancedActions.error.general"), "error");
 	};
 
-	const buildServiceScopePayload = (): Partial<Pick<AdvancedUserActionPayload, "service_id">> => {
+	const buildServiceScopePayload = (): Partial<
+		Pick<AdvancedUserActionPayload, "service_id">
+	> => {
 		if (!selectedServiceValue) return {};
 		return { service_id: Number(selectedServiceValue) };
 	};
 
-	const buildTargetingPayload = (includeStatusAge = true): Partial<AdvancedUserActionPayload> | null => {
+	const buildTargetingPayload = (
+		includeStatusAge = true,
+	): Partial<AdvancedUserActionPayload> | null => {
 		const parseDays = (value: string) => Math.floor(Number(value));
 		const payload: Partial<AdvancedUserActionPayload> = {};
 		const usernames = parseTargetUsernames(targetUsernames);
@@ -207,7 +250,9 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 		for (const item of [
 			{ value: lastOnlineDays, key: "last_online_days" as const },
 			{ value: createdBeforeDays, key: "created_before_days" as const },
-			...(includeStatusAge ? [{ value: statusAgeDays, key: "status_age_days" as const }] : []),
+			...(includeStatusAge
+				? [{ value: statusAgeDays, key: "status_age_days" as const }]
+				: []),
 		]) {
 			if (!item.value.trim()) continue;
 			const days = parseDays(item.value);
@@ -228,15 +273,27 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				? t("filters.advancedActions.scope.allUsers")
 				: ownerSelection.replace(/^admin:/, "");
 	const serviceLabel = selectedServiceValue
-		? (serviceOptions.find((service) => String(service.id) === selectedServiceValue)?.name ?? selectedServiceValue)
+		? (serviceOptions.find(
+				(service) => String(service.id) === selectedServiceValue,
+			)?.name ?? selectedServiceValue)
 		: t("filters.advancedActions.service.all");
 	const statusLabel =
-		selectedScopeStatuses.map((status) => t(`filters.advancedActions.scopeStatuses.${status}`, status)).join(", ") || "-";
+		selectedScopeStatuses
+			.map((status) =>
+				t(`filters.advancedActions.scopeStatuses.${status}`, status),
+			)
+			.join(", ") || "-";
 	const usernameCount = parseTargetUsernames(targetUsernames).length;
 	const conditionParts = [
-		lastOnlineDays.trim() ? `${t("filters.advancedActions.conditions.lastOnline")}: ${lastOnlineDays}` : null,
-		statusAgeDays.trim() ? `${t("filters.advancedActions.conditions.statusAge")}: ${statusAgeDays}` : null,
-		createdBeforeDays.trim() ? `${t("filters.advancedActions.conditions.createdBefore")}: ${createdBeforeDays}` : null,
+		lastOnlineDays.trim()
+			? `${t("filters.advancedActions.conditions.lastOnline")}: ${lastOnlineDays}`
+			: null,
+		statusAgeDays.trim()
+			? `${t("filters.advancedActions.conditions.statusAge")}: ${statusAgeDays}`
+			: null,
+		createdBeforeDays.trim()
+			? `${t("filters.advancedActions.conditions.createdBefore")}: ${createdBeforeDays}`
+			: null,
 	].filter(Boolean) as string[];
 	const groupLabel = labelTarget.groups
 		.map((group) =>
@@ -250,7 +307,13 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 		groupLabel ? `${t("groups.group")}: ${groupLabel}` : null,
 		tagsLabel ? `${t("tags.title")}: ${tagsLabel}` : null,
 	].filter(Boolean) as string[];
-	const scopeText = [ownerLabel, serviceLabel, statusLabel, ...labelParts, ...conditionParts].join(" · ");
+	const scopeText = [
+		ownerLabel,
+		serviceLabel,
+		statusLabel,
+		...labelParts,
+		...conditionParts,
+	].join(" · ");
 
 	const execute = async (
 		key: string,
@@ -265,14 +328,34 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 			const message = success(result.count ?? 0);
 			showToast(message, "success");
 			setRecentRuns((prev) =>
-				[{ id: Date.now(), label, ok: true, detail: message, time: new Date() }, ...prev].slice(0, MAX_RECENT_RUNS),
+				[
+					{
+						id: Date.now(),
+						label,
+						ok: true,
+						detail: message,
+						time: new Date(),
+					},
+					...prev,
+				].slice(0, MAX_RECENT_RUNS),
 			);
 			onSuccess?.();
 		} catch (error) {
-			const message = resolveErrorMessage(error) ?? t("filters.advancedActions.error.general");
+			const message =
+				resolveErrorMessage(error) ??
+				t("filters.advancedActions.error.general");
 			handleError(message);
 			setRecentRuns((prev) =>
-				[{ id: Date.now(), label, ok: false, detail: message, time: new Date() }, ...prev].slice(0, MAX_RECENT_RUNS),
+				[
+					{
+						id: Date.now(),
+						label,
+						ok: false,
+						detail: message,
+						time: new Date(),
+					},
+					...prev,
+				].slice(0, MAX_RECENT_RUNS),
 			);
 		} finally {
 			setBusy(null);
@@ -292,7 +375,14 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 			title: request.label,
 			description: `${request.detail}\n${scopeText}`,
 			danger: Boolean(request.danger),
-			run: () => execute(request.key, request.label, request.payload, request.success, request.onSuccess),
+			run: () =>
+				execute(
+					request.key,
+					request.label,
+					request.payload,
+					request.success,
+					request.onSuccess,
+				),
 		});
 	};
 
@@ -332,7 +422,8 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				...buildServiceScopePayload(),
 				...targeting,
 			},
-			success: (count) => t("filters.advancedActions.success.expire", { count }),
+			success: (count) =>
+				t("filters.advancedActions.success.expire", { count }),
 			onSuccess: () => setExpireDays(""),
 		});
 	};
@@ -367,12 +458,17 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				...buildServiceScopePayload(),
 				...targeting,
 			},
-			success: (count) => t("filters.advancedActions.success.traffic", { count, value }),
+			success: (count) =>
+				t("filters.advancedActions.success.traffic", { count, value }),
 			onSuccess: () => setTrafficGb(""),
 		});
 	};
 
-	const askFactor = (action: FactorAction, factorText: string, clear: () => void) => {
+	const askFactor = (
+		action: FactorAction,
+		factorText: string,
+		clear: () => void,
+	) => {
 		const factor = Number(factorText);
 		if (!Number.isFinite(factor) || factor <= 0) {
 			showToast(t("filters.advancedActions.error.invalidFactor"), "warning");
@@ -399,7 +495,12 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				...targeting,
 			},
 			success: (count) =>
-				t(action.endsWith("expire") ? "filters.advancedActions.success.expire" : "filters.advancedActions.success.trafficFactor", { count }),
+				t(
+					action.endsWith("expire")
+						? "filters.advancedActions.success.expire"
+						: "filters.advancedActions.success.trafficFactor",
+					{ count },
+				),
 			onSuccess: clear,
 		});
 	};
@@ -431,7 +532,8 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				...buildServiceScopePayload(),
 				...targeting,
 			},
-			success: (count) => t("filters.advancedActions.success.cleanup", { count }),
+			success: (count) =>
+				t("filters.advancedActions.success.cleanup", { count }),
 			onSuccess: () => setCleanupDays(""),
 		});
 	};
@@ -439,7 +541,11 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	const askStatus = (action: "disable_users" | "activate_users") => {
 		const targeting = buildTargetingPayload(false);
 		if (!targeting) return;
-		const label = t(action === "disable_users" ? "bulkActions.status.disable" : "bulkActions.status.activate");
+		const label = t(
+			action === "disable_users"
+				? "bulkActions.status.disable"
+				: "bulkActions.status.activate",
+		);
 		askToRun({
 			key: action,
 			label,
@@ -455,7 +561,9 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 		});
 	};
 
-	const askLabels = (action: "set_group" | "clear_group" | "add_tags" | "remove_tags") => {
+	const askLabels = (
+		action: "set_group" | "clear_group" | "add_tags" | "remove_tags",
+	) => {
 		const targeting = buildTargetingPayload(false);
 		if (!targeting) return;
 		const base: AdvancedUserActionPayload = {
@@ -471,7 +579,9 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				return;
 			}
 			base.target_group_id = newGroupId;
-			detail = userGroups.find((item) => item.id === newGroupId)?.name ?? String(newGroupId);
+			detail =
+				userGroups.find((item) => item.id === newGroupId)?.name ??
+				String(newGroupId);
 		}
 		if (action === "add_tags" || action === "remove_tags") {
 			if (!labelTags.length) {
@@ -499,12 +609,17 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	const askChangeService = () => {
 		const targetId = Number(targetServiceValue);
 		if (!targetServiceValue || !Number.isFinite(targetId) || targetId <= 0) {
-			showToast(t("filters.advancedActions.error.targetServiceRequired"), "warning");
+			showToast(
+				t("filters.advancedActions.error.targetServiceRequired"),
+				"warning",
+			);
 			return;
 		}
 		const targeting = buildTargetingPayload();
 		if (!targeting) return;
-		const targetName = serviceOptions.find((service) => service.id === targetId)?.name ?? targetServiceValue;
+		const targetName =
+			serviceOptions.find((service) => service.id === targetId)?.name ??
+			targetServiceValue;
 		const label = t("filters.advancedActions.serviceChange.button");
 		askToRun({
 			key: "change_service",
@@ -519,7 +634,8 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				...(targeting.status_age_days ? { scope: selectedScopeStatuses } : {}),
 				...targeting,
 			},
-			success: (count) => t("filters.advancedActions.success.changeService", { count }),
+			success: (count) =>
+				t("filters.advancedActions.success.changeService", { count }),
 		});
 	};
 
@@ -528,27 +644,44 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	}
 
 	const who = (
-		<SettingsCard title={t("bulkActions.edit.who")} description={t("bulkActions.edit.whoHelp")}>
+		<SettingsCard
+			title={t("bulkActions.edit.who")}
+			description={t("bulkActions.edit.whoHelp")}
+		>
 			{hasScopeSelect || canSeeServiceControls ? (
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 					{hasScopeSelect ? (
-						<FormField label={t("filters.advancedActions.scope.label")} description={t("filters.advancedActions.scope.helper")}>
+						<FormField
+							label={t("filters.advancedActions.scope.label")}
+							description={t("filters.advancedActions.scope.helper")}
+						>
 							<Select
 								value={ownerSelection}
 								onChange={(event) => {
 									const nextValue = event.target.value;
-									if (nextValue === "my_users" || nextValue === "all_users" || nextValue.startsWith("admin:")) {
+									if (
+										nextValue === "my_users" ||
+										nextValue === "all_users" ||
+										nextValue.startsWith("admin:")
+									) {
 										setOwnerSelection(nextValue as OwnerSelection);
 									}
 								}}
 								size="sm"
 							>
-								<option value="my_users">{t("filters.advancedActions.scope.myUsers")}</option>
-								<option value="all_users">{t("filters.advancedActions.scope.allUsers")}</option>
+								<option value="my_users">
+									{t("filters.advancedActions.scope.myUsers")}
+								</option>
+								<option value="all_users">
+									{t("filters.advancedActions.scope.allUsers")}
+								</option>
 								{adminList
 									.filter((record) => record.username !== userData.username)
 									.map((record) => (
-										<option key={record.username} value={`admin:${record.username}`}>
+										<option
+											key={record.username}
+											value={`admin:${record.username}`}
+										>
 											{record.username}
 										</option>
 									))}
@@ -556,9 +689,20 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 						</FormField>
 					) : null}
 					{canSeeServiceControls ? (
-						<FormField label={t("filters.advancedActions.service.label")} description={t("filters.advancedActions.service.helper")}>
-							<Select value={selectedServiceValue} onChange={(event) => setSelectedServiceValue(event.target.value)} size="sm">
-								<option value="">{t("filters.advancedActions.service.all")}</option>
+						<FormField
+							label={t("filters.advancedActions.service.label")}
+							description={t("filters.advancedActions.service.helper")}
+						>
+							<Select
+								value={selectedServiceValue}
+								onChange={(event) =>
+									setSelectedServiceValue(event.target.value)
+								}
+								size="sm"
+							>
+								<option value="">
+									{t("filters.advancedActions.service.all")}
+								</option>
 								{serviceOptions.map((service) => (
 									<option key={service.id} value={String(service.id)}>
 										{service.name}
@@ -572,23 +716,54 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 
 			<LabelFilter type="user" value={labelTarget} onChange={setLabelTarget} />
 
-			<FormField label={t("filters.advancedActions.conditions.usernames")} description={t("filters.advancedActions.conditions.usernamesHelp")}>
-				<Textarea value={targetUsernames} onChange={(event) => setTargetUsernames(event.target.value)} rows={2} className="font-mono" />
+			<FormField
+				label={t("filters.advancedActions.conditions.usernames")}
+				description={t("filters.advancedActions.conditions.usernamesHelp")}
+			>
+				<Textarea
+					value={targetUsernames}
+					onChange={(event) => setTargetUsernames(event.target.value)}
+					rows={2}
+					className="font-mono"
+				/>
 			</FormField>
 
 			<div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 				<FormField label={t("filters.advancedActions.conditions.lastOnline")}>
-					<NumberField inputMode="numeric" min={1} value={lastOnlineDays} doneLabel={t("common.done")} onChange={setLastOnlineDays} />
+					<NumberField
+						inputMode="numeric"
+						min={1}
+						value={lastOnlineDays}
+						doneLabel={t("common.done")}
+						onChange={setLastOnlineDays}
+					/>
 				</FormField>
 				<FormField label={t("filters.advancedActions.conditions.statusAge")}>
-					<NumberField inputMode="numeric" min={1} value={statusAgeDays} doneLabel={t("common.done")} onChange={setStatusAgeDays} />
+					<NumberField
+						inputMode="numeric"
+						min={1}
+						value={statusAgeDays}
+						doneLabel={t("common.done")}
+						onChange={setStatusAgeDays}
+					/>
 				</FormField>
-				<FormField label={t("filters.advancedActions.conditions.createdBefore")}>
-					<NumberField inputMode="numeric" min={1} value={createdBeforeDays} doneLabel={t("common.done")} onChange={setCreatedBeforeDays} />
+				<FormField
+					label={t("filters.advancedActions.conditions.createdBefore")}
+				>
+					<NumberField
+						inputMode="numeric"
+						min={1}
+						value={createdBeforeDays}
+						doneLabel={t("common.done")}
+						onChange={setCreatedBeforeDays}
+					/>
 				</FormField>
 			</div>
 
-			<FormField label={t("filters.advancedActions.scopeStatuses.title")} description={t("filters.advancedActions.scopeStatuses.helper")}>
+			<FormField
+				label={t("filters.advancedActions.scopeStatuses.title")}
+				description={t("filters.advancedActions.scopeStatuses.helper")}
+			>
 				<SegmentedMultiControl
 					label={t("filters.advancedActions.scopeStatuses.title")}
 					value={selectedScopeStatuses}
@@ -596,7 +771,9 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 						value: status,
 						label: t(`filters.advancedActions.scopeStatuses.${status}`, status),
 					}))}
-					onChange={(next) => setSelectedScopeStatuses(next as AdvancedUserActionScopeStatus[])}
+					onChange={(next) =>
+						setSelectedScopeStatuses(next as AdvancedUserActionScopeStatus[])
+					}
 				/>
 			</FormField>
 		</SettingsCard>
@@ -604,61 +781,163 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 
 	const actionCards = (
 		<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-			<SettingsCard title={t("filters.advancedActions.expireSection.title")} description={t("filters.advancedActions.expireSection.description")}>
-				<FormField label={t("filters.advancedActions.expireSection.inputLabel")} description={t("filters.advancedActions.expireSection.helper")}>
-					<NumberField inputMode="numeric" min={1} value={expireDays} doneLabel={t("common.done")} onChange={setExpireDays} />
+			<SettingsCard
+				title={t("filters.advancedActions.expireSection.title")}
+				description={t("filters.advancedActions.expireSection.description")}
+			>
+				<FormField
+					label={t("filters.advancedActions.expireSection.inputLabel")}
+					description={t("filters.advancedActions.expireSection.helper")}
+				>
+					<NumberField
+						inputMode="numeric"
+						min={1}
+						value={expireDays}
+						doneLabel={t("common.done")}
+						onChange={setExpireDays}
+					/>
 				</FormField>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={() => askExpire("extend_expire")} size="sm" loading={busy === "extend_expire"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askExpire("extend_expire")}
+						size="sm"
+						loading={busy === "extend_expire"}
+					>
 						{t("filters.advancedActions.expireSection.addButton")}
 					</Button>
-					<Button disabled={busy !== null} onClick={() => askExpire("reduce_expire")} variant="outline" size="sm" loading={busy === "reduce_expire"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askExpire("reduce_expire")}
+						variant="outline"
+						size="sm"
+						loading={busy === "reduce_expire"}
+					>
 						{t("filters.advancedActions.expireSection.removeButton")}
 					</Button>
 				</div>
-				<FormField label={t("filters.advancedActions.expireSection.factorLabel")}>
-					<NumberField min={0.01} step={0.1} value={expireFactor} doneLabel={t("common.done")} onChange={setExpireFactor} />
+				<FormField
+					label={t("filters.advancedActions.expireSection.factorLabel")}
+				>
+					<NumberField
+						min={0.01}
+						step={0.1}
+						value={expireFactor}
+						doneLabel={t("common.done")}
+						onChange={setExpireFactor}
+					/>
 				</FormField>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={() => askFactor("multiply_expire", expireFactor, () => setExpireFactor(""))} size="sm" loading={busy === "multiply_expire"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() =>
+							askFactor("multiply_expire", expireFactor, () =>
+								setExpireFactor(""),
+							)
+						}
+						size="sm"
+						loading={busy === "multiply_expire"}
+					>
 						{t("filters.advancedActions.expireSection.multiplyButton")}
 					</Button>
-					<Button disabled={busy !== null} onClick={() => askFactor("divide_expire", expireFactor, () => setExpireFactor(""))} variant="outline" size="sm" loading={busy === "divide_expire"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() =>
+							askFactor("divide_expire", expireFactor, () =>
+								setExpireFactor(""),
+							)
+						}
+						variant="outline"
+						size="sm"
+						loading={busy === "divide_expire"}
+					>
 						{t("filters.advancedActions.expireSection.divideButton")}
 					</Button>
 				</div>
 			</SettingsCard>
 
-			<SettingsCard title={t("filters.advancedActions.trafficSection.title")} description={t("filters.advancedActions.trafficSection.description")}>
-				<FormField label={t("filters.advancedActions.trafficSection.inputLabel")}>
+			<SettingsCard
+				title={t("filters.advancedActions.trafficSection.title")}
+				description={t("filters.advancedActions.trafficSection.description")}
+			>
+				<FormField
+					label={t("filters.advancedActions.trafficSection.inputLabel")}
+				>
 					<DataSizeField valueGb={trafficGb} onChangeGb={setTrafficGb} />
 				</FormField>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={() => askTraffic("increase_traffic")} size="sm" loading={busy === "increase_traffic"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askTraffic("increase_traffic")}
+						size="sm"
+						loading={busy === "increase_traffic"}
+					>
 						{t("filters.advancedActions.trafficSection.addButton")}
 					</Button>
-					<Button disabled={busy !== null} onClick={() => askTraffic("decrease_traffic")} variant="outline" size="sm" loading={busy === "decrease_traffic"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askTraffic("decrease_traffic")}
+						variant="outline"
+						size="sm"
+						loading={busy === "decrease_traffic"}
+					>
 						{t("filters.advancedActions.trafficSection.removeButton")}
 					</Button>
 				</div>
-				<FormField label={t("filters.advancedActions.trafficSection.factorLabel")}>
-					<NumberField min={0.01} step={0.1} value={trafficFactor} doneLabel={t("common.done")} onChange={setTrafficFactor} />
+				<FormField
+					label={t("filters.advancedActions.trafficSection.factorLabel")}
+				>
+					<NumberField
+						min={0.01}
+						step={0.1}
+						value={trafficFactor}
+						doneLabel={t("common.done")}
+						onChange={setTrafficFactor}
+					/>
 				</FormField>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={() => askFactor("multiply_traffic", trafficFactor, () => setTrafficFactor(""))} size="sm" loading={busy === "multiply_traffic"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() =>
+							askFactor("multiply_traffic", trafficFactor, () =>
+								setTrafficFactor(""),
+							)
+						}
+						size="sm"
+						loading={busy === "multiply_traffic"}
+					>
 						{t("filters.advancedActions.trafficSection.multiplyButton")}
 					</Button>
-					<Button disabled={busy !== null} onClick={() => askFactor("divide_traffic", trafficFactor, () => setTrafficFactor(""))} variant="outline" size="sm" loading={busy === "divide_traffic"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() =>
+							askFactor("divide_traffic", trafficFactor, () =>
+								setTrafficFactor(""),
+							)
+						}
+						variant="outline"
+						size="sm"
+						loading={busy === "divide_traffic"}
+					>
 						{t("filters.advancedActions.trafficSection.divideButton")}
 					</Button>
 				</div>
 			</SettingsCard>
 
 			{canSeeServiceControls && !serviceTransferDisabled ? (
-				<SettingsCard title={t("filters.advancedActions.serviceChange.title")} description={t("filters.advancedActions.serviceChange.helper")}>
+				<SettingsCard
+					title={t("filters.advancedActions.serviceChange.title")}
+					description={t("filters.advancedActions.serviceChange.helper")}
+				>
 					<FormField label={t("filters.advancedActions.service.label")}>
-						<Select value={targetServiceValue} onChange={(event) => setTargetServiceValue(event.target.value)} size="sm">
-							<option value="">{t("filters.advancedActions.serviceChange.placeholder")}</option>
+						<Select
+							value={targetServiceValue}
+							onChange={(event) => setTargetServiceValue(event.target.value)}
+							size="sm"
+						>
+							<option value="">
+								{t("filters.advancedActions.serviceChange.placeholder")}
+							</option>
 							{serviceOptions.map((service) => (
 								<option key={service.id} value={String(service.id)}>
 									{service.name}
@@ -667,52 +946,115 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 						</Select>
 					</FormField>
 					<div className="flex flex-row flex-wrap gap-2">
-						<Button disabled={busy !== null} onClick={askChangeService} size="sm" loading={busy === "change_service"}>
+						<Button
+							disabled={busy !== null}
+							onClick={askChangeService}
+							size="sm"
+							loading={busy === "change_service"}
+						>
 							{t("filters.advancedActions.serviceChange.button")}
 						</Button>
 					</div>
 				</SettingsCard>
 			) : null}
 
-			<SettingsCard title={t("bulkActions.status.title")} description={t("bulkActions.status.description")}>
+			<SettingsCard
+				title={t("bulkActions.status.title")}
+				description={t("bulkActions.status.description")}
+			>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={() => askStatus("activate_users")} size="sm" loading={busy === "activate_users"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askStatus("activate_users")}
+						size="sm"
+						loading={busy === "activate_users"}
+					>
 						{t("bulkActions.status.activate")}
 					</Button>
-					<Button disabled={busy !== null} onClick={() => askStatus("disable_users")} variant="outline" size="sm" loading={busy === "disable_users"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askStatus("disable_users")}
+						variant="outline"
+						size="sm"
+						loading={busy === "disable_users"}
+					>
 						{t("bulkActions.status.disable")}
 					</Button>
 				</div>
 			</SettingsCard>
 
-			<SettingsCard title={t("bulkActions.labels.title")} description={t("bulkActions.labels.description")}>
+			<SettingsCard
+				title={t("bulkActions.labels.title")}
+				description={t("bulkActions.labels.description")}
+			>
 				<FormField label={t("bulkActions.labels.targetGroup")}>
-					<GroupSelect type="user" value={newGroupId} onChange={setNewGroupId} />
+					<GroupSelect
+						type="user"
+						value={newGroupId}
+						onChange={setNewGroupId}
+					/>
 				</FormField>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={() => askLabels("set_group")} size="sm" loading={busy === "set_group"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askLabels("set_group")}
+						size="sm"
+						loading={busy === "set_group"}
+					>
 						{t("bulkActions.labels.set_group")}
 					</Button>
-					<Button disabled={busy !== null} onClick={() => askLabels("clear_group")} variant="outline" size="sm" loading={busy === "clear_group"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askLabels("clear_group")}
+						variant="outline"
+						size="sm"
+						loading={busy === "clear_group"}
+					>
 						{t("bulkActions.labels.clear_group")}
 					</Button>
 				</div>
 				<FormField label={t("bulkActions.labels.targetTags")}>
-					<TagsSelect value={labelTags} onChange={setLabelTags} options={userTags.map((item) => item.tag)} />
+					<TagsSelect
+						value={labelTags}
+						onChange={setLabelTags}
+						options={userTags.map((item) => item.tag)}
+					/>
 				</FormField>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={() => askLabels("add_tags")} size="sm" loading={busy === "add_tags"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askLabels("add_tags")}
+						size="sm"
+						loading={busy === "add_tags"}
+					>
 						{t("bulkActions.labels.add_tags")}
 					</Button>
-					<Button disabled={busy !== null} onClick={() => askLabels("remove_tags")} variant="outline" size="sm" loading={busy === "remove_tags"}>
+					<Button
+						disabled={busy !== null}
+						onClick={() => askLabels("remove_tags")}
+						variant="outline"
+						size="sm"
+						loading={busy === "remove_tags"}
+					>
 						{t("bulkActions.labels.remove_tags")}
 					</Button>
 				</div>
 			</SettingsCard>
 
-			<SettingsCard title={t("filters.advancedActions.cleanupSection.title")} description={t("filters.advancedActions.cleanupSection.description")}>
-				<FormField label={t("filters.advancedActions.cleanupSection.daysLabel")}>
-					<NumberField inputMode="numeric" min={1} value={cleanupDays} doneLabel={t("common.done")} onChange={setCleanupDays} />
+			<SettingsCard
+				title={t("filters.advancedActions.cleanupSection.title")}
+				description={t("filters.advancedActions.cleanupSection.description")}
+			>
+				<FormField
+					label={t("filters.advancedActions.cleanupSection.daysLabel")}
+				>
+					<NumberField
+						inputMode="numeric"
+						min={1}
+						value={cleanupDays}
+						doneLabel={t("common.done")}
+						onChange={setCleanupDays}
+					/>
 				</FormField>
 				<FormField>
 					<SegmentedMultiControl
@@ -720,13 +1062,24 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 						value={selectedStatuses}
 						options={cleanupOptions.map((status) => ({
 							value: status,
-							label: t(`filters.advancedActions.cleanupSection.statuses.${status}`, status),
+							label: t(
+								`filters.advancedActions.cleanupSection.statuses.${status}`,
+								status,
+							),
 						}))}
-						onChange={(next) => setSelectedStatuses(next as AdvancedUserActionStatus[])}
+						onChange={(next) =>
+							setSelectedStatuses(next as AdvancedUserActionStatus[])
+						}
 					/>
 				</FormField>
 				<div className="flex flex-row flex-wrap gap-2">
-					<Button disabled={busy !== null} onClick={askCleanup} variant="destructive" size="sm" loading={busy === "cleanup_status"}>
+					<Button
+						disabled={busy !== null}
+						onClick={askCleanup}
+						variant="destructive"
+						size="sm"
+						loading={busy === "cleanup_status"}
+					>
 						{t("filters.advancedActions.cleanupSection.button")}
 					</Button>
 				</div>
@@ -744,14 +1097,26 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 			t("filters.advancedActions.conditions.usernames"),
 			usernameCount ? String(usernameCount) : t("bulkActions.edit.noFilter"),
 		],
-		[t("filters.advancedActions.conditions.title"), conditionParts.length ? conditionParts.join(" · ") : t("bulkActions.edit.noFilter")],
+		[
+			t("filters.advancedActions.conditions.title"),
+			conditionParts.length
+				? conditionParts.join(" · ")
+				: t("bulkActions.edit.noFilter"),
+		],
 	];
 
 	const summary = (
-		<SettingsCard title={t("bulkActions.edit.summary")} description={t("bulkActions.edit.summaryHelp")}>
+		<SettingsCard
+			title={t("bulkActions.edit.summary")}
+			description={t("bulkActions.edit.summaryHelp")}
+		>
 			<dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-[0.8125rem]">
 				{summaryRows
-					.filter(([label]) => hasScopeSelect || label !== t("filters.advancedActions.scope.label"))
+					.filter(
+						([label]) =>
+							hasScopeSelect ||
+							label !== t("filters.advancedActions.scope.label"),
+					)
 					.map(([label, value]) => (
 						<div key={label} className="contents">
 							<dt className="text-panel-text-muted">{label}</dt>
@@ -765,26 +1130,42 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 	);
 
 	const recent = (
-		<SettingsCard title={t("bulkActions.edit.recent")} description={t("bulkActions.edit.recentHelp")}>
+		<SettingsCard
+			title={t("bulkActions.edit.recent")}
+			description={t("bulkActions.edit.recentHelp")}
+		>
 			{recentRuns.length ? (
 				<div className="flex flex-col gap-3">
 					{recentRuns.map((run) => (
-						<div key={run.id} className="flex flex-row items-start justify-between gap-3 border-b border-panel-border! pb-3 last:border-b-0 last:pb-0">
+						<div
+							key={run.id}
+							className="flex flex-row items-start justify-between gap-3 border-b border-panel-border! pb-3 last:border-b-0 last:pb-0"
+						>
 							<div className="min-w-0">
-								<p className="truncate text-[0.8125rem] font-medium text-panel-text">{run.label}</p>
-								<p className="text-[0.75rem] text-panel-text-muted">{run.detail}</p>
+								<p className="truncate text-[0.8125rem] font-medium text-panel-text">
+									{run.label}
+								</p>
+								<p className="text-[0.75rem] text-panel-text-muted">
+									{run.detail}
+								</p>
 							</div>
 							<div className="flex shrink-0 flex-col items-end gap-1">
 								<Badge className={toneClass(run.ok ? "green" : "red")}>
-									{run.ok ? t("bulkActions.edit.runOk") : t("bulkActions.edit.runFailed")}
+									{run.ok
+										? t("bulkActions.edit.runOk")
+										: t("bulkActions.edit.runFailed")}
 								</Badge>
-								<span className="text-[0.6875rem] tabular-nums text-panel-text-muted">{run.time.toLocaleTimeString()}</span>
+								<span className="text-[0.6875rem] tabular-nums text-panel-text-muted">
+									{run.time.toLocaleTimeString()}
+								</span>
 							</div>
 						</div>
 					))}
 				</div>
 			) : (
-				<p className="text-[0.8125rem] text-panel-text-muted">{t("bulkActions.edit.noRuns")}</p>
+				<p className="text-[0.8125rem] text-panel-text-muted">
+					{t("bulkActions.edit.noRuns")}
+				</p>
 			)}
 		</SettingsCard>
 	);
@@ -834,15 +1215,29 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 		<>
 			{compact ? (
 				<Tooltip>
-<TooltipTrigger asChild>
-					<Button aria-label={t("filters.advancedActions.button")} onClick={onOpen} variant="outline" size="sm" className={cn("size-8 p-0", "rounded-full w-[36px] h-[36px] shrink-0")}>
-						<AdvancedActionsIcon />
-					</Button>
-				</TooltipTrigger>
-<TooltipContent>{t("filters.advancedActions.button")}</TooltipContent>
-</Tooltip>
+					<TooltipTrigger asChild>
+						<Button
+							aria-label={t("filters.advancedActions.button")}
+							onClick={onOpen}
+							variant="outline"
+							size="sm"
+							className={cn(
+								"size-8 p-0",
+								"rounded-full w-[36px] h-[36px] shrink-0",
+							)}
+						>
+							<AdvancedActionsIcon />
+						</Button>
+					</TooltipTrigger>
+					<TooltipContent>{t("filters.advancedActions.button")}</TooltipContent>
+				</Tooltip>
 			) : (
-				<Button onClick={onOpen} variant="outline" size="sm" className="font-semibold whitespace-nowrap">
+				<Button
+					onClick={onOpen}
+					variant="outline"
+					size="sm"
+					className="font-semibold whitespace-nowrap"
+				>
 					<AdvancedActionsIcon />
 					{t("filters.advancedActions.button")}
 				</Button>
@@ -853,7 +1248,12 @@ const AdvancedUserActions = ({ compact = false, embedded = false }: AdvancedUser
 				size="4xl"
 				title={t("filters.advancedActions.modalTitle")}
 				footer={
-					<Button onClick={onClose} disabled={busy !== null} variant="ghost" size="sm">
+					<Button
+						onClick={onClose}
+						disabled={busy !== null}
+						variant="ghost"
+						size="sm"
+					>
 						{t("close")}
 					</Button>
 				}
