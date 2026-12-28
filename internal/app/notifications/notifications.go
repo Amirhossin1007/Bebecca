@@ -224,7 +224,7 @@ func localizedRuleDefaults(key string, lang string) (string, string, bool) {
 
 func (s Service) GetPanelLanguage(ctx context.Context) string {
 	var lang string
-	err := s.db.QueryRowContext(ctx, `SELECT title FROM notification_rules WHERE rule_key = ?`, panelLangRuleKey).Scan(&lang)
+	err := s.db.QueryRowContext(ctx, `SELECT lang FROM notification_rules WHERE rule_key = ?`, panelLangRuleKey).Scan(&lang)
 	if err != nil {
 		return "en"
 	}
@@ -234,13 +234,13 @@ func (s Service) GetPanelLanguage(ctx context.Context) string {
 func (s Service) SetPanelLanguage(ctx context.Context, lang string) error {
 	normalized := normalizeNotificationLang(lang)
 	now := s.clock().Unix()
-	updated, err := s.db.ExecContext(ctx, `UPDATE notification_rules SET title = ?, updated_at = ? WHERE rule_key = ?`,
+	updated, err := s.db.ExecContext(ctx, `UPDATE notification_rules SET lang = ?, updated_at = ? WHERE rule_key = ?`,
 		normalized, now, panelLangRuleKey)
 	if err != nil {
 		return err
 	}
 	if affected, _ := updated.RowsAffected(); affected == 0 {
-		_, err = s.db.ExecContext(ctx, `INSERT INTO notification_rules (rule_key, enabled, threshold, title, body, updated_at) VALUES (?, 0, 0, ?, '', ?)`,
+		_, err = s.db.ExecContext(ctx, `INSERT INTO notification_rules (rule_key, enabled, threshold, lang, updated_at) VALUES (?, 0, 0, ?, ?)`,
 			panelLangRuleKey, normalized, now)
 		return err
 	}
@@ -253,20 +253,20 @@ func (s Service) ListRules(ctx context.Context) ([]Rule, error) {
 
 func (s Service) ListRulesForLang(ctx context.Context, lang string) ([]Rule, error) {
 	resolvedLang := normalizeNotificationLang(lang)
-	rows, err := s.db.QueryContext(ctx, `SELECT rule_key, enabled, threshold, title, body FROM notification_rules WHERE rule_key <> ?`, panelLangRuleKey)
+	rows, err := s.db.QueryContext(ctx, `SELECT rule_key, enabled, threshold FROM notification_rules WHERE rule_key <> ?`, panelLangRuleKey)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	overrides := map[string]Rule{}
 	for rows.Next() {
-		var key, title, body string
+		var key string
 		var enabled int
 		var threshold int64
-		if err := rows.Scan(&key, &enabled, &threshold, &title, &body); err != nil {
+		if err := rows.Scan(&key, &enabled, &threshold); err != nil {
 			return nil, err
 		}
-		overrides[key] = Rule{Key: key, Enabled: enabled != 0, Threshold: threshold, Title: title, Body: body}
+		overrides[key] = Rule{Key: key, Enabled: enabled != 0, Threshold: threshold}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -283,8 +283,6 @@ func (s Service) ListRulesForLang(ctx context.Context, lang string) ([]Rule, err
 		if override, ok := overrides[definition.key]; ok {
 			rule.Enabled = override.Enabled || definition.mandatory
 			rule.Threshold = override.Threshold
-			rule.Title = override.Title
-			rule.Body = override.Body
 		}
 		rules = append(rules, rule)
 	}
@@ -326,14 +324,6 @@ func (s Service) SaveRule(ctx context.Context, key string, update RuleUpdate) (R
 	if definition.mandatory && !update.Enabled {
 		return Rule{}, fmt.Errorf("%w: this notification cannot be turned off", ErrInvalid)
 	}
-	title := strings.TrimSpace(update.Title)
-	body := strings.TrimSpace(update.Body)
-	if title == "" || len(title) > maxTitleLength {
-		return Rule{}, fmt.Errorf("%w: title must be 1 to %d characters", ErrInvalid, maxTitleLength)
-	}
-	if body == "" || len(body) > maxBodyLength {
-		return Rule{}, fmt.Errorf("%w: message must be 1 to %d characters", ErrInvalid, maxBodyLength)
-	}
 	threshold := update.Threshold
 	switch definition.unit {
 	case unitPercent:
@@ -348,14 +338,14 @@ func (s Service) SaveRule(ctx context.Context, key string, update RuleUpdate) (R
 		threshold = 0
 	}
 	now := s.clock().Unix()
-	updated, err := s.db.ExecContext(ctx, `UPDATE notification_rules SET enabled = ?, threshold = ?, title = ?, body = ?, updated_at = ? WHERE rule_key = ?`,
-		boolInt(update.Enabled), threshold, title, body, now, key)
+	updated, err := s.db.ExecContext(ctx, `UPDATE notification_rules SET enabled = ?, threshold = ?, updated_at = ? WHERE rule_key = ?`,
+		boolInt(update.Enabled), threshold, now, key)
 	if err != nil {
 		return Rule{}, err
 	}
 	if affected, _ := updated.RowsAffected(); affected == 0 {
-		if _, err := s.db.ExecContext(ctx, `INSERT INTO notification_rules (rule_key, enabled, threshold, title, body, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-			key, boolInt(update.Enabled), threshold, title, body, now); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO notification_rules (rule_key, enabled, threshold, lang, updated_at) VALUES (?, ?, ?, '', ?)`,
+			key, boolInt(update.Enabled), threshold, now); err != nil {
 			return Rule{}, err
 		}
 	}
@@ -363,11 +353,11 @@ func (s Service) SaveRule(ctx context.Context, key string, update RuleUpdate) (R
 	if titleDef, bodyDef, ok := localizedRuleDefaults(definition.key, s.GetPanelLanguage(ctx)); ok {
 		rule.DefaultTitle = titleDef
 		rule.DefaultBody = bodyDef
+		rule.Title = titleDef
+		rule.Body = bodyDef
 	}
 	rule.Enabled = update.Enabled
 	rule.Threshold = threshold
-	rule.Title = title
-	rule.Body = body
 	return rule, nil
 }
 

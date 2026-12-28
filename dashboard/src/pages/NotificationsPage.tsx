@@ -644,12 +644,8 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 	}, [rule.enabled, rule.threshold]);
 
 	const save = useMutation({
-		mutationFn: (payload: {
-			enabled: boolean;
-			threshold: number;
-			title: string;
-			body: string;
-		}) => updateNotificationRule(rule.key, payload),
+		mutationFn: (payload: { enabled: boolean; threshold: number }) =>
+			updateNotificationRule(rule.key, payload),
 		onSuccess: () => {
 			toast.success(t("notifications.rules.saved"));
 			queryClient.invalidateQueries({ queryKey: ["notifications", "rules"] });
@@ -680,8 +676,6 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 		save.mutate({
 			enabled: rule.mandatory ? true : enabled,
 			threshold: rule.unit === "none" ? 0 : numeric,
-			title: rule.default_title,
-			body: rule.default_body,
 		});
 	};
 
@@ -691,8 +685,6 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 		save.mutate({
 			enabled: rule.mandatory ? true : rule.default_enabled,
 			threshold: rule.unit === "none" ? 0 : rule.default_threshold,
-			title: rule.default_title,
-			body: rule.default_body,
 		});
 	};
 

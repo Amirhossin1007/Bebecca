@@ -51,6 +51,6 @@ export type NotificationRule = {
 export type NotificationRuleUpdate = {
 	enabled: boolean;
 	threshold: number;
-	title: string;
-	body: string;
+	title?: string;
+	body?: string;
 };
