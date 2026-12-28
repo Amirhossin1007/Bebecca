@@ -1,4 +1,12 @@
 {
+	"notifications.rules.defaultTitle.admin_traffic": "هشدار مصرف ترافیک",
+	"notifications.rules.defaultBody.admin_traffic": "مصرف ترافیک شما به {percent}% از سقف مجاز رسیده است ({usage} از {limit}).",
+	"notifications.rules.defaultTitle.admin_expiry": "نزدیک شدن به پایان اعتبار حساب",
+	"notifications.rules.defaultBody.admin_expiry": "اعتبار حساب ادمین شما تا {days} روز دیگر (در تاریخ {expire_date}) به پایان می‌رسد.",
+	"notifications.rules.defaultTitle.admin_users_limit": "نزدیک شدن به سقف تعداد کاربران",
+	"notifications.rules.defaultBody.admin_users_limit": "تاکنون {users_count} از {users_limit} کاربر مجاز خود را استفاده کرده‌اید ({percent}%).",
+	"notifications.rules.defaultTitle.node_offline": "خطا در دسترس‌پذیری نود",
+	"notifications.rules.defaultBody.node_offline": "نود {node} در وضعیت خطا قرار دارد.",
 	"notifications.inbox.filterAll": "همه",
 	"notifications.inbox.filterUnread": "خوانده‌نشده",
 	"notifications.inbox.markFailed": "به‌روزرسانی وضعیت خوانده‌شدن انجام نشد.",

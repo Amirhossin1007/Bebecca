@@ -3,10 +3,14 @@ package notifications
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -154,30 +158,68 @@ func (s Service) clock() time.Time {
 
 const panelLangRuleKey = "_panel_lang"
 
+var (
+	localeCacheMu sync.RWMutex
+	localeCache   = map[string]map[string]string{}
+)
+
 func normalizeNotificationLang(lang string) string {
 	normalized := strings.ToLower(strings.TrimSpace(lang))
-	if strings.HasPrefix(normalized, "fa") {
+	switch {
+	case strings.HasPrefix(normalized, "fa"):
 		return "fa"
+	case strings.HasPrefix(normalized, "ru"):
+		return "ru"
+	case strings.HasPrefix(normalized, "zh"):
+		return "zh"
+	default:
+		return "en"
 	}
-	return "en"
+}
+
+func loadNotificationLocale(lang string) map[string]string {
+	resolved := normalizeNotificationLang(lang)
+	localeCacheMu.RLock()
+	if cached, ok := localeCache[resolved]; ok {
+		localeCacheMu.RUnlock()
+		return cached
+	}
+	localeCacheMu.RUnlock()
+
+	candidates := []string{
+		filepath.Join("dashboard", "public", "statics", "locales", resolved+".json"),
+		filepath.Join("dashboard", "build", "statics", "locales", resolved+".json"),
+		filepath.Join("..", "..", "..", "dashboard", "public", "statics", "locales", resolved+".json"),
+	}
+	parsed := map[string]string{}
+	for _, path := range candidates {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		if json.Unmarshal(raw, &parsed) == nil {
+			break
+		}
+	}
+
+	localeCacheMu.Lock()
+	localeCache[resolved] = parsed
+	localeCacheMu.Unlock()
+	return parsed
 }
 
 func localizedRuleDefaults(key string, lang string) (string, string, bool) {
-	if normalizeNotificationLang(lang) != "fa" {
+	resolved := normalizeNotificationLang(lang)
+	if resolved == "en" {
 		return "", "", false
 	}
-	switch key {
-	case RuleAdminTraffic:
-		return "هشدار مصرف ترافیک", "مصرف ترافیک شما به {percent}٪ از سقف مجاز رسیده است ({usage} از {limit}).", true
-	case RuleAdminExpiry:
-		return "نزدیک شدن به پایان اعتبار حساب", "اعتبار حساب ادمین شما تا {days} روز دیگر (در تاریخ {expire_date}) به پایان می‌رسد.", true
-	case RuleAdminUsers:
-		return "نزدیک شدن به سقف تعداد کاربران", "تاکنون {users_count} از {users_limit} کاربر مجاز خود را استفاده کرده‌اید ({percent}٪).", true
-	case RuleNodeOffline:
-		return "خطا در دسترس‌پذیری نود", "نود {node} در وضعیت خطا قرار دارد.", true
-	default:
+	messages := loadNotificationLocale(resolved)
+	title := strings.TrimSpace(messages["notifications.rules.defaultTitle."+key])
+	body := strings.TrimSpace(messages["notifications.rules.defaultBody."+key])
+	if title == "" || body == "" {
 		return "", "", false
 	}
+	return title, body, true
 }
 
 func (s Service) GetPanelLanguage(ctx context.Context) string {

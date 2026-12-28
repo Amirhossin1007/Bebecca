@@ -747,9 +747,17 @@ const RuleEditor = ({ rule }: { rule: NotificationRule }) => {
 	);
 };
 
+const normalizePanelLang = (language: string) => {
+	const value = language.toLowerCase();
+	if (value.startsWith("fa")) return "fa";
+	if (value.startsWith("ru")) return "ru";
+	if (value.startsWith("zh")) return "zh";
+	return "en";
+};
+
 const RulesPanel = () => {
 	const { t, i18n } = useTranslation();
-	const lang = i18n.language.toLowerCase().startsWith("fa") ? "fa" : "en";
+	const lang = normalizePanelLang(i18n.language);
 	const rules = useQuery({
 		queryKey: ["notifications", "rules", lang],
 		queryFn: () => getNotificationRules(lang),

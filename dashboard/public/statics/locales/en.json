@@ -1,4 +1,12 @@
 {
+	"notifications.rules.defaultTitle.admin_traffic": "Traffic usage warning",
+	"notifications.rules.defaultBody.admin_traffic": "Your traffic usage has reached {percent}% of its limit ({usage} of {limit}).",
+	"notifications.rules.defaultTitle.admin_expiry": "Admin account expires soon",
+	"notifications.rules.defaultBody.admin_expiry": "Your admin account expires in {days} day(s), on {expire_date}.",
+	"notifications.rules.defaultTitle.admin_users_limit": "User limit almost reached",
+	"notifications.rules.defaultBody.admin_users_limit": "You are using {users_count} of {users_limit} allowed users ({percent}%).",
+	"notifications.rules.defaultTitle.node_offline": "Node is unavailable",
+	"notifications.rules.defaultBody.node_offline": "Node {node} is in an error state.",
 	"notifications.inbox.filterAll": "All",
 	"notifications.inbox.filterUnread": "Unread",
 	"notifications.inbox.markFailed": "Could not update read status.",
