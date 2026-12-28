@@ -15,7 +15,7 @@ func TestNotificationsRolesAndSending(t *testing.T) {
 	for _, statement := range []string{
 		`CREATE TABLE notifications (id INTEGER PRIMARY KEY, kind VARCHAR(64) NOT NULL, title VARCHAR(255) NOT NULL, body TEXT NOT NULL, sender_admin_id INTEGER NULL, sender_username VARCHAR(255) NOT NULL, created_at INTEGER NOT NULL)`,
 		`CREATE TABLE notification_recipients (notification_id INTEGER NOT NULL, admin_id INTEGER NOT NULL, read_at INTEGER NULL, PRIMARY KEY (notification_id, admin_id))`,
-		`CREATE TABLE notification_rules (rule_key VARCHAR(64) PRIMARY KEY, enabled INTEGER NOT NULL, threshold INTEGER NOT NULL, title VARCHAR(255) NOT NULL, body VARCHAR(1000) NOT NULL, updated_at INTEGER NOT NULL)`,
+		`CREATE TABLE notification_rules (rule_key VARCHAR(64) PRIMARY KEY, enabled INTEGER NOT NULL, threshold INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
 		`CREATE TABLE notification_rule_states (rule_key VARCHAR(64) NOT NULL, subject_id INTEGER NOT NULL, active INTEGER NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY (rule_key, subject_id))`,
 	} {
 		if _, err := db.Exec(statement); err != nil {

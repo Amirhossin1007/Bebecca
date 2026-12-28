@@ -194,7 +194,7 @@ func TestMandatoryRulesCannotBeDisabled(t *testing.T) {
 		if _, err := service.SaveRule(ctx, key, RuleUpdate{Enabled: false, Threshold: 5, Title: "t", Body: "b"}); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("disabling %s must be refused, got %v", key, err)
 		}
-		if _, err := db.Exec(`INSERT INTO notification_rules (rule_key, enabled, threshold, title, body, updated_at) VALUES (?, 0, 5, 't', 'b', 1)`, key); err != nil {
+		if _, err := db.Exec(`INSERT INTO notification_rules (rule_key, enabled, threshold, updated_at) VALUES (?, 0, 5, 1)`, key); err != nil {
 			t.Fatal(err)
 		}
 	}
