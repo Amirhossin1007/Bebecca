@@ -1606,6 +1606,7 @@ function AppLayoutContent() {
 							: sidebarCollapsed
 								? "88px"
 								: "calc(var(--rb-sidebar-width, 240px) + 20px)",
+						"--rb-mobile-dock-height": isMobile ? "84px" : "16px",
 					} as CSSProperties
 				}
 			>

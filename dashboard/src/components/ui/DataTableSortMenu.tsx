@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "components/ui/tooltip";
 import { cn } from "lib/cn";
 import { ArrowDown, ArrowUp, ArrowUpDown, X } from "lucide-react";
-import { createElement, useState } from "react";
+import { createElement, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DataTableColumn, DataTableSortType } from "./DataTable.types";
 
@@ -12,6 +12,7 @@ export type SortOption = {
 	id: string;
 	label: string;
 	type: DataTableSortType;
+	icon?: ReactNode;
 };
 
 type DataTableSortMenuProps = {
@@ -158,7 +159,7 @@ export const DataTableSortMenu = ({
 				sideOffset={6}
 				collisionPadding={12}
 				onCloseAutoFocus={(event) => event.preventDefault()}
-				className="z-[2000] flex max-h-[min(var(--radix-popover-content-available-height,calc(100dvh-24px)),calc(100dvh-48px))] w-[308px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+				className="z-[2000] flex max-h-[min(var(--radix-popover-content-available-height,calc(100dvh-24px)),calc(100dvh-48px))] w-[min(352px,calc(100vw-24px))] flex-col overflow-hidden rounded-[18px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
 				<div className="shrink-0 border-b border-panel-border/70 px-4 py-3 text-xs font-semibold text-panel-text-secondary">
 					{t("sort.title", "Sort by")}
@@ -171,16 +172,36 @@ export const DataTableSortMenu = ({
 							return (
 								<div
 									key={option.id}
-									className="flex flex-row items-center justify-between gap-2 rounded-[10px] px-2 py-1.5 min-[769px]:hover:bg-panel-elevated"
+									className={cn(
+										"flex flex-wrap items-center justify-between gap-2 rounded-[10px] px-2.5 py-1.5 transition-colors min-[769px]:hover:bg-panel-elevated/70",
+										isActive && "bg-panel-accent/[0.06]",
+									)}
 								>
-									<p
-										className={cn(
-											"min-w-0 truncate text-xs text-panel-text",
-											isActive ? "font-semibold" : "font-medium",
-										)}
-									>
-										{option.label}
-									</p>
+									<span className="inline-flex min-w-0 flex-1 items-center gap-2">
+										{option.icon ? (
+											<span
+												aria-hidden="true"
+												className={cn(
+													"inline-flex size-4 shrink-0 items-center justify-center [&>svg]:size-3.5",
+													isActive
+														? "text-panel-accent"
+														: "text-panel-text-muted",
+												)}
+											>
+												{option.icon}
+											</span>
+										) : null}
+										<span
+											className={cn(
+												"min-w-0 truncate text-xs",
+												isActive
+													? "font-semibold text-panel-accent"
+													: "font-medium text-panel-text",
+											)}
+										>
+											{option.label}
+										</span>
+									</span>
 									<div className="flex shrink-0 flex-row items-center gap-1">
 										{[false, true].map((desc) => {
 											const selected = isActive && activeSort?.desc === desc;
@@ -191,7 +212,7 @@ export const DataTableSortMenu = ({
 													onClick={() => applySort(option.id, desc)}
 													size="xs"
 													className={cn(
-														"h-7 rounded-[10px] px-2 text-xs font-medium",
+														"h-7 gap-1 rounded-[10px] px-2 text-[11px] font-medium max-md:min-h-11 max-md:px-2.5",
 														selected
 															? "bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
 															: "border-panel-border/80 bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
@@ -199,10 +220,10 @@ export const DataTableSortMenu = ({
 													variant={selected ? "default" : "outline"}
 												>
 													{createElement(desc ? ArrowDown : ArrowUp, {
-														className: "size-3",
+														className: "size-3 shrink-0",
 														"aria-hidden": true,
 													})}
-													{desc ? descLabel : ascLabel}
+													<span>{desc ? descLabel : ascLabel}</span>
 												</Button>
 											);
 										})}

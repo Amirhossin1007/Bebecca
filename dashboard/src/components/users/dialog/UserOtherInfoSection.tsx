@@ -13,6 +13,7 @@ import { ChevronDown } from "lucide-react";
 import type { FC } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { normalizeDigits } from "./userDialog.helpers";
 import type { FormType } from "./userDialog.types";
 
 type UserOtherInfoSectionProps = {
@@ -76,32 +77,77 @@ export const UserOtherInfoSection: FC<UserOtherInfoSectionProps> = ({
 				</FormField>
 				<FormField
 					label={t("fields.note")}
+					htmlFor="user-other-note"
 					className="sm:col-span-2"
 					error={errors.note?.message}
 				>
 					<Textarea
-						className="bg-panel-surface/75"
+						id="user-other-note"
+						className="bg-panel-surface/75 max-md:text-base"
 						{...form.register("note")}
 					/>
 				</FormField>
 				<FormField
 					label={t("fields.telegramId")}
+					htmlFor="user-other-telegram-id"
 					error={errors.telegram_id?.message}
 				>
 					<Input
+						id="user-other-telegram-id"
 						dir="ltr"
-						className="bg-panel-surface/75 rb-tabular tabular-nums"
+						className="bg-panel-surface/75 rb-tabular tabular-nums max-md:min-h-11 max-md:text-base"
 						{...form.register("telegram_id")}
 					/>
 				</FormField>
 				<FormField
 					label={t("fields.contactNumber")}
+					htmlFor="user-other-contact-number"
 					error={errors.contact_number?.message}
 				>
 					<Input
+						id="user-other-contact-number"
 						dir="ltr"
-						className="bg-panel-surface/75 rb-tabular tabular-nums"
+						className="bg-panel-surface/75 rb-tabular tabular-nums max-md:min-h-11 max-md:text-base"
 						{...form.register("contact_number")}
+					/>
+				</FormField>
+				<FormField
+					label={t("bulkActions.create.autoDelete")}
+					htmlFor="user-other-auto-delete"
+					description={t("bulkActions.create.autoDeleteHelp")}
+					className="sm:col-span-2"
+					error={errors.auto_delete_in_days?.message}
+				>
+					<Controller
+						control={form.control}
+						name="auto_delete_in_days"
+						render={({ field }) => (
+							<Input
+								id="user-other-auto-delete"
+								type="text"
+								inputMode="numeric"
+								dir="ltr"
+								placeholder="0"
+								value={
+									field.value === null || field.value === undefined
+										? ""
+										: String(field.value)
+								}
+								onChange={(event) => {
+									const normalized = normalizeDigits(event.target.value).trim();
+									if (!normalized) {
+										field.onChange(null);
+										return;
+									}
+									if (/^\d+$/.test(normalized)) {
+										field.onChange(Number(normalized));
+										return;
+									}
+									field.onChange(normalized as unknown as number);
+								}}
+								className="bg-panel-surface/75 rb-tabular tabular-nums max-md:min-h-11 max-md:text-base"
+							/>
+						)}
 					/>
 				</FormField>
 			</CollapsibleContent>

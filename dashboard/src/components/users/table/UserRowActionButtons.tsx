@@ -110,7 +110,10 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 						label={copied ? t("copied") : t("usersTable.copyLink")}
 						icon={
 							copied ? (
-								<Check aria-hidden="true" className="text-panel-success" />
+								<Check
+									aria-hidden="true"
+									className="text-green-700 dark:text-panel-success"
+								/>
 							) : (
 								<Link2 aria-hidden="true" />
 							)
@@ -118,7 +121,7 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 						disabled={!subscriptionLink}
 						className={
 							copied
-								? "text-panel-success bg-panel-success/12 min-[769px]:hover:bg-panel-success/16 min-[769px]:hover:text-panel-success"
+								? "text-green-700 bg-green-600/12 dark:text-panel-success dark:bg-panel-success/12 min-[769px]:hover:bg-green-600/18 min-[769px]:hover:text-green-700 dark:min-[769px]:hover:bg-panel-success/18 dark:min-[769px]:hover:text-panel-success"
 								: undefined
 						}
 						onClick={() => {

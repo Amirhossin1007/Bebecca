@@ -25,7 +25,21 @@ import { useBreakpointValue } from "hooks/useBreakpointValue";
 import useGetUser from "hooks/useGetUser";
 import { cn } from "lib/cn";
 import debounce from "lodash.debounce";
-import { CircleHelp, Filter, Plus } from "lucide-react";
+import {
+	Activity,
+	Calendar,
+	ChartPie,
+	CircleHelp,
+	Clock,
+	Database,
+	Filter,
+	Gauge,
+	Hash,
+	Layers,
+	Plus,
+	Shield,
+	User,
+} from "lucide-react";
 import type React from "react";
 import { type FC, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,6 +47,17 @@ import { AdminRole, AdminStatus, UserPermissionToggle } from "types/Admin";
 import { canViewUserTraffic, isUserManagementLocked } from "utils/adminTraffic";
 import { UsersActiveFilters } from "./UsersActiveFilters";
 import { ALL_SELECT_VALUE, UsersFilterFields } from "./UsersFilterFields";
+import type { OverviewStatusKey } from "./UsersOverviewBand";
+import { USER_STATUS_TONES } from "./userColors";
+
+const STATUS_TABS: ReadonlyArray<"all" | OverviewStatusKey> = [
+	"all",
+	"active",
+	"expired",
+	"limited",
+	"on_hold",
+	"disabled",
+];
 
 const formatChipCount = (value: number) =>
 	new Intl.NumberFormat("en-US").format(value);
@@ -59,40 +84,91 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 
 	const userSortOptions = useMemo<SortOption[]>(() => {
 		const options: SortOption[] = [
-			{ id: "username", label: t("username"), type: "text" },
-			{ id: "id", label: t("usersTable.userId"), type: "number" },
-			{ id: "status", label: t("usersTable.status"), type: "text" },
-			{ id: "service", label: t("usersTable.service"), type: "text" },
+			{
+				id: "created_at",
+				label: t("usersTable.createdAt"),
+				type: "date",
+				icon: <Calendar />,
+			},
+			{
+				id: "username",
+				label: t("username"),
+				type: "text",
+				icon: <User />,
+			},
+			{
+				id: "id",
+				label: t("usersTable.userId"),
+				type: "number",
+				icon: <Hash />,
+			},
+			{
+				id: "status",
+				label: t("usersTable.status"),
+				type: "text",
+				icon: <Activity />,
+			},
+			{
+				id: "service",
+				label: t("usersTable.service"),
+				type: "text",
+				icon: <Layers />,
+			},
 		];
 		if (hasPrivilegedRole) {
-			options.push({ id: "admin", label: t("usersTable.admin"), type: "text" });
+			options.push({
+				id: "admin",
+				label: t("usersTable.admin"),
+				type: "text",
+				icon: <Shield />,
+			});
 		}
 		if (canViewTraffic) {
 			options.push(
 				{
+					id: "data_limit",
+					label: t("usersTable.totalVolume"),
+					type: "number",
+					icon: <Database />,
+				},
+				{
 					id: "used_traffic",
 					label: t("usersTable.traffic"),
 					type: "number",
+					icon: <ChartPie />,
 				},
 				{
 					id: "remaining_traffic",
 					label: t("usersTable.remainingTraffic"),
 					type: "number",
+					icon: <Gauge />,
 				},
 				{
 					id: "lifetime_used_traffic",
 					label: t("usersTable.lifetimeUsage"),
 					type: "number",
+					icon: <ChartPie />,
 				},
 			);
 		}
 		options.push(
-			{ id: "expire", label: t("usersTable.expire"), type: "date" },
-			{ id: "online", label: t("usersTable.online"), type: "date" },
+			{
+				id: "expire",
+				label: t("usersTable.expire"),
+				type: "date",
+				icon: <Calendar />,
+			},
+			{
+				id: "online",
+				label: t("usersTable.online"),
+				type: "date",
+				icon: <Clock />,
+			},
 			{
 				id: "last_connection",
 				label: t("bulkActions.delete.lastOnline"),
 				type: "date",
+				icon: <Clock />,
 			},
 		);
 		return options;
@@ -263,7 +339,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			variant="outline"
 			size="default"
 			className={cn(
-				"h-9 min-w-0 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:h-11 max-sm:w-full max-sm:justify-center sm:px-3 sm:text-[13px]",
+				"h-9 min-w-0 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:h-11 max-sm:justify-center sm:px-3 sm:text-[13px]",
 				hasClearableFilters &&
 					"border-panel-accent/40 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent-hover",
 			)}
@@ -307,8 +383,57 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 		/>
 	);
 
+	const activeStatusTab: "all" | OverviewStatusKey =
+		filters.status &&
+		STATUS_TABS.includes(filters.status as "all" | OverviewStatusKey)
+			? (filters.status as OverviewStatusKey)
+			: "all";
+
 	return (
-		<div className="flex w-full flex-col">
+		<div className="flex w-full flex-col gap-2.5">
+			<div
+				role="tablist"
+				aria-label={t("usersTable.status")}
+				className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-[14px] border border-panel-border/80 bg-panel-surface p-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:w-fit [&::-webkit-scrollbar]:hidden"
+			>
+				{STATUS_TABS.map((tab) => {
+					const isSelected = activeStatusTab === tab;
+					const label =
+						tab === "all" ? t("usersTable.statusAll") : t(`status.${tab}`);
+					return (
+						<button
+							key={tab}
+							type="button"
+							role="tab"
+							aria-selected={isSelected}
+							onClick={() =>
+								onFilterChange({
+									status: tab === "all" ? undefined : tab,
+									offset: 0,
+								})
+							}
+							className={cn(
+								"inline-flex h-8 shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11 max-md:px-3",
+								isSelected
+									? "bg-panel-accent text-white shadow-xs"
+									: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text",
+							)}
+						>
+							{tab !== "all" ? (
+								<span
+									aria-hidden="true"
+									className={cn(
+										"size-1.5 shrink-0 rounded-full",
+										isSelected ? "bg-white/90" : USER_STATUS_TONES[tab].dot,
+									)}
+								/>
+							) : null}
+							<span>{label}</span>
+						</button>
+					);
+				})}
+			</div>
+
 			<div className="flex flex-wrap items-center gap-2">
 				<SearchInput
 					containerProps={{
@@ -355,7 +480,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					}
 				/>
 
-				<div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
+				<div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:w-full max-sm:[&>*]:flex-[1_0_auto]">
 					{isDesktop ? (
 						<Popover
 							open={desktopFilterOpen}
@@ -432,7 +557,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 						sorting={userSorting}
 						onSortingChange={handleUserSortChange}
 						showLabel
-						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-11"
+						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:justify-center max-md:h-11"
 					/>
 
 					{endActions}

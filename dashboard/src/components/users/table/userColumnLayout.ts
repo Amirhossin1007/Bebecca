@@ -3,17 +3,17 @@ import type { UserListItem } from "types/User";
 
 export const USER_COLUMN_FIT_WIDTHS: Record<string, number> = {
 	online: 76,
-	username: 152,
-	status: 96,
-	service: 118,
-	group: 108,
-	tags: 140,
-	used_traffic: 164,
-	expire: 92,
-	remaining_traffic: 108,
-	speed: 102,
-	lifetime_used_traffic: 102,
-	id: 72,
+	username: 176,
+	status: 112,
+	service: 124,
+	group: 114,
+	tags: 148,
+	used_traffic: 184,
+	expire: 108,
+	remaining_traffic: 116,
+	speed: 108,
+	lifetime_used_traffic: 110,
+	id: 76,
 };
 
 export const USER_ESSENTIAL_COLUMN_IDS = new Set([
