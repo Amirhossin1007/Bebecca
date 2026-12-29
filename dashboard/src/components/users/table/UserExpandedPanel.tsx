@@ -273,7 +273,9 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 						dir="ltr"
 						className="inline-block font-medium rb-tabular tabular-nums text-panel-text [unicode-bidi:isolate]"
 					>
-						{(detail.speed_limit_kbps / 1000).toFixed(1)} Mbps
+						{detail.speed_limit_kbps < 1000
+							? `${detail.speed_limit_kbps} kbps`
+							: `${Number((detail.speed_limit_kbps / 1000).toFixed(2))} Mbps`}
 					</span>
 				),
 			});
@@ -565,7 +567,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 								copyContact("telegram", detail.telegram_id?.trim() ?? "");
 							}}
 							onKeyDown={(event) => event.stopPropagation()}
-							className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-panel-border/70 bg-panel-surface px-2 py-1 text-panel-text transition-colors min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated"
+							className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-panel-border/70 bg-panel-surface px-2 py-1 text-panel-text transition-colors min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-11"
 						>
 							<Send
 								aria-hidden="true"
@@ -598,7 +600,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 								copyContact("phone", detail.contact_number?.trim() ?? "");
 							}}
 							onKeyDown={(event) => event.stopPropagation()}
-							className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-panel-border/70 bg-panel-surface px-2 py-1 text-panel-text transition-colors min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated"
+							className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-panel-border/70 bg-panel-surface px-2 py-1 text-panel-text transition-colors min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-11"
 						>
 							<Phone
 								aria-hidden="true"

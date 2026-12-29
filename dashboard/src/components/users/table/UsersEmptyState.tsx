@@ -1,6 +1,6 @@
-import AddFileIcon from "assets/add_file.svg?react";
 import { Button } from "components/ui/button";
 import { useDashboard } from "contexts/DashboardContext";
+import { SearchX, Users } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,8 +26,14 @@ export const UsersEmptyState: FC<UsersEmptyStateProps> = ({
 	};
 
 	return (
-		<div className="flex w-full flex-col items-center gap-4 rounded-[20px] border border-panel-border/80 bg-panel-surface p-5 py-8 text-center">
-			<AddFileIcon className="max-h-[180px] max-w-[180px] dark:[&_circle[fill='#3182CE']]:[fill:var(--color-primary-300)] dark:[&_path[fill='#ccc']]:[fill:var(--color-gray-700)] dark:[&_path[fill='#e6e6e6']]:[fill:var(--color-gray-700)] dark:[&_path[fill='#f2f2f2']]:[fill:var(--color-gray-700)] dark:[&_path[fill='#fff']]:[fill:var(--color-gray-800)] light:[&_circle[fill='#3182CE']]:[fill:var(--color-primary-500)] light:[&_path[fill='#ccc']]:[fill:var(--color-gray-300)] light:[&_path[fill='#e6e6e6']]:[fill:var(--color-gray-300)] light:[&_path[fill='#f2f2f2']]:[fill:var(--color-gray-300)]" />
+		<div className="flex w-full flex-col items-center gap-3.5 rounded-[20px] border border-panel-border/80 bg-panel-surface px-5 py-10 text-center">
+			<div className="flex size-12 items-center justify-center rounded-[14px] border border-panel-border/80 bg-panel-elevated/60 text-panel-text-muted">
+				{isFiltered ? (
+					<SearchX aria-hidden="true" className="size-5" />
+				) : (
+					<Users aria-hidden="true" className="size-5" />
+				)}
+			</div>
 			<p className="text-sm font-medium text-panel-text-secondary">
 				{isFiltered ? t("usersTable.noUserMatched") : t("usersTable.noUser")}
 			</p>

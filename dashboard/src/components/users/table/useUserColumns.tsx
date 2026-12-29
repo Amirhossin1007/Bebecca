@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { formatBytes } from "utils/formatByte";
 import {
-	formatUsernamePreview,
 	MobileLifetimeDetail,
 	MobileUsageDetail,
 	MobileUserOnlineDot,
@@ -81,8 +80,11 @@ export const useUserColumns = ({
 									"max-w-full min-w-0 truncate text-start font-semibold text-panel-text",
 								)}
 							>
-								<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-									{formatUsernamePreview(user.username)}
+								<span
+									dir="ltr"
+									className="inline-block max-w-full truncate align-bottom [unicode-bidi:isolate]"
+								>
+									{user.username}
 								</span>
 							</p>
 						</div>

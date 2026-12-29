@@ -49,6 +49,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const isDesktop = useBreakpointValue({ base: false, md: true }) ?? false;
 	const [search, setSearch] = useState("");
+	const [desktopFilterOpen, setDesktopFilterOpen] = useState(false);
 	const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
 
 	const { userData } = useGetUser();
@@ -153,15 +154,22 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 		};
 	}, [debouncedSearchChange]);
 
-	useEffect(() => {
-		fetchServiceOptions({ limit: 1000 });
-	}, [fetchServiceOptions]);
+	const shouldLoadFilterOptions =
+		desktopFilterOpen ||
+		mobileSheetOpen ||
+		Boolean(serviceId) ||
+		Boolean(ownerFilter);
 
 	useEffect(() => {
-		if (hasPrivilegedRole) {
+		if (!shouldLoadFilterOptions) return;
+		fetchServiceOptions({ limit: 1000 });
+	}, [fetchServiceOptions, shouldLoadFilterOptions]);
+
+	useEffect(() => {
+		if (hasPrivilegedRole && shouldLoadFilterOptions) {
 			fetchAdminOptions({ limit: 1000, offset: 0, sort: "username" });
 		}
-	}, [fetchAdminOptions, hasPrivilegedRole]);
+	}, [fetchAdminOptions, hasPrivilegedRole, shouldLoadFilterOptions]);
 
 	useEffect(() => {
 		setSearch(filters.search ?? "");
@@ -255,7 +263,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			variant="outline"
 			size="default"
 			className={cn(
-				"h-9 min-w-0 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:h-10 max-sm:w-full max-sm:justify-center sm:px-3 sm:text-[13px]",
+				"h-9 min-w-0 gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text max-md:h-11 max-sm:w-full max-sm:justify-center sm:px-3 sm:text-[13px]",
 				hasClearableFilters &&
 					"border-panel-accent/40 bg-panel-accent/10 text-panel-accent min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/15 min-[769px]:hover:text-panel-accent-hover",
 			)}
@@ -349,7 +357,10 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 
 				<div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-3">
 					{isDesktop ? (
-						<Popover>
+						<Popover
+							open={desktopFilterOpen}
+							onOpenChange={setDesktopFilterOpen}
+						>
 							<PopoverTrigger asChild>{filterTriggerButton}</PopoverTrigger>
 							<PopoverContent
 								dir={isRTL ? "rtl" : "ltr"}
@@ -421,7 +432,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 						sorting={userSorting}
 						onSortingChange={handleUserSortChange}
 						showLabel
-						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
+						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-11"
 					/>
 
 					{endActions}

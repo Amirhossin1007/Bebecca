@@ -45,7 +45,7 @@ export const UserUsageModal: FC<UserUsageModalProps> = ({ user, onClose }) => {
 						</div>
 						<div className="min-w-0">
 							<div className="flex flex-wrap items-center gap-2">
-								<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+								<DialogTitle className="truncate text-[15px] font-bold text-panel-text">
 									{t("usersTable.usageHistory")}
 								</DialogTitle>
 								{user ? (

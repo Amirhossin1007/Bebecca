@@ -1,10 +1,9 @@
 import { cn } from "lib/cn";
-import { type FC, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FC, type ReactNode, useEffect, useState } from "react";
 
-export const useExpandPresence = (open: boolean, fallbackMs = 300) => {
+export const useExpandPresence = (open: boolean, fallbackMs = 220) => {
 	const [mounted, setMounted] = useState(open);
 	const [revealed, setRevealed] = useState(open);
-	const revealRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		if (open) {
@@ -21,9 +20,6 @@ export const useExpandPresence = (open: boolean, fallbackMs = 300) => {
 		if (!open || !mounted) return undefined;
 		let secondFrame = 0;
 		const firstFrame = window.requestAnimationFrame(() => {
-			if (revealRef.current) {
-				void revealRef.current.offsetHeight;
-			}
 			secondFrame = window.requestAnimationFrame(() => {
 				setRevealed(true);
 			});
@@ -40,7 +36,7 @@ export const useExpandPresence = (open: boolean, fallbackMs = 300) => {
 		}
 	};
 
-	return { mounted, revealed, revealRef, handleTransitionEnd };
+	return { mounted, revealed, handleTransitionEnd };
 };
 
 type ExpandRevealProps = {
@@ -56,14 +52,12 @@ export const ExpandReveal: FC<ExpandRevealProps> = ({
 	className,
 	innerClassName,
 }) => {
-	const { mounted, revealed, revealRef, handleTransitionEnd } =
-		useExpandPresence(open);
+	const { mounted, revealed, handleTransitionEnd } = useExpandPresence(open);
 
 	if (!mounted) return null;
 
 	return (
 		<div
-			ref={revealRef}
 			data-slot="expand-reveal"
 			data-open={revealed ? "true" : "false"}
 			inert={!open || undefined}
@@ -73,7 +67,7 @@ export const ExpandReveal: FC<ExpandRevealProps> = ({
 				}
 			}}
 			className={cn(
-				"grid overflow-hidden transition-[grid-template-rows] duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+				"grid overflow-hidden transition-[grid-template-rows] duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
 				revealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
 				className,
 			)}
@@ -81,7 +75,7 @@ export const ExpandReveal: FC<ExpandRevealProps> = ({
 			<div className="min-h-0 overflow-hidden">
 				<div
 					className={cn(
-						"transition-transform duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+						"transition-transform duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
 						revealed ? "translate-y-0" : "-translate-y-1.5",
 						innerClassName,
 					)}

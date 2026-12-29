@@ -287,7 +287,7 @@ export const QRCodeDialog: FC = () => {
 							<QrCode aria-hidden="true" className="size-4" />
 						</div>
 						<div className="min-w-0">
-							<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+							<DialogTitle className="truncate text-[15px] font-bold text-panel-text">
 								{t("qrcodeDialog.title")}
 							</DialogTitle>
 							{qrCodeUsername ? (

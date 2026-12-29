@@ -83,7 +83,7 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 						className={cn(
 							"flex size-9 shrink-0 items-center justify-center rounded-[11px]",
 							isRevoke
-								? "bg-amber-500/12 text-amber-600 dark:bg-amber-400/16 dark:text-amber-400"
+								? "bg-red-600/12 text-red-700 dark:bg-panel-danger/16 dark:text-red-400"
 								: "bg-panel-accent/12 text-panel-accent",
 						)}
 					>
@@ -94,7 +94,7 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 						)}
 					</div>
 					<div className="min-w-0 flex-1 pt-0.5 text-start">
-						<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+						<DialogTitle className="truncate text-[15px] font-bold text-panel-text">
 							{t(isRevoke ? "revokeUserSub.title" : "resetUserUsage.title")}
 						</DialogTitle>
 						{user ? (
@@ -110,9 +110,7 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 									}}
 								>
 									{t(
-										isRevoke
-											? "revokeUserSub.prompt"
-											: "resetUserUsage.prompt",
+										isRevoke ? "revokeUserSub.prompt" : "resetUserUsage.prompt",
 										{
 											username: user.username,
 										},
@@ -154,7 +152,12 @@ export const UserActionDialog: FC<UserActionDialogProps> = ({ action }) => {
 						onClick={onSubmit}
 						size="sm"
 						loading={loading}
-						className="h-9 min-w-[88px] rounded-[12px] bg-panel-accent px-5 text-xs font-semibold text-white shadow-xs min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11 sm:text-[13px]"
+						className={cn(
+							"h-9 min-w-[88px] rounded-[12px] px-5 text-xs font-semibold text-white shadow-xs max-md:min-h-11 sm:text-[13px]",
+							isRevoke
+								? "bg-red-600 min-[769px]:hover:bg-red-700 min-[769px]:hover:text-white"
+								: "bg-panel-accent min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white",
+						)}
 					>
 						{t(isRevoke ? "revoke" : "reset")}
 					</Button>

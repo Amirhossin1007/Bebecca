@@ -17,11 +17,9 @@ import { generateUserLinks } from "utils/userLinks";
 import { UserExpandedPanel } from "./UserExpandedPanel";
 import { useExpandPresence } from "./ExpandReveal";
 import { toMenuItems } from "./UserRowActionButtons";
-import {
-	formatUsernamePreview,
-	MobileUserOnlineDot,
-	UserStatusLabel,
-} from "./UserTableCells";
+import { MobileUserOnlineDot, UserStatusLabel } from "./UserTableCells";
+
+const EMPTY_ROW_ACTIONS: DataTableRowAction<UserListItem>[] = [];
 
 type UserMobileCardProps = {
 	user: UserListItem;
@@ -137,7 +135,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 		mounted: expandMounted,
 		revealed: expandRevealed,
 		handleTransitionEnd: handleExpandTransitionEnd,
-	} = useExpandPresence(expanded, 240);
+	} = useExpandPresence(expanded, 180);
 
 	return (
 		<article
@@ -154,7 +152,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 			)}
 		>
 			<div className="flex items-start gap-1.5 px-2 py-2.5">
-				<label className="mt-0.5 flex size-9 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[10px]">
+				<label className="mt-0.5 flex size-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[10px]">
 					<Checkbox
 						checked={selected}
 						onCheckedChange={(checked) =>
@@ -175,9 +173,10 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 							<MobileUserOnlineDot user={user} />
 							<span
 								dir="ltr"
+								title={user.username.length > 20 ? user.username : undefined}
 								className="min-w-0 truncate text-sm font-semibold text-panel-text [unicode-bidi:isolate]"
 							>
-								{formatUsernamePreview(user.username)}
+								{user.username}
 							</span>
 						</div>
 						<ChevronDown
@@ -227,7 +226,9 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						nativeTooltip
 						actions={() =>
 							toMenuItems(
-								getRowActions ? getRowActions(user) : (rowActions ?? []),
+								getRowActions
+									? getRowActions(user)
+									: (rowActions ?? EMPTY_ROW_ACTIONS),
 								user,
 							)
 						}
@@ -250,7 +251,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						}
 					}}
 					className={cn(
-						"grid overflow-hidden transition-[grid-template-rows] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+						"grid overflow-hidden transition-[grid-template-rows] duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
 						expandRevealed ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
 					)}
 				>

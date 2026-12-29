@@ -64,6 +64,9 @@ type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 	headerActions?: ReactNode;
 };
 
+const EMPTY_STRING_ARRAY: string[] = [];
+const EMPTY_SORTING: SortingState = [];
+
 const DEFAULT_USER_COLUMN_VISIBILITY: Record<string, boolean> = {
 	online: false,
 	id: false,
@@ -183,7 +186,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 	);
 
 	const [expandedUsername, setExpandedUsername] = useState<string | null>(null);
-	const [selectedUsernames, setSelectedUsernames] = useState<string[]>([]);
+	const [selectedUsernames, setSelectedUsernames] =
+		useState<string[]>(EMPTY_STRING_ARRAY);
 	const [userPendingDelete, setUserPendingDelete] =
 		useState<UserListItem | null>(null);
 
@@ -284,7 +288,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 		selectedUsers,
 		userData,
 		notify,
-		onClearSelection: () => setSelectedUsernames([]),
+		onClearSelection: () => setSelectedUsernames(EMPTY_STRING_ARRAY),
 	});
 
 	const userColumns = useUserColumns({
@@ -297,7 +301,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 		const currentSort = filters.sort || "";
 		const desc = currentSort.startsWith("-");
 		const id = desc ? currentSort.slice(1) : currentSort;
-		if (!id) return [];
+		if (!id) return EMPTY_SORTING;
 		return [{ id, desc }];
 	}, [filters.sort]);
 
@@ -364,7 +368,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 	}, []);
 
 	const handleClearSelection = useCallback(() => {
-		setSelectedUsernames([]);
+		setSelectedUsernames(EMPTY_STRING_ARRAY);
 	}, []);
 
 	const handleEditUser = useCallback(
@@ -461,11 +465,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 		onFilterChange({
 			search: "",
 			status: undefined,
-			advancedFilters: [],
+			advancedFilters: EMPTY_STRING_ARRAY,
 			serviceId: undefined,
 			owner: undefined,
-			groups: [],
-			tags: [],
+			groups: EMPTY_STRING_ARRAY,
+			tags: EMPTY_STRING_ARRAY,
 			tagMatchAll: false,
 			offset: 0,
 		});
@@ -538,7 +542,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 						disabledColumnIds={unavailableColumns}
 						onChange={setColumnVisibility}
 						showLabel
-						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-10"
+						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:w-full max-sm:justify-center max-md:h-11"
 					/>,
 				)
 			) : (
@@ -596,36 +600,65 @@ export const UsersTable: FC<UsersTableProps> = ({
 							</Button>
 						</div>
 					) : (
-						<UsersDataTable
-							users={usersResponse.users}
-							columns={userColumns}
-							columnVisibility={columnVisibility}
-							loading={loading}
-							loadingRows={rowsToRender}
-							compactRowActions={compactRowActions}
-							pageSignature={pageSignature}
-							pageDirection={pageDirection}
-							selectedUsernames={selectedUsernames}
-							onSelectionChange={setSelectedUsernames}
-							expandedUsername={expandedUsername}
-							onToggleExpand={handleToggleExpand}
-							sorting={userSorting}
-							onSortingChange={handleTableSortingChange}
-							getUserRowActions={getUserRowActions}
-							renderRowActions={renderRowActions}
-							renderExpandedRow={renderExpandedRow}
-							canEditUser={canEditRow}
-							canDeleteUser={canDeleteRow}
-							onEditUser={handleEditUser}
-							onDeleteUser={handleDeleteUser}
-							onRequestDeleteUser={setUserPendingDelete}
-							onOpenQr={handleOpenQr}
-							linkTemplates={linkTemplates}
-							canViewTraffic={canViewTraffic}
-							onUnavailableColumnsChange={handleUnavailableColumnsChange}
-							emptyState={emptyStateNode}
-							isRTL={isRTL}
-						/>
+						<>
+							{usersError && !loading && usersResponse.users.length > 0 ? (
+								<div
+									role="alert"
+									className="flex flex-wrap items-center justify-between gap-2.5 rounded-[16px] border border-panel-danger/35 bg-panel-danger/[0.08] px-3.5 py-2.5 text-start"
+								>
+									<div className="flex min-w-0 flex-1 items-center gap-2.5">
+										<AlertCircle
+											aria-hidden="true"
+											className="size-4 shrink-0 text-panel-danger"
+										/>
+										<p className="min-w-0 truncate text-xs font-medium text-panel-text sm:text-[13px]">
+											{t("usersTable.loadError")}
+											{usersError ? ` — ${usersError}` : ""}
+										</p>
+									</div>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={() => void refetchUsers(true)}
+										className="h-8 shrink-0 gap-1.5 rounded-[10px] border-panel-danger/35 bg-panel-surface px-3 text-xs font-semibold text-panel-danger min-[769px]:hover:border-panel-danger/55 min-[769px]:hover:bg-panel-danger/10 max-md:min-h-11"
+									>
+										<RefreshCw aria-hidden="true" className="size-3.5" />
+										<span>{t("usersTable.retry")}</span>
+									</Button>
+								</div>
+							) : null}
+							<UsersDataTable
+								users={usersResponse.users}
+								columns={userColumns}
+								columnVisibility={columnVisibility}
+								loading={loading}
+								loadingRows={rowsToRender}
+								compactRowActions={compactRowActions}
+								pageSignature={pageSignature}
+								pageDirection={pageDirection}
+								selectedUsernames={selectedUsernames}
+								onSelectionChange={setSelectedUsernames}
+								expandedUsername={expandedUsername}
+								onToggleExpand={handleToggleExpand}
+								sorting={userSorting}
+								onSortingChange={handleTableSortingChange}
+								getUserRowActions={getUserRowActions}
+								renderRowActions={renderRowActions}
+								renderExpandedRow={renderExpandedRow}
+								canEditUser={canEditRow}
+								canDeleteUser={canDeleteRow}
+								onEditUser={handleEditUser}
+								onDeleteUser={handleDeleteUser}
+								onRequestDeleteUser={setUserPendingDelete}
+								onOpenQr={handleOpenQr}
+								linkTemplates={linkTemplates}
+								canViewTraffic={canViewTraffic}
+								onUnavailableColumnsChange={handleUnavailableColumnsChange}
+								emptyState={emptyStateNode}
+								isRTL={isRTL}
+							/>
+						</>
 					)}
 				</div>
 

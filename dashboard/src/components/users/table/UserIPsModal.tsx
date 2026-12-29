@@ -13,7 +13,16 @@ import { Skeleton } from "components/ui/skeleton";
 import { toast } from "components/ui/sonner";
 import dayjs from "dayjs";
 import { cn } from "lib/cn";
-import { Check, Clock, Copy, Globe, Link, Server, Signal, X } from "lucide-react";
+import {
+	Check,
+	Clock,
+	Copy,
+	Globe,
+	Link,
+	Server,
+	Signal,
+	X,
+} from "lucide-react";
 import { type FC, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyTextToClipboard } from "utils/clipboard";
@@ -56,9 +65,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 				setCopiedRowKey(key);
 				toast.success(t("copied"), { duration: 1500 });
 			})
-			.catch(() =>
-				toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
-			);
+			.catch(() => toast.error(t("usersTable.copyFailed"), { duration: 1800 }));
 	};
 
 	return (
@@ -80,7 +87,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 						</div>
 						<div className="min-w-0">
 							<div className="flex items-baseline gap-2.5">
-								<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+								<DialogTitle className="truncate text-[15px] font-bold text-panel-text">
 									{t("usersTable.ipsDialogTitle")}
 								</DialogTitle>
 								{!loading && !ipDialog?.error && (
@@ -215,7 +222,10 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 															)}
 														>
 															{isRowCopied ? (
-																<Check aria-hidden="true" className="size-3.5" />
+																<Check
+																	aria-hidden="true"
+																	className="size-3.5"
+																/>
 															) : (
 																<Copy aria-hidden="true" className="size-3.5" />
 															)}
@@ -236,25 +246,39 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 										<div className="mt-2.5 flex flex-row flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-panel-text-muted">
 											{protocols.length > 0 && (
 												<div className="flex items-center gap-1">
-													<Globe aria-hidden="true" className="size-3.5 shrink-0" />
-													<span className="uppercase">{protocols.join(", ")}</span>
+													<Globe
+														aria-hidden="true"
+														className="size-3.5 shrink-0"
+													/>
+													<span className="uppercase">
+														{protocols.join(", ")}
+													</span>
 												</div>
 											)}
 											{inbounds.length > 0 && (
 												<div className="flex items-center gap-1">
-													<Link aria-hidden="true" className="size-3.5 shrink-0" />
+													<Link
+														aria-hidden="true"
+														className="size-3.5 shrink-0"
+													/>
 													<AppleEmojiText>{inbounds.join(", ")}</AppleEmojiText>
 												</div>
 											)}
 											{nodes.length > 0 && (
 												<div className="flex items-center gap-1">
-													<Server aria-hidden="true" className="size-3.5 shrink-0" />
+													<Server
+														aria-hidden="true"
+														className="size-3.5 shrink-0"
+													/>
 													<AppleEmojiText>{nodes.join(", ")}</AppleEmojiText>
 												</div>
 											)}
 											{record.last_seen_at && (
 												<div className="flex items-center gap-1">
-													<Clock aria-hidden="true" className="size-3.5 shrink-0" />
+													<Clock
+														aria-hidden="true"
+														className="size-3.5 shrink-0"
+													/>
 													<span
 														dir="ltr"
 														className="rb-tabular tabular-nums [unicode-bidi:isolate]"

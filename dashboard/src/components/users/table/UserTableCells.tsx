@@ -8,14 +8,6 @@ import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { formatBytes } from "utils/formatByte";
 
-export const formatUsernamePreview = (
-	username: string,
-	maxLength = 20,
-): string =>
-	username.length > maxLength
-		? `${username.slice(0, Math.max(4, maxLength - 4))}...`
-		: username;
-
 export const UserStatusLabel: FC<{
 	status: UserListItem["status"];
 	className?: string;
@@ -44,16 +36,9 @@ export const UserStatusLabel: FC<{
 
 export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 	const { t } = useTranslation();
-	const upload =
-		useDashboard((state) => state.liveUserStats[user.id]?.upload_speed) ??
-		user.upload_speed ??
-		0;
-	const download =
-		useDashboard(
-			(state) => state.liveUserStats[user.id]?.download_speed,
-		) ??
-		user.download_speed ??
-		0;
+	const liveStats = useDashboard((state) => state.liveUserStats[user.id]);
+	const upload = liveStats?.upload_speed ?? user.upload_speed ?? 0;
+	const download = liveStats?.download_speed ?? user.download_speed ?? 0;
 	if (upload === 0 && download === 0) {
 		return <p className="text-start text-[13px] text-panel-text-muted">—</p>;
 	}
@@ -65,7 +50,7 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 			>
 				<ArrowUp
 					aria-hidden="true"
-					className="size-3 shrink-0 text-teal-700 dark:text-teal-400"
+					className="size-3 shrink-0 text-green-700 dark:text-panel-success"
 				/>
 				<span className="sr-only">{t("usersTable.uploadSpeed")}: </span>
 				<span>{formatBytes(upload)}/s</span>
@@ -76,7 +61,7 @@ export const UserSpeed: FC<{ user: UserListItem }> = ({ user }) => {
 			>
 				<ArrowDown
 					aria-hidden="true"
-					className="size-3 shrink-0 text-sky-700 dark:text-sky-400"
+					className="size-3 shrink-0 text-cyan-800 dark:text-panel-info"
 				/>
 				<span className="sr-only">{t("usersTable.downloadSpeed")}: </span>
 				<span>{formatBytes(download)}/s</span>
@@ -105,7 +90,7 @@ export const MobileUserOnlineDot: FC<{ user: UserListItem }> = ({ user }) => {
 			className={cn(
 				"inline-block size-2 shrink-0 rounded-full",
 				isOnline
-					? "bg-emerald-500 ring-2 ring-emerald-500/20 dark:bg-emerald-400"
+					? "bg-green-600 ring-2 ring-green-600/20 dark:bg-panel-success dark:ring-panel-success/20"
 					: "bg-panel-text-muted/45",
 			)}
 		/>

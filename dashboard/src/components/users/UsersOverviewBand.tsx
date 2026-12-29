@@ -9,13 +9,22 @@ import type {
 import { USER_STATUS_TONES } from "./userColors";
 
 const latinNumber = new Intl.NumberFormat("en-US", {
-	maximumFractionDigits: 0,
+	maximumFractionDigits: 1,
 });
 
 const count = (value: number | null | undefined) =>
 	value === null || value === undefined ? "—" : latinNumber.format(value);
 
 const percent = (value: number) => latinNumber.format(value);
+
+const formatSharePercent = (part: number, whole: number) => {
+	if (whole <= 0 || part <= 0) return "0";
+	if (part >= whole) return "100";
+	const raw = (part / whole) * 100;
+	if (raw < 0.1) return "<0.1";
+	if (raw > 99.9) return ">99.9";
+	return percent(raw);
+};
 
 export type OverviewStatusKey =
 	| "active"
@@ -91,16 +100,13 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 	selection,
 	onSelect,
 }: UsersOverviewBandProps) {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const totals = STATUS_ORDER.reduce(
 		(sum, key) => sum + (breakdown[key] ?? 0),
 		0,
 	);
-	const share = (value: number, of: number) =>
-		of > 0 ? (value / of) * 100 : 0;
-	const denominator = totals || total || 1;
-	const onlinePercent = share(online, denominator);
-	const activePercent = share(active, denominator);
+	const denominator = totals || total;
 	const avgUsage =
 		usage !== null && total > 0 ? formatBytes(Math.round(usage / total)) : null;
 
@@ -182,7 +188,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							dir="ltr"
 							className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 						>
-							{percent(onlinePercent)}%
+							{formatSharePercent(online, denominator)}%
 						</span>
 					</div>
 				</OverviewCellButton>
@@ -219,7 +225,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							dir="ltr"
 							className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 						>
-							{percent(activePercent)}%
+							{formatSharePercent(active, denominator)}%
 						</span>
 					</div>
 				</OverviewCellButton>
@@ -266,24 +272,31 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 			</div>
 
 			<div className="flex flex-col gap-1.5 border-t border-panel-border/60 px-3 py-1.5 sm:px-4 sm:py-2">
-				<div className="flex h-[3px] w-full gap-0.5 overflow-hidden rounded-full bg-panel-elevated/80">
+				<div className="relative h-[3px] w-full overflow-hidden rounded-full bg-panel-elevated/80">
 					{totals > 0
-						? STATUS_ORDER.map((key) => {
-								const value = breakdown[key] ?? 0;
-								if (value <= 0) return null;
-								const segmentPercent = share(value, totals);
-								return (
-									<span
-										key={key}
-										aria-hidden="true"
-										className={cn(
-											"h-full first:rounded-s-full last:rounded-e-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
-											USER_STATUS_TONES[key].dot,
-										)}
-										style={{ width: `${segmentPercent}%` }}
-									/>
-								);
-							})
+						? (() => {
+								let offsetPercent = 0;
+								return STATUS_ORDER.map((key) => {
+									const value = breakdown[key] ?? 0;
+									if (value <= 0) return null;
+									const segmentRatio = value / totals;
+									const startPercent = offsetPercent;
+									offsetPercent += segmentRatio * 100;
+									return (
+										<span
+											key={key}
+											aria-hidden="true"
+											className={cn(
+												"absolute inset-0 origin-left [&:dir(rtl)]:origin-right transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+												USER_STATUS_TONES[key].dot,
+											)}
+											style={{
+												transform: `translateX(${isRTL ? -startPercent : startPercent}%) scaleX(${segmentRatio})`,
+											}}
+										/>
+									);
+								});
+							})()
 						: null}
 				</div>
 
@@ -299,7 +312,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 								aria-pressed={isSelected}
 								onClick={() => onSelect({ kind: "status", status: key })}
 								className={cn(
-									"inline-flex min-h-7 shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] border px-2 py-0.5 text-[11.5px] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-8",
+									"inline-flex min-h-7 shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] border px-2 py-0.5 text-[11.5px] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11",
 									isSelected
 										? "border-panel-accent/40 bg-panel-accent/10 text-panel-accent min-[769px]:hover:bg-panel-accent/15"
 										: "border-transparent bg-transparent text-panel-text-secondary min-[769px]:hover:border-panel-border/60 min-[769px]:hover:bg-panel-elevated/60 min-[769px]:hover:text-panel-text",

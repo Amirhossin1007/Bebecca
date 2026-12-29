@@ -109,14 +109,17 @@ export const UsersActiveFilters: FC<UsersActiveFiltersProps> = ({
 		}
 
 		for (const groupId of groupIds) {
-			const resolvedGroupName =
-				groupId === NO_GROUP_FILTER
-					? t("groups.noGroup")
-					: (userGroups.find((item) => String(item.id) === groupId)?.name ??
-						groupId);
+			const isNoGroup = groupId === NO_GROUP_FILTER;
+			const resolvedGroupName = isNoGroup
+				? t("groups.noGroup")
+				: (userGroups.find((item) => String(item.id) === groupId)?.name ??
+					groupId);
 			nextChips.push({
 				id: `group-${groupId}`,
-				label: `${t("groups.filterLabel")}: ${resolvedGroupName}`,
+				label: isNoGroup
+					? `${t("groups.filterLabel")}: ${resolvedGroupName}`
+					: `${t("groups.filterLabel")}:`,
+				ltrValue: isNoGroup ? undefined : resolvedGroupName,
 				onRemove: () =>
 					onFilterChange({
 						groups: groupIds.filter((item) => item !== groupId),
@@ -200,7 +203,10 @@ export const UsersActiveFilters: FC<UsersActiveFiltersProps> = ({
 							{chip.dotClass ? (
 								<span
 									aria-hidden="true"
-									className={cn("size-1.5 shrink-0 rounded-full", chip.dotClass)}
+									className={cn(
+										"size-1.5 shrink-0 rounded-full",
+										chip.dotClass,
+									)}
 								/>
 							) : null}
 							<span className="truncate">

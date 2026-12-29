@@ -40,8 +40,8 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 	const isUnlimited = total === 0 || total === null;
 	const percent = isUnlimited ? 0 : Math.min((used / (total || 1)) * 100, 100);
 	const tone = getUsageTone(percent, isUnlimited);
-	const fillWidth =
-		used <= 0 ? "0%" : isUnlimited ? "100%" : `${Math.max(percent, 2)}%`;
+	const fillRatio =
+		used <= 0 ? 0 : isUnlimited ? 1 : Math.min(Math.max(percent, 2), 100) / 100;
 	const percentLabel = isUnlimited ? "∞" : `${Math.round(percent)}%`;
 
 	const track = (
@@ -54,9 +54,9 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 		>
 			<div
 				data-slot="usage-fill"
-				style={{ width: fillWidth }}
+				style={{ transform: `scaleX(${fillRatio})` }}
 				className={cn(
-					"h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
+					"h-full w-full origin-left [&:dir(rtl)]:origin-right rounded-full transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
 					USAGE_TONE_BAR_CLASSES[tone],
 				)}
 			/>

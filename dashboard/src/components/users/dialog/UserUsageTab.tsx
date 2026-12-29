@@ -3,11 +3,6 @@ import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { UsageFilter } from "components/UsageFilter";
 import { Button } from "components/ui/button";
 import { Skeleton } from "components/ui/skeleton";
-import {
-	handleSpotlightLeave,
-	handleSpotlightMove,
-	spotlightRef,
-} from "components/users/pointerSpotlight";
 import { ExpandReveal } from "components/users/table/ExpandReveal";
 import {
 	getUsageTone,
@@ -30,7 +25,6 @@ import {
 	Server,
 } from "lucide-react";
 import {
-	type CSSProperties,
 	type FC,
 	lazy,
 	type ReactNode,
@@ -57,14 +51,6 @@ import type {
 type UsageSectionTab = "overview" | "nodes" | "resets";
 
 const TAB_ORDER: readonly UsageSectionTab[] = ["overview", "nodes", "resets"];
-
-const CELL_SPOTLIGHT_STYLE = {
-	"--rb-spotlight-size": "240px",
-} as CSSProperties;
-const ROW_SPOTLIGHT_STYLE = { "--rb-spotlight-size": "320px" } as CSSProperties;
-const CARD_SPOTLIGHT_STYLE = {
-	"--rb-spotlight-size": "460px",
-} as CSSProperties;
 
 type UserUsageTabProps = {
 	user?: UserListItem | null;
@@ -114,18 +100,15 @@ const SummaryCell: FC<SummaryCellProps> = ({
 	disabled,
 }) => {
 	const inner = (
-		<>
-			<div aria-hidden="true" className="rb-spotlight-overlay" />
-			<div className="relative z-[1] flex min-w-0 flex-col gap-1">
-				<div className="flex items-center justify-between gap-2 text-[11px] font-medium text-panel-text-muted">
-					<span className="truncate">{label}</span>
-					{meta ? (
-						<span className="shrink-0 rb-tabular tabular-nums">{meta}</span>
-					) : null}
-				</div>
-				<div className="min-w-0">{value}</div>
+		<div className="flex min-w-0 flex-col gap-1">
+			<div className="flex items-center justify-between gap-2 text-[11px] font-medium text-panel-text-muted">
+				<span className="truncate">{label}</span>
+				{meta ? (
+					<span className="shrink-0 rb-tabular tabular-nums">{meta}</span>
+				) : null}
 			</div>
-		</>
+			<div className="min-w-0">{value}</div>
+		</div>
 	);
 
 	if (onClick) {
@@ -134,9 +117,6 @@ const SummaryCell: FC<SummaryCellProps> = ({
 				type="button"
 				disabled={disabled}
 				onClick={onClick}
-				onMouseMove={handleSpotlightMove}
-				onMouseLeave={handleSpotlightLeave}
-				style={CELL_SPOTLIGHT_STYLE}
 				className={cn(
 					"group/cell relative min-w-0 overflow-hidden px-4 py-2.5 text-start transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none sm:px-5",
 					!disabled &&
@@ -151,8 +131,6 @@ const SummaryCell: FC<SummaryCellProps> = ({
 
 	return (
 		<div
-			ref={spotlightRef}
-			style={CELL_SPOTLIGHT_STYLE}
 			className={cn(
 				"relative min-w-0 overflow-hidden px-4 py-2.5 sm:px-5",
 				className,
@@ -224,8 +202,12 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 			remaining,
 			lifetime,
 			resetLabel,
-			fillWidth:
-				used <= 0 ? "0%" : isUnlimited ? "100%" : `${Math.max(percent, 2)}%`,
+			fillRatio:
+				used <= 0
+					? 0
+					: isUnlimited
+						? 1
+						: Math.min(Math.max(percent, 2), 100) / 100,
 		};
 	}, [t, user]);
 
@@ -260,48 +242,44 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 			<div className="divide-y divide-panel-border/55">
 				{displayed.map((node, index) => {
 					const rowContent = (
-						<>
-							<div aria-hidden="true" className="rb-spotlight-overlay" />
-							<div className="relative z-[1] flex flex-col gap-1.5">
-								<div className="flex items-center justify-between gap-3">
-									<span className="inline-flex min-w-0 items-center gap-2">
-										<span
-											dir="ltr"
-											className="w-5 shrink-0 text-center text-[11px] font-semibold text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
-										>
-											#{index + 1}
-										</span>
-										<span
-											aria-hidden="true"
-											className="size-2 shrink-0 rounded-full transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:group-hover/row:scale-125"
-											style={{ backgroundColor: node.color }}
-										/>
-										<span className="truncate text-xs font-medium text-panel-text sm:text-[13px]">
-											<AppleEmojiText>{node.nodeName}</AppleEmojiText>
-										</span>
-									</span>
+						<div className="flex flex-col gap-1.5">
+							<div className="flex items-center justify-between gap-3">
+								<span className="inline-flex min-w-0 items-center gap-2">
 									<span
 										dir="ltr"
-										className="shrink-0 text-xs font-semibold text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
+										className="w-5 shrink-0 text-center text-[11px] font-semibold text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 									>
-										{formatBytes(node.bytes, 2)}{" "}
-										<span className="font-normal text-panel-text-muted">
-											({Math.round(node.percent * 10) / 10}%)
-										</span>
+										#{index + 1}
 									</span>
-								</div>
-								<div className="h-[3px] w-full overflow-hidden rounded-full bg-panel-elevated/90">
-									<div
-										className="h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
-										style={{
-											width:
-												node.bytes > 0 ? `${Math.max(node.percent, 2)}%` : "0%",
-											backgroundColor: node.color,
-										}}
+									<span
+										aria-hidden="true"
+										className="size-2 shrink-0 rounded-full transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:group-hover/row:scale-125"
+										style={{ backgroundColor: node.color }}
 									/>
-								</div>
+									<span className="truncate text-xs font-medium text-panel-text sm:text-[13px]">
+										<AppleEmojiText>{node.nodeName}</AppleEmojiText>
+									</span>
+								</span>
+								<span
+									dir="ltr"
+									className="shrink-0 text-xs font-semibold text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
+								>
+									{formatBytes(node.bytes, 2)}{" "}
+									<span className="font-normal text-panel-text-muted">
+										({Math.round(node.percent * 10) / 10}%)
+									</span>
+								</span>
 							</div>
-						</>
+							<div className="h-[3px] w-full overflow-hidden rounded-full bg-panel-elevated/90">
+								<div
+									className="h-full w-full origin-left [&:dir(rtl)]:origin-right rounded-full transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+									style={{
+										transform: `scaleX(${node.bytes > 0 ? Math.min(Math.max(node.percent, 2), 100) / 100 : 0})`,
+										backgroundColor: node.color,
+									}}
+								/>
+							</div>
+						</div>
 					);
 
 					if (options?.onRowSelect) {
@@ -310,10 +288,7 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 								key={`${node.nodeId ?? "master"}-${node.nodeName}`}
 								type="button"
 								onClick={options.onRowSelect}
-								onMouseMove={handleSpotlightMove}
-								onMouseLeave={handleSpotlightLeave}
-								style={ROW_SPOTLIGHT_STYLE}
-								className="group/row relative block w-full cursor-pointer touch-manipulation overflow-hidden px-4 py-2.5 text-start transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.995] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent sm:px-5"
+								className="group/row relative block w-full cursor-pointer touch-manipulation overflow-hidden px-4 py-2.5 text-start transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.995] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/45 sm:px-5"
 							>
 								{rowContent}
 							</button>
@@ -323,8 +298,6 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 					return (
 						<div
 							key={`${node.nodeId ?? "master"}-${node.nodeName}`}
-							ref={spotlightRef}
-							style={ROW_SPOTLIGHT_STYLE}
 							className="group/row relative overflow-hidden px-4 py-2.5 sm:px-5"
 						>
 							{rowContent}
@@ -344,13 +317,10 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 			/>
 
 			<section
-				ref={spotlightRef}
-				style={CARD_SPOTLIGHT_STYLE}
-				className="rb-stat-card"
+				className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface shadow-xs"
 				aria-label={t("usersTable.usageModal.rangeUsage")}
 			>
-				<div aria-hidden="true" className="rb-stat-spotlight" />
-				<div className="relative z-[1]">
+				<div>
 					<div className="flex flex-col gap-2.5 px-4 py-3 sm:px-5">
 						<div className="flex flex-wrap items-start justify-between gap-3">
 							<div className="flex min-w-0 flex-col gap-1">
@@ -430,10 +400,10 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 							<div className="h-1 w-full overflow-hidden rounded-full bg-panel-elevated/85">
 								<div
 									className={cn(
-										"h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]",
+										"h-full w-full origin-left [&:dir(rtl)]:origin-right rounded-full transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
 										USAGE_TONE_BAR_CLASSES[quota.tone],
 									)}
-									style={{ width: quota.fillWidth }}
+									style={{ transform: `scaleX(${quota.fillRatio})` }}
 								/>
 							</div>
 						) : null}
@@ -617,7 +587,7 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 				className="rb-tab-enter min-w-0"
 			>
 				{loading ? (
-					<div className="rb-stat-card p-4 sm:p-5">
+					<div className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-4 shadow-xs sm:p-5">
 						<div className="flex flex-col gap-3">
 							<Skeleton className="h-[200px] w-full rounded-[14px]" />
 							<Skeleton className="h-10 w-full rounded-[12px]" />
@@ -625,13 +595,8 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 						</div>
 					</div>
 				) : activeTab === "overview" ? (
-					<section
-						ref={spotlightRef}
-						style={CARD_SPOTLIGHT_STYLE}
-						className="rb-stat-card"
-					>
-						<div aria-hidden="true" className="rb-stat-spotlight" />
-						<div className="relative z-[1]">
+					<section className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface shadow-xs">
+						<div>
 							<div className="flex flex-col gap-2 px-4 pt-3.5 pb-2 sm:px-5">
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<span className="text-xs font-semibold text-panel-text">
@@ -734,7 +699,7 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 					</section>
 				) : activeTab === "nodes" ? (
 					usageNodes.length === 0 && idleNodes.length === 0 ? (
-						<div className="rb-stat-card flex flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+						<div className="flex flex-col items-center justify-center gap-2 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface px-4 py-10 text-center shadow-xs">
 							<div className="flex size-10 items-center justify-center rounded-[12px] bg-panel-elevated text-panel-text-muted">
 								<ChartPie aria-hidden="true" className="size-5" />
 							</div>
@@ -744,13 +709,8 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 						</div>
 					) : (
 						<div className="flex flex-col gap-3">
-							<section
-								ref={spotlightRef}
-								style={CARD_SPOTLIGHT_STYLE}
-								className="rb-stat-card"
-							>
-								<div aria-hidden="true" className="rb-stat-spotlight" />
-								<div className="relative z-[1]">
+							<section className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface shadow-xs">
+								<div>
 									{usageNodes.length > 0 ? (
 										<div className="grid grid-cols-1 md:grid-cols-[204px_minmax(0,1fr)]">
 											<div className="flex items-center justify-center border-b border-panel-border/60 p-4 md:border-b-0 md:border-e">
@@ -807,20 +767,14 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 											{idleNodes.map((node) => (
 												<div
 													key={`idle-${node.nodeId ?? "master"}-${node.nodeName}`}
-													ref={spotlightRef}
-													style={CELL_SPOTLIGHT_STYLE}
 													className="relative flex items-center justify-between gap-2 overflow-hidden rounded-[12px] border border-panel-border/65 bg-panel-surface/65 px-3 py-2 text-xs"
 												>
-													<div
-														aria-hidden="true"
-														className="rb-spotlight-overlay"
-													/>
-													<span className="relative z-[1] truncate text-panel-text-secondary">
+													<span className="truncate text-panel-text-secondary">
 														<AppleEmojiText>{node.nodeName}</AppleEmojiText>
 													</span>
 													<span
 														dir="ltr"
-														className="relative z-[1] shrink-0 font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+														className="shrink-0 font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 													>
 														0 B
 													</span>
@@ -833,13 +787,8 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 						</div>
 					)
 				) : (
-					<section
-						ref={spotlightRef}
-						style={CARD_SPOTLIGHT_STYLE}
-						className="rb-stat-card"
-					>
-						<div aria-hidden="true" className="rb-stat-spotlight" />
-						<div className="relative z-[1]">
+					<section className="overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface shadow-xs">
+						<div>
 							<div className="grid grid-cols-2">
 								<SummaryCell
 									className="border-e border-panel-border/60"
@@ -885,25 +834,22 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 														{ compact: true },
 													)
 												: "";
-										const widthPercent =
+										const fillRatio =
 											maxResetBytes > 0
-												? Math.max(
-														(entry.usedTrafficAtReset / maxResetBytes) * 100,
-														entry.usedTrafficAtReset > 0 ? 4 : 0,
+												? Math.min(
+														Math.max(
+															entry.usedTrafficAtReset / maxResetBytes,
+															entry.usedTrafficAtReset > 0 ? 0.04 : 0,
+														),
+														1,
 													)
 												: 0;
 										return (
 											<div
 												key={entry.id}
-												ref={spotlightRef}
-												style={ROW_SPOTLIGHT_STYLE}
 												className="group/row relative flex flex-col gap-1.5 overflow-hidden px-4 py-3 sm:px-5"
 											>
-												<div
-													aria-hidden="true"
-													className="rb-spotlight-overlay"
-												/>
-												<div className="relative z-[1] flex flex-wrap items-center justify-between gap-2">
+												<div className="flex flex-wrap items-center justify-between gap-2">
 													<div className="flex min-w-0 items-center gap-2">
 														<span
 															aria-hidden="true"
@@ -944,10 +890,10 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 														{formatBytes(entry.usedTrafficAtReset, 2)}
 													</span>
 												</div>
-												<div className="relative z-[1] h-[3px] w-full overflow-hidden rounded-full bg-panel-elevated/90">
+												<div className="h-[3px] w-full overflow-hidden rounded-full bg-panel-elevated/90">
 													<div
-														className="h-full rounded-full bg-panel-accent/75 transition-[width] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
-														style={{ width: `${widthPercent}%` }}
+														className="h-full w-full origin-left [&:dir(rtl)]:origin-right rounded-full bg-panel-accent/75 transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+														style={{ transform: `scaleX(${fillRatio})` }}
 													/>
 												</div>
 											</div>

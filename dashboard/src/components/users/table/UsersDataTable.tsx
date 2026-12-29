@@ -61,6 +61,11 @@ import { toMenuItems } from "./UserRowActionButtons";
 
 type BreakpointKey = "base" | "sm" | "md" | "lg" | "xl";
 
+const EMPTY_USERS: UserListItem[] = [];
+const EMPTY_COLUMNS: DataTableColumn<UserListItem>[] = [];
+const EMPTY_STRING_ARRAY: string[] = [];
+const EMPTY_SORTING: SortingState = [];
+
 const BREAKPOINT_ORDER: Record<BreakpointKey, number> = {
 	base: 0,
 	sm: 1,
@@ -296,19 +301,19 @@ type UsersDataTableProps = {
 };
 
 export const UsersDataTable: FC<UsersDataTableProps> = ({
-	users,
-	columns,
+	users = EMPTY_USERS,
+	columns = EMPTY_COLUMNS,
 	columnVisibility,
 	loading = false,
 	loadingRows = 5,
 	compactRowActions = false,
 	pageSignature = "0:20",
 	pageDirection: _pageDirection = "jump",
-	selectedUsernames,
+	selectedUsernames = EMPTY_STRING_ARRAY,
 	onSelectionChange,
 	expandedUsername,
 	onToggleExpand,
-	sorting,
+	sorting = EMPTY_SORTING,
 	onSortingChange,
 	getUserRowActions,
 	renderRowActions,
@@ -590,7 +595,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			onSortingChange([{ id: columnId, desc: false }]);
 			return;
 		}
-		onSortingChange([]);
+		onSortingChange(EMPTY_SORTING);
 	};
 
 	const showLoadingState = loading && users.length === 0;
@@ -659,7 +664,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 
 				<div className="flex items-center justify-between px-1.5">
 					<label className="flex cursor-pointer touch-manipulation items-center gap-2 text-xs font-medium text-panel-text-secondary select-none">
-						<span className="flex size-9 items-center justify-center">
+						<span className="flex size-11 items-center justify-center">
 							<Checkbox
 								checked={
 									allMobileSelected ||
@@ -667,7 +672,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 								}
 								onCheckedChange={(checked) =>
 									onSelectionChange(
-										checked === true ? users.map((user) => user.username) : [],
+										checked === true
+											? users.map((user) => user.username)
+											: EMPTY_STRING_ARRAY,
 									)
 								}
 								aria-label={t("selectAll")}
