@@ -97,7 +97,14 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 									{t("usersTable.ipsDialogTitle")}
 								</DialogTitle>
 								{!loading && !ipDialog?.error && (
-									<span className="shrink-0 rb-tabular tabular-nums text-xs text-panel-text-muted">
+									<span
+										className={cn(
+											"shrink-0 text-xs text-panel-text-muted",
+											isFa
+												? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+												: "rb-tabular tabular-nums",
+										)}
+									>
 										{t("usersTable.ipsDialogCount", {
 											count: formatLocalizedNumber(
 												ipDialog?.records.length ?? 0,
@@ -244,7 +251,13 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 												</div>
 												<div className="flex items-center gap-1 text-xs text-panel-text-secondary">
 													<Signal aria-hidden="true" className="size-3.5" />
-													<span className="rb-tabular tabular-nums">
+													<span
+														className={
+															isFa
+																? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+																: "rb-tabular tabular-nums"
+														}
+													>
 														{t("usersTable.ipConnections_other", {
 															count: formatLocalizedNumber(connections, lang, {
 																useGrouping: false,
@@ -293,7 +306,12 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 													/>
 													<span
 														dir={isFa ? "rtl" : "ltr"}
-														className="rb-tabular tabular-nums [unicode-bidi:isolate]"
+														className={cn(
+															"[unicode-bidi:isolate]",
+															isFa
+																? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+																: "rb-tabular tabular-nums",
+														)}
 													>
 														{formatLocalizedDateTime(record.last_seen_at, lang)}
 													</span>

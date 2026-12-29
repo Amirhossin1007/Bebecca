@@ -98,6 +98,9 @@ export const Pagination: FC<PaginationProps> = ({
 	const lang = i18n?.resolvedLanguage || i18n?.language || "en";
 	const isFa = isPersianLanguage(lang);
 	const numDir = isFa ? "rtl" : "ltr";
+	const numericClass = isFa
+		? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+		: "rb-tabular tabular-nums";
 	const formatNum = (val: number, useGrouping = true) =>
 		formatLocalizedNumber(val, lang, { useGrouping });
 	const isRTL =
@@ -205,7 +208,8 @@ export const Pagination: FC<PaginationProps> = ({
 								onMouseLeave={handleSpotlightLeave}
 								className={cn(
 									surfaceControlClass,
-									"min-w-[78px] justify-between gap-2 px-3 text-panel-text rb-tabular tabular-nums active:scale-[0.97] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 dark:bg-panel-surface dark:border-panel-border dark:min-[769px]:hover:bg-panel-elevated/70 dark:min-[769px]:hover:border-panel-border-strong",
+									"min-w-[78px] justify-between gap-2 px-3 text-panel-text active:scale-[0.97] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 dark:bg-panel-surface dark:border-panel-border dark:min-[769px]:hover:bg-panel-elevated/70 dark:min-[769px]:hover:border-panel-border-strong",
+									numericClass,
 								)}
 							>
 								<span dir={numDir} className="[unicode-bidi:isolate]">
@@ -230,7 +234,8 @@ export const Pagination: FC<PaginationProps> = ({
 										key={option}
 										onSelect={() => handlePageSizeSelect(option)}
 										className={cn(
-											"justify-between rounded-[10px] px-2.5 py-2 text-sm rb-tabular tabular-nums",
+											"justify-between rounded-[10px] px-2.5 py-2 text-sm",
+											numericClass,
 											isSelected
 												? "bg-panel-accent font-semibold text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white focus:bg-panel-accent-hover focus:text-white"
 												: "bg-transparent font-medium text-panel-text min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text focus:bg-panel-elevated focus:text-panel-text",
@@ -269,7 +274,10 @@ export const Pagination: FC<PaginationProps> = ({
 						) : null}
 						<span
 							dir={numDir}
-							className="relative z-[1] inline-flex items-center gap-1 text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+							className={cn(
+								"relative z-[1] inline-flex items-center gap-1 text-panel-text-muted [unicode-bidi:isolate]",
+								numericClass,
+							)}
 						>
 							<span
 								dir="ltr"
@@ -318,7 +326,12 @@ export const Pagination: FC<PaginationProps> = ({
 					</Button>
 
 					{isCompactPagination ? (
-						<div className="relative z-[1] flex h-7 max-md:h-9 flex-[0_0_auto] items-center justify-center rounded-[8px] bg-panel-elevated/55 px-3 text-xs font-semibold text-panel-text rb-tabular tabular-nums">
+						<div
+							className={cn(
+								"relative z-[1] flex h-7 max-md:h-9 flex-[0_0_auto] items-center justify-center rounded-[8px] bg-panel-elevated/55 px-3 text-xs font-semibold text-panel-text",
+								numericClass,
+							)}
+						>
 							{isLoading ? (
 								<LoaderCircle
 									aria-hidden="true"
@@ -351,7 +364,8 @@ export const Pagination: FC<PaginationProps> = ({
 										disabled={isLoading && pageIndex !== page}
 										onClick={() => changePage(pageIndex)}
 										className={cn(
-											"h-7 min-w-7 rounded-[8px] px-2 text-xs font-semibold rb-tabular tabular-nums shadow-none transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95]",
+											"h-7 min-w-7 rounded-[8px] px-2 text-xs font-semibold shadow-none transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95]",
+											numericClass,
 											pageIndex === page
 												? "bg-blue-600 text-white shadow-2xs min-[769px]:hover:bg-blue-500 min-[769px]:hover:text-white dark:bg-blue-600 dark:min-[769px]:hover:bg-blue-500 dark:min-[769px]:hover:text-white"
 												: "border-0 bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text",

@@ -42,6 +42,9 @@ export const useUserColumns = ({
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	const isFa = isPersianLanguage(lang);
 	const numDir = isFa ? "rtl" : "ltr";
+	const numericClass = isFa
+		? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+		: "rb-tabular tabular-nums";
 
 	return useMemo<DataTableColumn<UserListItem>[]>(() => {
 		const columns: DataTableColumn<UserListItem>[] = [
@@ -232,7 +235,10 @@ export const useUserColumns = ({
 					return formatted ? (
 						<span
 							dir={numDir}
-							className="inline-block truncate text-xs font-medium text-panel-text-secondary rb-tabular tabular-nums [unicode-bidi:isolate]"
+							className={cn(
+								"inline-block truncate text-xs font-medium text-panel-text-secondary [unicode-bidi:isolate]",
+								numericClass,
+							)}
 						>
 							{formatted}
 						</span>
@@ -269,7 +275,12 @@ export const useUserColumns = ({
 				headerAlign: "start",
 				cellAlign: "start",
 				cell: (user) => (
-					<p className="text-start text-[13px] font-medium rb-tabular tabular-nums text-panel-text">
+					<p
+						className={cn(
+							"text-start text-[13px] font-medium text-panel-text",
+							numericClass,
+						)}
+					>
 						<LocalizedIdText id={user.id} lang={lang} />
 					</p>
 				),
@@ -300,7 +311,8 @@ export const useUserColumns = ({
 					cell: (user) => (
 						<p
 							className={cn(
-								"text-start text-[13px] leading-none rb-tabular tabular-nums",
+								"text-start text-[13px] leading-none",
+								numericClass,
 								!user.data_limit
 									? "font-semibold text-panel-text-muted"
 									: "font-medium text-panel-text",
@@ -381,5 +393,13 @@ export const useUserColumns = ({
 		}
 
 		return columns;
-	}, [canViewTraffic, hasPrivilegedRole, lang, numDir, onViewDetails, t]);
+	}, [
+		canViewTraffic,
+		hasPrivilegedRole,
+		lang,
+		numDir,
+		numericClass,
+		onViewDetails,
+		t,
+	]);
 };

@@ -3,17 +3,6 @@ import { parseServerTimeToUnix } from "./dateFormatter";
 import { formatBytes } from "./formatByte";
 
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-const PERSIAN_BYTE_UNITS = [
-	"بایت",
-	"کیلوبایت",
-	"مگابایت",
-	"گیگابایت",
-	"ترابایت",
-	"پتابایت",
-	"اگزابایت",
-	"زتابایت",
-	"یوتابایت",
-];
 const LATIN_BYTE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
 
 const DAY_SECONDS = 86400;
@@ -110,7 +99,7 @@ export const formatLocalizedBytesParts = (
 	lang?: string,
 ): [string, string] => {
 	const fa = isPersianLanguage(lang);
-	const units = fa ? PERSIAN_BYTE_UNITS : LATIN_BYTE_UNITS;
+	const units = LATIN_BYTE_UNITS;
 	if (!+bytes || bytes <= 0) {
 		return [fa ? "۰" : "0", units[0]];
 	}
@@ -147,7 +136,7 @@ export const formatLocalizedSpeed = (
 		return `${formatBytes(bytesPerSecond)}/s`;
 	}
 	const [value, unit] = formatLocalizedBytesParts(bytesPerSecond, 1, lang);
-	return `${value} ${unit}/ثانیه`;
+	return `${value} ${unit}/s`;
 };
 
 export const formatLocalizedSpeedLimit = (
@@ -157,10 +146,10 @@ export const formatLocalizedSpeedLimit = (
 	const safe = Math.max(0, kbps);
 	if (isPersianLanguage(lang)) {
 		if (safe < 1000) {
-			return `${formatLocalizedNumber(safe, lang, { useGrouping: false })} کیلوبیت/ثانیه`;
+			return `${formatLocalizedNumber(safe, lang, { useGrouping: false })} kbps`;
 		}
 		const mbps = Number((safe / 1000).toFixed(2));
-		return `${formatLocalizedDecimal(mbps, 2, lang)} مگابیت/ثانیه`;
+		return `${formatLocalizedDecimal(mbps, 2, lang)} Mbps`;
 	}
 	if (safe < 1000) return `${safe} kbps`;
 	return `${Number((safe / 1000).toFixed(2))} Mbps`;

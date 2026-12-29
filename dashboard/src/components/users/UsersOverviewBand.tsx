@@ -89,6 +89,9 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 	const { t } = useTranslation();
 	const isFa = isPersianLanguage(locale);
 	const numDir = isFa ? "rtl" : "ltr";
+	const numericClass = isFa
+		? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+		: "rb-tabular tabular-nums";
 	const fmtCount = (value: number | null | undefined) =>
 		value === null || value === undefined
 			? "—"
@@ -121,14 +124,20 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 						<span
 							dir={numDir}
-							className="text-[1.05rem] font-semibold leading-none text-panel-text rb-tabular tabular-nums sm:text-[1.125rem] [unicode-bidi:isolate]"
+							className={cn(
+								"text-[1.05rem] font-semibold leading-none text-panel-text sm:text-[1.125rem] [unicode-bidi:isolate]",
+								numericClass,
+							)}
 						>
 							{fmtCount(total)}
 						</span>
 						{usersLimit ? (
 							<span
 								dir={numDir}
-								className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+								className={cn(
+									"shrink-0 text-[11px] font-medium text-panel-text-muted [unicode-bidi:isolate]",
+									numericClass,
+								)}
 							>
 								{isFa
 									? `از ${fmtCount(usersLimit)}`
@@ -169,7 +178,8 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 						<span
 							dir={numDir}
 							className={cn(
-								"text-[1.05rem] font-semibold leading-none rb-tabular tabular-nums sm:text-[1.125rem] [unicode-bidi:isolate]",
+								"text-[1.05rem] font-semibold leading-none sm:text-[1.125rem] [unicode-bidi:isolate]",
+								numericClass,
 								selection.online ? "text-panel-accent" : "text-panel-text",
 							)}
 						>
@@ -209,7 +219,8 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 						<span
 							dir={numDir}
 							className={cn(
-								"text-[1.05rem] font-semibold leading-none rb-tabular tabular-nums sm:text-[1.125rem] [unicode-bidi:isolate]",
+								"text-[1.05rem] font-semibold leading-none sm:text-[1.125rem] [unicode-bidi:isolate]",
+								numericClass,
 								selection.status === "active"
 									? "text-panel-accent"
 									: "text-panel-text",
@@ -249,7 +260,8 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					</span>
 					<span
 						className={cn(
-							"text-[1.05rem] font-semibold leading-none rb-tabular tabular-nums sm:text-[1.125rem]",
+							"text-[1.05rem] font-semibold leading-none sm:text-[1.125rem]",
+							numericClass,
 							selection.usage ? "text-panel-accent" : "text-panel-text",
 						)}
 					>

@@ -229,7 +229,10 @@ const UserExpiryCountdownInner: FC<UserExpiryCountdownProps> = ({
 			data-slot="user-expiry-countdown"
 			data-urgency={urgency}
 			className={cn(
-				"truncate text-start text-[13px] font-semibold rb-tabular tabular-nums",
+				"truncate text-start text-[13px] font-semibold",
+				isFa
+					? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+					: "rb-tabular tabular-nums",
 				URGENCY_TEXT_CLASSES[urgency],
 			)}
 		>

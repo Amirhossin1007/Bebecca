@@ -11,6 +11,7 @@ import {
 	LocalizedSpeedText,
 	LocalizedUsagePairText,
 } from "components/users/LocalizedNumber";
+import { isPersianLanguage } from "utils/userFormatting";
 
 export const UserStatusLabel: FC<{
 	status: UserListItem["status"];
@@ -48,6 +49,7 @@ export const UserSpeed: FC<{
 }> = ({ user, inline = false, className }) => {
 	const { t, i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const liveStats = useDashboard((state) => state.liveUserStats[user.id]);
 	const upload = liveStats?.upload_speed ?? user.upload_speed ?? 0;
 	const download = liveStats?.download_speed ?? user.download_speed ?? 0;
@@ -66,7 +68,10 @@ export const UserSpeed: FC<{
 	return (
 		<div
 			className={cn(
-				"rb-stat-pair flex items-start text-start text-xs font-medium leading-tight text-panel-text-secondary rb-tabular tabular-nums",
+				"rb-stat-pair flex items-start text-start text-xs font-medium leading-tight text-panel-text-secondary",
+				isFa
+					? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+					: "rb-tabular tabular-nums",
 				inline ? "flex-row flex-wrap gap-x-2.5 gap-y-0.5" : "flex-col gap-0.5",
 				className,
 			)}
@@ -123,8 +128,16 @@ export const MobileLifetimeDetail: FC<{
 }> = ({ totalUsedTraffic }) => {
 	const { i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	return (
-		<p className="truncate text-start text-[13px] font-medium rb-tabular tabular-nums text-panel-text">
+		<p
+			className={cn(
+				"truncate text-start text-[13px] font-medium text-panel-text",
+				isFa
+					? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+					: "rb-tabular tabular-nums",
+			)}
+		>
 			<LocalizedBytesText bytes={totalUsedTraffic} decimals={2} lang={lang} />
 		</p>
 	);
@@ -136,8 +149,16 @@ export const MobileUsageDetail: FC<{
 }> = ({ used, total }) => {
 	const { i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	return (
-		<p className="truncate text-start text-[13px] font-medium rb-tabular tabular-nums text-panel-text">
+		<p
+			className={cn(
+				"truncate text-start text-[13px] font-medium text-panel-text",
+				isFa
+					? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+					: "rb-tabular tabular-nums",
+			)}
+		>
 			<LocalizedUsagePairText used={used} total={total} lang={lang} />
 		</p>
 	);

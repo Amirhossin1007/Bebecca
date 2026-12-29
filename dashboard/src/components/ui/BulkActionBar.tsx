@@ -14,7 +14,7 @@ import type {
 	ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { formatLocalizedNumber } from "utils/userFormatting";
+import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 
 export type BulkActionCapsuleItem = {
 	id: string;
@@ -51,6 +51,11 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 	...props
 }) => {
 	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
+	const numericClass = isFa
+		? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+		: "rb-tabular tabular-nums";
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const isVisible = selectedCount > 0 && !hidden;
 	const hasMenuActions = Boolean(menuActions && menuActions.length > 0);
@@ -81,14 +86,17 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 			>
 				{useCapsuleLayout ? (
 					<>
-						<span className="px-1.5 text-xs font-semibold text-panel-text rb-tabular tabular-nums sm:text-[13px]">
+						<span
+							className={cn(
+								"px-1.5 text-xs font-semibold text-panel-text sm:text-[13px]",
+								numericClass,
+							)}
+						>
 							{selectedLabel ??
 								t("usersTable.selectedCount", {
-									count: formatLocalizedNumber(
-										selectedCount,
-										i18n.resolvedLanguage || i18n.language || "en",
-										{ useGrouping: false },
-									),
+									count: formatLocalizedNumber(selectedCount, lang, {
+										useGrouping: false,
+									}),
 								})}
 						</span>
 						{lockNote ? (
@@ -176,10 +184,17 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 				) : (
 					<>
 						<div className="flex flex-row items-center gap-3">
-							<p className="text-sm font-semibold text-panel-text rb-tabular tabular-nums">
+							<p
+								className={cn(
+									"text-sm font-semibold text-panel-text",
+									numericClass,
+								)}
+							>
 								{selectedLabel ??
 									t("usersTable.selectedCount", {
-										count: selectedCount,
+										count: formatLocalizedNumber(selectedCount, lang, {
+											useGrouping: false,
+										}),
 									})}
 							</p>
 							{onClear && (

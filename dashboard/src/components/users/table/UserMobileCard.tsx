@@ -89,15 +89,22 @@ const renderMobileFieldValue = (
 					lang={lang}
 				/>
 			);
-		case "created_at":
+		case "created_at": {
+			const isFa = isPersianLanguage(lang);
 			return (
 				<span
 					dir={numDir}
-					className="rb-tabular tabular-nums [unicode-bidi:isolate]"
+					className={cn(
+						"[unicode-bidi:isolate]",
+						isFa
+							? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+							: "rb-tabular tabular-nums",
+					)}
 				>
 					{formatLocalizedDateTime(user.created_at, lang) ?? "—"}
 				</span>
 			);
+		}
 		case "last_connection":
 			return (
 				<OnlineStatus
@@ -159,7 +166,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						: "border-panel-border",
 			)}
 		>
-			<div className="flex items-start gap-1 px-1.5 py-2">
+			<div className="flex items-center gap-1 px-1.5 pt-1.5">
 				<label className="flex size-11 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[10px]">
 					<Checkbox
 						checked={selected}
@@ -173,58 +180,19 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 				<button
 					type="button"
 					onClick={() => onInspect(user)}
-					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation flex-col gap-2 rounded-[10px] px-1 py-1 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
+					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] px-1 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
 				>
-					<div className="flex w-full min-w-0 items-center justify-between gap-2">
-						<div className="flex min-w-0 flex-1 items-center gap-1.5">
-							<MobileUserOnlineDot user={user} />
-							<span
-								dir="ltr"
-								title={user.username}
-								className="min-w-0 truncate text-sm font-semibold text-panel-text [unicode-bidi:isolate]"
-							>
-								{user.username}
-							</span>
-						</div>
-					</div>
-
-					<div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
-						<UserStatusLabel status={user.status} pill className="shrink-0" />
-						{user.service_name ? (
-							<span className="max-w-full min-w-0 truncate text-end font-medium text-panel-text-secondary">
-								<AppleEmojiText>{user.service_name}</AppleEmojiText>
-							</span>
-						) : (
-							<span className="max-w-full min-w-0 truncate text-end text-panel-text-muted">
-								{t("usersTable.defaultService")}
-							</span>
-						)}
-					</div>
-
-					{canViewTraffic ? (
-						<div className="w-full min-w-0 pt-0.5">
-							<UserUsageBar
-								variant="compact"
-								used={user.used_traffic}
-								total={user.data_limit}
-								unlimitedLabel={t("unlimited")}
-							/>
-						</div>
-					) : null}
-
-					<div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 pt-0.5">
-						<div className="shrink-0">
-							<UserExpiryCountdown expire={user.expire} status={user.status} />
-						</div>
-						{hasSpeed ? (
-							<div className="inline-flex w-fit rounded-[8px] bg-panel-elevated/60 px-2 py-0.5">
-								<UserSpeed user={user} inline />
-							</div>
-						) : null}
-					</div>
+					<MobileUserOnlineDot user={user} />
+					<span
+						dir="ltr"
+						title={user.username}
+						className="min-w-0 flex-1 truncate text-start text-sm font-semibold text-panel-text [unicode-bidi:isolate]"
+					>
+						{user.username}
+					</span>
 				</button>
 
-				<div className="flex shrink-0 flex-col items-center gap-0.5">
+				<div className="flex shrink-0 flex-row items-center gap-0">
 					<button
 						type="button"
 						aria-label={t("usersTable.viewDetails")}
@@ -246,6 +214,47 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 					/>
 				</div>
 			</div>
+
+			<button
+				type="button"
+				onClick={() => onInspect(user)}
+				className="flex w-full min-w-0 cursor-pointer touch-manipulation flex-col gap-2 px-3 pb-2.5 pt-0.5 text-start select-none active:bg-panel-elevated/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent"
+			>
+				<div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+					<UserStatusLabel status={user.status} pill className="shrink-0" />
+					{user.service_name ? (
+						<span className="max-w-full min-w-0 truncate text-end font-medium text-panel-text-secondary">
+							<AppleEmojiText>{user.service_name}</AppleEmojiText>
+						</span>
+					) : (
+						<span className="max-w-full min-w-0 truncate text-end text-panel-text-muted">
+							{t("usersTable.defaultService")}
+						</span>
+					)}
+				</div>
+
+				{canViewTraffic ? (
+					<div className="w-full min-w-0 pt-0.5">
+						<UserUsageBar
+							variant="compact"
+							used={user.used_traffic}
+							total={user.data_limit}
+							unlimitedLabel={t("unlimited")}
+						/>
+					</div>
+				) : null}
+
+				<div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 pt-0.5">
+					<div className="shrink-0">
+						<UserExpiryCountdown expire={user.expire} status={user.status} />
+					</div>
+					{hasSpeed ? (
+						<div className="inline-flex w-fit rounded-[8px] bg-panel-elevated/60 px-2 py-0.5">
+							<UserSpeed user={user} inline />
+						</div>
+					) : null}
+				</div>
+			</button>
 
 			{hasExtraFields ? (
 				<div className="border-t border-panel-border/60">

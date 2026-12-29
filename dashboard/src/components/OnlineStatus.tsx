@@ -79,7 +79,7 @@ export const OnlineStatus: FC<UserStatusProps> = ({
 				<span
 					dir="rtl"
 					className={cn(
-						"inline-flex items-center text-[13px] font-medium text-panel-text-secondary rb-tabular tabular-nums",
+						"inline-flex items-center text-[13px] font-medium text-panel-text-secondary [font-variant-numeric:normal] [font-feature-settings:normal]",
 						marginClass,
 						className,
 					)}
@@ -92,7 +92,7 @@ export const OnlineStatus: FC<UserStatusProps> = ({
 			<span
 				dir="rtl"
 				className={cn(
-					"inline-flex items-center text-[13px] font-medium text-panel-text rb-tabular tabular-nums",
+					"inline-flex items-center text-[13px] font-medium text-panel-text [font-variant-numeric:normal] [font-feature-settings:normal]",
 					marginClass,
 					className,
 				)}

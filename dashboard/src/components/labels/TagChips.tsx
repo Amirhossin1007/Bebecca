@@ -3,7 +3,7 @@ import { Badge } from "components/ui/badge";
 import { cn } from "lib/cn";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
-import { formatLocalizedNumber } from "utils/userFormatting";
+import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 
 type TagChipsProps = {
 	tags?: string[];
@@ -14,6 +14,7 @@ type TagChipsProps = {
 export const TagChips: FC<TagChipsProps> = ({ tags, limit = 3, className }) => {
 	const { i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	if (!tags?.length) {
 		return <span className="text-[13px] text-panel-text-muted">–</span>;
 	}
@@ -33,7 +34,12 @@ export const TagChips: FC<TagChipsProps> = ({ tags, limit = 3, className }) => {
 			{hidden > 0 && (
 				<Badge
 					variant="outline"
-					className="font-normal rb-tabular tabular-nums"
+					className={cn(
+						"font-normal",
+						isFa
+							? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+							: "rb-tabular tabular-nums",
+					)}
 					title={tags.slice(limit).join(", ")}
 				>
 					+{formatLocalizedNumber(hidden, lang, { useGrouping: false })}

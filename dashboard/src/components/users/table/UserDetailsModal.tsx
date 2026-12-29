@@ -139,6 +139,9 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	const isFa = isPersianLanguage(lang);
 	const numDir = isFa ? "rtl" : "ltr";
+	const numericClass = isFa
+		? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+		: "rb-tabular tabular-nums";
 	const [copiedId, setCopiedId] = useState<string | null>(null);
 
 	const detailQuery = useQuery<User>({
@@ -608,7 +611,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 													value={
 														<span
 															dir={numDir}
-															className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+															className={cn(
+																"inline-block [unicode-bidi:isolate]",
+																numericClass,
+															)}
 														>
 															{formatLocalizedNumber(
 																detail?.ip_limit ?? 0,
@@ -686,7 +692,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 											value={
 												<span
 													dir={numDir}
-													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+													className={cn(
+														"inline-block [unicode-bidi:isolate]",
+														numericClass,
+													)}
 												>
 													{formatLocalizedNumber(
 														detail?.online_count ?? 0,
@@ -719,7 +728,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 												{expireDateLabel ? (
 													<span
 														dir={numDir}
-														className="text-[11px] font-normal text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+														className={cn(
+															"text-[11px] font-normal text-panel-text-muted [unicode-bidi:isolate]",
+															numericClass,
+														)}
 													>
 														{expireDateLabel}
 													</span>
@@ -733,7 +745,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 											value={
 												<span
 													dir={numDir}
-													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+													className={cn(
+														"inline-block [unicode-bidi:isolate]",
+														numericClass,
+													)}
 												>
 													{onHoldDurationLabel}
 												</span>
@@ -746,7 +761,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 											value={
 												<span
 													dir={numDir}
-													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
+													className={cn(
+														"inline-block truncate [unicode-bidi:isolate]",
+														numericClass,
+													)}
 												>
 													{onHoldTimeoutLabel}
 												</span>
@@ -764,7 +782,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 											value={
 												<span
 													dir={numDir}
-													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
+													className={cn(
+														"inline-block truncate [unicode-bidi:isolate]",
+														numericClass,
+													)}
 												>
 													{subUpdatedLabel}
 												</span>
@@ -777,7 +798,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 											value={
 												<span
 													dir={numDir}
-													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
+													className={cn(
+														"inline-block truncate [unicode-bidi:isolate]",
+														numericClass,
+													)}
 												>
 													{createdLabel}
 												</span>
@@ -802,6 +826,86 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 												>
 													{detail.sub_last_user_agent}
 												</span>
+											}
+										/>
+									) : null}
+									{detail?.credential_key?.trim() ? (
+										<DetailField
+											label={t("usersTable.credentialKey")}
+											wide
+											value={
+												<div className="flex min-w-0 items-center justify-between gap-2">
+													<span
+														dir="ltr"
+														title={detail.credential_key.trim()}
+														className="min-w-0 flex-1 truncate text-start font-mono text-xs [unicode-bidi:isolate]"
+													>
+														{detail.credential_key.trim()}
+													</span>
+													<button
+														type="button"
+														aria-label={t("copy")}
+														title={t("copy")}
+														onClick={() =>
+															copyContact(
+																"credential_key",
+																detail.credential_key?.trim() ?? "",
+															)
+														}
+														className={cn(
+															"inline-flex size-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[8px] border transition-colors max-md:size-11",
+															copiedId === "credential_key"
+																? "border-green-600/40 bg-green-600/12 text-green-700 dark:border-panel-success/40 dark:bg-panel-success/12 dark:text-panel-success"
+																: "border-panel-border/75 bg-panel-surface text-panel-text-muted min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+														)}
+													>
+														{copiedId === "credential_key" ? (
+															<Check aria-hidden="true" className="size-3.5" />
+														) : (
+															<Copy aria-hidden="true" className="size-3.5" />
+														)}
+													</button>
+												</div>
+											}
+										/>
+									) : null}
+									{detail?.key_subscription_url?.trim() ? (
+										<DetailField
+											label={t("usersTable.keySubscriptionUrl")}
+											wide
+											value={
+												<div className="flex min-w-0 items-center justify-between gap-2">
+													<span
+														dir="ltr"
+														title={detail.key_subscription_url.trim()}
+														className="min-w-0 flex-1 truncate text-start font-mono text-xs [unicode-bidi:isolate]"
+													>
+														{detail.key_subscription_url.trim()}
+													</span>
+													<button
+														type="button"
+														aria-label={t("copy")}
+														title={t("copy")}
+														onClick={() =>
+															copyContact(
+																"key_subscription_url",
+																detail.key_subscription_url?.trim() ?? "",
+															)
+														}
+														className={cn(
+															"inline-flex size-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-[8px] border transition-colors max-md:size-11",
+															copiedId === "key_subscription_url"
+																? "border-green-600/40 bg-green-600/12 text-green-700 dark:border-panel-success/40 dark:bg-panel-success/12 dark:text-panel-success"
+																: "border-panel-border/75 bg-panel-surface text-panel-text-muted min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+														)}
+													>
+														{copiedId === "key_subscription_url" ? (
+															<Check aria-hidden="true" className="size-3.5" />
+														) : (
+															<Copy aria-hidden="true" className="size-3.5" />
+														)}
+													</button>
+												</div>
 											}
 										/>
 									) : null}
@@ -856,7 +960,10 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 											value={
 												<span
 													dir={numDir}
-													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+													className={cn(
+														"inline-block [unicode-bidi:isolate]",
+														numericClass,
+													)}
 												>
 													{formatLocalizedDaysCount(
 														detail.auto_delete_in_days,
@@ -884,7 +991,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 														{firstNextPlan.expire ? (
 															<>
 																<span>·</span>
-																<span className="rb-tabular tabular-nums">
+																<span className={numericClass}>
 																	{formatLocalizedDuration(
 																		firstNextPlan.expire,
 																		lang,
@@ -895,7 +1002,12 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 														) : null}
 													</span>
 													{nextPlans.length > 1 ? (
-														<span className="rounded-md bg-panel-elevated px-1.5 py-0.5 text-[11px] font-medium text-panel-text-secondary rb-tabular tabular-nums">
+														<span
+															className={cn(
+																"rounded-md bg-panel-elevated px-1.5 py-0.5 text-[11px] font-medium text-panel-text-secondary",
+																numericClass,
+															)}
+														>
 															{t("usersTable.nextPlanCount", {
 																count: formatLocalizedNumber(
 																	nextPlans.length,

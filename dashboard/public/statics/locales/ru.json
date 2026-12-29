@@ -1955,5 +1955,7 @@
 	"usersView.fields.last_connection": "Последнее подключение",
 	"usersView.fields.data_limit_reset_strategy": "Сброс лимита",
 	"usersView.fields.admin": "Админ",
-	"usersView.fields.id": "ID пользователя"
+	"usersView.fields.id": "ID пользователя",
+	"usersTable.credentialKey": "Ключ доступа",
+	"usersTable.keySubscriptionUrl": "URL подписки по ключу"
 }

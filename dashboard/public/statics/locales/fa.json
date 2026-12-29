@@ -2914,7 +2914,7 @@
 	"onHold.button": "در انتظار اتصال",
 	"expires.selectDate": "انتخاب تاریخ انقضا",
 	"expires.days": "انقضا (روز)",
-	"usersTable.add10Gb": "افزودن ۱۰ گیگابایت",
+	"usersTable.add10Gb": "افزودن ۱۰ GB",
 	"usersTable.add30Days": "افزودن ۳۰ روز",
 	"admins.quickPassword": "تولید رمز عبور جدید",
 	"admins.quickPasswordConfirm": "رمز جدید برای این ادمین تولید شود؟",
@@ -4859,5 +4859,7 @@
 	"usersView.fields.last_connection": "آخرین اتصال",
 	"usersView.fields.data_limit_reset_strategy": "ریست دوره‌ای",
 	"usersView.fields.admin": "ادمین",
-	"usersView.fields.id": "شناسه کاربر"
+	"usersView.fields.id": "شناسه کاربر",
+	"usersTable.credentialKey": "کلید اتصال",
+	"usersTable.keySubscriptionUrl": "لینک اشتراک کلید"
 }

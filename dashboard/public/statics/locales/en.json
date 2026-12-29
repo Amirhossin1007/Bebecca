@@ -4860,5 +4860,7 @@
 	"usersView.fields.last_connection": "Last connection",
 	"usersView.fields.data_limit_reset_strategy": "Periodic reset",
 	"usersView.fields.admin": "Admin",
-	"usersView.fields.id": "User ID"
+	"usersView.fields.id": "User ID",
+	"usersTable.credentialKey": "Credential key",
+	"usersTable.keySubscriptionUrl": "Key subscription URL"
 }

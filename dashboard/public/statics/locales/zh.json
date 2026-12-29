@@ -1955,5 +1955,7 @@
 	"usersView.fields.last_connection": "最后连接",
 	"usersView.fields.data_limit_reset_strategy": "周期重置",
 	"usersView.fields.admin": "管理员",
-	"usersView.fields.id": "用户 ID"
+	"usersView.fields.id": "用户 ID",
+	"usersTable.credentialKey": "连接密钥",
+	"usersTable.keySubscriptionUrl": "密钥订阅链接"
 }

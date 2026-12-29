@@ -52,7 +52,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
-import { formatLocalizedNumber } from "utils/userFormatting";
+import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 import { UserMobileCard } from "./UserMobileCard";
 import {
 	toMenuItems,
@@ -197,7 +197,14 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 							"px-2 py-2.5 align-middle text-[13px] text-panel-text",
 							cellAlignClass,
 							isSelect && "px-1.5 text-center",
-							isActions && "px-1.5 text-end",
+							isActions &&
+								cn(
+									"sticky end-0 z-10 border-s border-panel-border/60 bg-panel-surface px-1.5 text-end transition-[background-color] duration-100 min-[769px]:group-hover/row:bg-[color-mix(in_srgb,var(--rb-panel-elevated)_45%,var(--rb-panel-surface))]",
+									isSelected &&
+										"bg-[color-mix(in_srgb,var(--rb-panel-accent)_5%,var(--rb-panel-surface))] min-[769px]:group-hover/row:bg-[color-mix(in_srgb,var(--rb-panel-accent)_8%,var(--rb-panel-surface))]",
+									isInspected &&
+										"bg-[color-mix(in_srgb,var(--rb-panel-accent)_7%,var(--rb-panel-surface))]",
+								),
 							config?.multiline && "whitespace-normal",
 						)}
 					>
@@ -268,6 +275,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 }) => {
 	const { t, i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const activeBreakpoint =
 		useBreakpointValue<BreakpointKey>({
 			base: "base",
@@ -596,7 +604,14 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 						<span>{t("selectAll")}</span>
 					</label>
 					{selectedUsernames.length > 0 ? (
-						<span className="text-xs font-semibold text-panel-accent rb-tabular tabular-nums">
+						<span
+							className={cn(
+								"text-xs font-semibold text-panel-accent",
+								isFa
+									? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+									: "rb-tabular tabular-nums",
+							)}
+						>
 							{t("usersTable.selectedCount", {
 								count: formatLocalizedNumber(selectedUsernames.length, lang, {
 									useGrouping: false,
@@ -724,7 +739,8 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 												"h-10 px-2 text-[11.5px] font-medium text-panel-text-muted",
 												alignClass,
 												isSelect && "px-1.5 text-center",
-												isActions && "px-1.5 text-end",
+												isActions &&
+													"sticky end-0 z-20 border-s border-panel-border/60 bg-[color-mix(in_srgb,var(--rb-panel-elevated)_35%,var(--rb-panel-surface))] px-1.5 text-end",
 											)}
 										>
 											{canSort ? (

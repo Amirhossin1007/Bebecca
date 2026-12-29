@@ -36,16 +36,13 @@ export const LocalizedBytesText: FC<{
 	}
 	return (
 		<span
-			dir="rtl"
+			dir="ltr"
 			className={cn(
-				"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
+				"inline-block whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
 				className,
 			)}
 		>
-			<span dir="ltr" className={faNumClass}>
-				{value}
-			</span>
-			<span>{unit}</span>
+			{`${value} ${unit}`}
 		</span>
 	);
 };
@@ -76,16 +73,13 @@ export const LocalizedSpeedText: FC<{
 	}
 	return (
 		<span
-			dir="rtl"
+			dir="ltr"
 			className={cn(
-				"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
+				"inline-block whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
 				className,
 			)}
 		>
-			<span dir="ltr" className={faNumClass}>
-				{value}
-			</span>
-			<span>{`${unit}/ثانیه`}</span>
+			{`${value} ${unit}/s`}
 		</span>
 	);
 };
@@ -99,22 +93,35 @@ export const LocalizedUsagePairText: FC<{
 	const isFa = isPersianLanguage(lang);
 	const [usedValue, usedUnit] = formatLocalizedBytesParts(used, 2, lang);
 	if (total === 0 || total === null) {
+		if (isFa) {
+			return (
+				<span
+					dir="rtl"
+					className={cn(
+						"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
+						className,
+					)}
+				>
+					<span dir="ltr" className={faNumClass}>
+						{`${usedValue} ${usedUnit}`}
+					</span>
+					<span>از ∞</span>
+				</span>
+			);
+		}
 		return (
 			<span
-				dir={isFa ? "rtl" : "ltr"}
+				dir="ltr"
 				className={cn(
-					"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate]",
-					isFa
-						? "[font-variant-numeric:normal] [font-feature-settings:normal]"
-						: "rb-tabular tabular-nums",
+					"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate] rb-tabular tabular-nums",
 					className,
 				)}
 			>
-				<span dir="ltr" className={isFa ? faNumClass : ltrNumClass}>
+				<span dir="ltr" className={ltrNumClass}>
 					{usedValue}
 				</span>
 				<span>{usedUnit}</span>
-				<span>{isFa ? "از ∞" : "/∞"}</span>
+				<span>/∞</span>
 			</span>
 		);
 	}
@@ -129,14 +136,12 @@ export const LocalizedUsagePairText: FC<{
 				)}
 			>
 				<span dir="ltr" className={faNumClass}>
-					{usedValue}
+					{usedUnit === totalUnit ? usedValue : `${usedValue} ${usedUnit}`}
 				</span>
-				{usedUnit !== totalUnit ? <span>{usedUnit}</span> : null}
 				<span>از</span>
 				<span dir="ltr" className={faNumClass}>
-					{totalValue}
+					{`${totalValue} ${totalUnit}`}
 				</span>
-				<span>{totalUnit}</span>
 			</span>
 		);
 	}

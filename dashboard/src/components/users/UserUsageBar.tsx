@@ -57,6 +57,9 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				maximumFractionDigits: 0,
 			});
 	const numericDir = isFa ? "rtl" : "ltr";
+	const numericClass = isFa
+		? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+		: "rb-tabular tabular-nums";
 
 	const track = (
 		<div
@@ -97,13 +100,19 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				className="flex w-full max-w-full flex-col justify-center gap-1 overflow-hidden"
 			>
 				{track}
-				<div className="flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap text-xs rb-tabular tabular-nums">
+				<div
+					className={cn(
+						"flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap text-xs",
+						numericClass,
+					)}
+				>
 					<p className="min-w-0 truncate text-start font-semibold text-panel-text-secondary">
 						<LocalizedUsagePairText used={used} total={total} lang={lang} />
 					</p>
 					<p
 						className={cn(
-							"shrink-0 font-bold rb-tabular tabular-nums",
+							"shrink-0 font-bold",
+							numericClass,
 							USAGE_TONE_PERCENT_CLASSES[tone],
 						)}
 					>
@@ -126,7 +135,12 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				className="flex w-full min-w-0 flex-col gap-1"
 			>
 				{track}
-				<div className="flex h-4 items-center justify-between gap-3 whitespace-nowrap text-xs rb-tabular tabular-nums">
+				<div
+					className={cn(
+						"flex h-4 items-center justify-between gap-3 whitespace-nowrap text-xs",
+						numericClass,
+					)}
+				>
 					<p className="truncate font-semibold text-panel-text-secondary">
 						<LocalizedBytesText bytes={used} decimals={2} lang={lang} />
 					</p>
@@ -160,7 +174,8 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 					dir={numericDir}
 					style={{ flex: `0 0 ${PERCENT_SLOT_WIDTH}` }}
 					className={cn(
-						"text-end text-xs font-bold rb-tabular tabular-nums",
+						"text-end text-xs font-bold",
+						numericClass,
 						USAGE_TONE_PERCENT_CLASSES[tone],
 					)}
 				>
@@ -168,7 +183,12 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				</p>
 			</div>
 			<div className="flex w-full min-w-0 items-center gap-2">
-				<div className="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 text-xs rb-tabular tabular-nums">
+				<div
+					className={cn(
+						"flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 text-xs",
+						numericClass,
+					)}
+				>
 					<p className="min-w-0 flex-[0_1_auto] truncate text-start font-semibold text-panel-text-secondary">
 						<LocalizedUsagePairText used={used} total={total} lang={lang} />
 						{resetLabel ? ` · ${resetLabel}` : ""}

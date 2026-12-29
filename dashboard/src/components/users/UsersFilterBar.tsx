@@ -349,7 +349,12 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			{hasClearableFilters ? (
 				<span
 					dir={isFa ? "rtl" : "ltr"}
-					className="inline-flex min-w-4.5 shrink-0 items-center justify-center rounded-full bg-panel-accent px-1 py-0.5 text-[11px] font-semibold leading-none text-white rb-tabular tabular-nums [unicode-bidi:isolate]"
+					className={cn(
+						"inline-flex min-w-4.5 shrink-0 items-center justify-center rounded-full bg-panel-accent px-1 py-0.5 text-[11px] font-semibold leading-none text-white [unicode-bidi:isolate]",
+						isFa
+							? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+							: "rb-tabular tabular-nums",
+					)}
 				>
 					{formatLocalizedNumber(activeFilterTotal, lang, {
 						useGrouping: false,

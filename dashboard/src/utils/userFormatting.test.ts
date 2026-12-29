@@ -17,18 +17,20 @@ describe("userFormatting", () => {
 		expect(formatLocalizedId(5255, "fa")).toBe("#۵۲۵۵");
 		expect(formatLocalizedPercent(42, "fa")).toBe("۴۲٪");
 		expect(formatLocalizedSharePercent(1, 1000, "fa")).toBe("۰٫۱٪");
-		expect(formatLocalizedBytes(0, 2, "fa")).toBe("۰ بایت");
-		expect(formatLocalizedBytes(5 * 1024 ** 3, 2, "fa")).toBe("۵ گیگابایت");
-		expect(formatLocalizedBytes(4.82 * 1024 ** 3, 2, "fa")).toBe(
-			"۴٫۸۲ گیگابایت",
-		);
-		expect(formatLocalizedSpeed(2.5 * 1024 ** 2, "fa")).toBe(
-			"۲٫۵ مگابایت/ثانیه",
-		);
-		expect(formatLocalizedSpeedLimit(750, "fa")).toBe("۷۵۰ کیلوبیت/ثانیه");
-		expect(formatLocalizedSpeedLimit(25000, "fa")).toBe("۲۵ مگابیت/ثانیه");
+		expect(formatLocalizedBytes(0, 2, "fa")).toBe("۰ B");
+		expect(formatLocalizedBytes(5 * 1024 ** 3, 2, "fa")).toBe("۵ GB");
+		expect(formatLocalizedBytes(4.82 * 1024 ** 3, 2, "fa")).toBe("۴٫۸۲ GB");
+		expect(formatLocalizedSpeed(2.5 * 1024 ** 2, "fa")).toBe("۲٫۵ MB/s");
+		expect(formatLocalizedSpeedLimit(750, "fa")).toBe("۷۵۰ kbps");
+		expect(formatLocalizedSpeedLimit(25000, "fa")).toBe("۲۵ Mbps");
 		expect(formatLocalizedUsagePair(4 * 1024 ** 3, 50 * 1024 ** 3, "fa")).toBe(
-			"۴ از ۵۰ گیگابایت",
+			"۴ از ۵۰ GB",
+		);
+		expect(formatLocalizedUsagePair(250 * 1024 ** 2, 5 * 1024 ** 3, "fa")).toBe(
+			"۲۵۰ MB از ۵ GB",
+		);
+		expect(formatLocalizedUsagePair(4 * 1024 ** 3, null, "fa")).toBe(
+			"۴ GB از ∞",
 		);
 	});
 
