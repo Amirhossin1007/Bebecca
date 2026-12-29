@@ -317,7 +317,7 @@ describe("FinalMask host values", () => {
 		).toContain("length");
 		expect(
 			finalMaskValidationError({ udp: [{ type: "xdns", settings: {} }] }),
-		).toContain("resolvers");
+		).toBeNull();
 		expect(
 			finalMaskValidationError({
 				udp: [
@@ -426,10 +426,13 @@ describe("FinalMask structured validation", () => {
 		).toBeNull();
 		expect(
 			layerError("udp", "xdns", {
-				domains: ["mask.example:txt"],
-				resolvers: ["mask.example:aaaa+udp://[2001:4860:4860::8888]:53"],
+				domains: [{ names: ["mask.example"], types: [16] }],
+				resolvers: [{ addrs: ["udp://[2001:4860:4860::8888]:53"] }],
 			}),
 		).toBeNull();
+		expect(layerError("udp", "xdns", { domains: ["mask.example"] })).toContain(
+			"object",
+		);
 		expect(
 			layerError("udp", "xicmp", {
 				dgram: true,
@@ -438,7 +441,7 @@ describe("FinalMask structured validation", () => {
 		).toBeNull();
 		expect(
 			layerError("udp", "xdns", {
-				resolvers: ["mask.example+udp://dns.example:53"],
+				resolvers: [{ addrs: ["quic://dns.example"] }],
 			}),
 		).toContain("resolver");
 		expect(layerError("udp", "xicmp", { ips: ["example.com"] })).toContain(
@@ -500,7 +503,7 @@ describe("FinalMask structured validation", () => {
 			congestion: "force-brutal",
 			bbrProfile: "aggressive",
 			debug: true,
-			brutalUp: "512 kbps",
+			brutalUp: "524.288 kbps",
 			brutalDown: "1 mbps",
 			udpHop: { ports: "20000-30000,443", interval: "10-5" },
 			initStreamReceiveWindow: 16384,
@@ -515,7 +518,7 @@ describe("FinalMask structured validation", () => {
 		expect(finalMaskValidationError({ quicParams: params })).toBeNull();
 		expect(
 			finalMaskValidationError({
-				quicParams: { udpHop: { ports: "20000", interval: "0-10" } },
+				quicParams: { udpHop: { ports: "20000", interval: 0 } },
 			}),
 		).toBeNull();
 		expect(
@@ -569,5 +572,216 @@ describe("FinalMask structured validation", () => {
 				quicParams: { udpHop: { ports: "20000" } },
 			}),
 		).toContain("cannot be combined");
+	});
+});
+
+describe("legacy XDNS strings", () => {
+	it("become the object form that current Xray reads", () => {
+		const upgraded = hostFinalMaskValue({
+			udp: [
+				{
+					type: "xdns",
+					settings: {
+						domains: ["t.example.com:txt"],
+						resolvers: [
+							"t.example.com:txt+udp://8.8.8.8:53",
+							"u.example.com+udp://1.1.1.1:53",
+						],
+					},
+				},
+			],
+		});
+		expect(upgraded?.udp).toEqual([
+			{
+				type: "xdns",
+				settings: {
+					domains: [
+						{ names: ["t.example.com"], types: [16] },
+						{ names: ["u.example.com"] },
+					],
+					resolvers: [{ addrs: ["udp://8.8.8.8:53", "udp://1.1.1.1:53"] }],
+				},
+			},
+		]);
+		expect(finalMaskValidationError(upgraded)).toBeNull();
+	});
+});
+
+describe("Host client FinalMask", () => {
+	it("selects MASQUE H2 or H3 and keeps server flags out", () => {
+		const masque = { protocol: "masque", network: "masque", client: true };
+		const h2 = getFinalMaskCapabilities({ ...masque, alpn: "h2" });
+		expect(h2).toMatchObject({
+			tcp: true,
+			udp: false,
+			quic: false,
+			mux: false,
+		});
+		expect(h2.tcpTypes).not.toContain("filter");
+		expect(h2.tcpTypes).not.toContain("xmc");
+		for (const alpn of ["", "h3", "h3,h2"]) {
+			const h3 = getFinalMaskCapabilities({ ...masque, alpn });
+			expect(h3).toMatchObject({ tcp: false, udp: true, quic: true });
+			expect(h3.udpTypes).not.toContain("filter");
+			expect(
+				sanitizeFinalMask(
+					{
+						quicParams: {
+							disableGSO: true,
+							disableStatelessReset: true,
+							disableChromeParrot: true,
+							maxIncomingStreams: 16,
+							brutalDown: "1mbps",
+						},
+					},
+					h3,
+				),
+			).toEqual({ quicParams: { disableGSO: true } });
+		}
+	});
+
+	it("retains VLESS Vision UDP mux and inherited layers", () => {
+		const capabilities = getFinalMaskCapabilities({
+			client: true,
+			protocol: "vless",
+			network: "raw",
+			flow: "xtls-rprx-vision",
+			inherited: { tcp: [{ type: "sudoku" }, { type: "xmc" }] },
+		});
+		expect(capabilities.mux).toBe(true);
+		expect(capabilities.tcpTypes).not.toContain("sudoku");
+		const mask = sanitizeFinalMask(
+			{
+				tcp: [
+					{
+						type: "xmc",
+						settings: {
+							hostname: "mc.example",
+							password: "unsafe",
+							profiles: [{}],
+						},
+					},
+					{ type: "sudoku", settings: { password: "unsafe" } },
+					{ type: "filter" },
+				],
+			},
+			capabilities,
+		);
+		expect(mask).toEqual({
+			tcp: [{ type: "xmc", settings: { hostname: "mc.example" } }],
+		});
+		expect(finalMaskValidationError(mask, capabilities)).toBeNull();
+		for (const protocol of ["trojan", "shadowsocks", "hysteria"]) {
+			expect(
+				getFinalMaskCapabilities({ client: true, protocol, network: "tcp" })
+					.mux,
+			).toBe(false);
+		}
+	});
+
+	it("validates the client UDP layers and legacy hop precedence", () => {
+		const capabilities = getFinalMaskCapabilities({
+			client: true,
+			protocol: "hysteria",
+			network: "hysteria",
+			address: "example.com",
+		});
+		const hop = {
+			type: "udphop",
+			settings: {
+				mode: "intervalLocal,perConnRemote",
+				interval: "5-10",
+				remoteIPs: ["198.51.100.1", "2001:db8::/32"],
+				remotePorts: "443,1000-1100",
+			},
+		};
+		const mask = sanitizeFinalMask(
+			{
+				udp: [{ type: "noise", settings: { noise: [{ rand: 2 }] } }, hop],
+				quicParams: { udpHop: { ports: "123" }, disableGSO: false },
+			},
+			capabilities,
+		);
+		expect(mask?.udp?.[0]).toEqual(hop);
+		expect(mask?.quicParams).toEqual({ disableGSO: false });
+		expect(finalMaskValidationError(mask, capabilities)).toBeNull();
+		for (const bad of [
+			{ interval: "0-10" },
+			{ remoteIPs: ["1.2.3.4/33"] },
+			{ remotePorts: "41-30" },
+		]) {
+			expect(
+				finalMaskValidationError(
+					{ udp: [{ ...hop, settings: { ...hop.settings, ...bad } }] },
+					capabilities,
+				),
+			).toBeTruthy();
+		}
+		expect(
+			finalMaskValidationError({ udp: [{ type: "xicmp" }] }, capabilities),
+		).toContain("IP addresses");
+	});
+
+	it("keeps XDNS domain and Realm endpoint settings inherited", () => {
+		const capabilities = getFinalMaskCapabilities({
+			client: true,
+			protocol: "vmess",
+			network: "kcp",
+			inherited: { udp: [{ type: "realm" }, { type: "xdns" }] },
+		});
+		const mask = sanitizeFinalMask(
+			{
+				udp: [
+					{
+						type: "realm",
+						settings: {
+							url: "hidden",
+							ipMode: "v6",
+							portMapping: { enabled: true, timeout: 1 },
+						},
+					},
+					{
+						type: "xdns",
+						settings: {
+							domains: [{ names: ["example.org"] }],
+							extraPoll: 3,
+							resolvers: [
+								{
+									addrs: ["https://dns.example"],
+									worker: 2,
+									tlsConfig: { alpn: ["h3"] },
+									quicConfig: { disableGSO: true },
+								},
+							],
+						},
+					},
+				],
+			},
+			capabilities,
+		);
+		expect(mask?.udp?.[0].settings?.url).toBeUndefined();
+		expect(mask?.udp?.[1].settings?.domains).toBeUndefined();
+		expect(finalMaskValidationError(mask, capabilities)).toBeNull();
+		expect(
+			finalMaskValidationError(
+				{
+					udp: [{ type: "realm", settings: { portMapping: { lifetime: -1 } } }],
+				},
+				capabilities,
+			),
+		).toContain("lifetime");
+		expect(
+			finalMaskValidationError(
+				{
+					udp: [
+						{
+							type: "xdns",
+							settings: { extraPoll: 4, resolvers: [{ addrs: ["8.8.8.8"] }] },
+						},
+					],
+				},
+				capabilities,
+			),
+		).toContain("extraPoll");
 	});
 });

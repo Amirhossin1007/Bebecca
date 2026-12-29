@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	externalapps "github.com/rebeccapanel/rebecca/internal/app/externalapps"
+	"github.com/rebeccapanel/rebecca/internal/app/notifications"
 )
 
 const (
@@ -46,6 +47,7 @@ func withAPIRequestBodyLimit(next http.Handler) http.Handler {
 
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
+	dispatch := withAPIRequestBodyLimit(s.withConfigSyncKick(r))
 
 	r.HandleFunc("/__rebecca_api/healthz", s.handleHealth)
 	if s.cfg.APIDocsEnabled {
@@ -76,6 +78,8 @@ func (s *Server) Handler() http.Handler {
 	r.HandleFunc("/hosts/*", s.requireAdmin(s.handleHostStatusPath))
 	r.HandleFunc("/hosts", s.requireAdmin(s.handleHostsRoot))
 	r.HandleFunc("/sub/*", s.handleSubscriptionPath)
+	r.Get(notifications.ServiceWorkerPath, s.handleNotificationPushServiceWorker)
+	r.Get(notifications.UserServiceWorkerPath, s.handleSubscriptionPushServiceWorker)
 
 	r.Route("/api", func(r chi.Router) {
 		s.registerAdminRoutes(r)
@@ -92,10 +96,21 @@ func (s *Server) Handler() http.Handler {
 		s.registerNodeRoutes(r)
 		s.registerNotificationRoutes(r)
 		s.registerNoteRoutes(r)
+		s.registerLabelRoutes(r)
+		s.registerMCPRoutes(r, dispatch)
 	})
 
 	r.NotFound(s.handleHomeOrSubscriptionPath)
-	return &externalAppAwareHandler{apps: s.externalApps, next: withAPIRequestBodyLimit(r)}
+	return &externalAppAwareHandler{apps: s.externalApps, next: dispatch}
+}
+
+func (s *Server) registerMCPRoutes(r chi.Router, dispatch http.Handler) {
+	r.HandleFunc("/mcp", s.handleMCP(dispatch))
+	r.HandleFunc("/mcp/settings", s.requireMCPManager(s.handleMCPSettings))
+	r.HandleFunc("/mcp/memory/*", s.requireMCPManager(s.handleMCPMemory))
+	r.HandleFunc("/mcp/memory", s.requireMCPManager(s.handleMCPMemory))
+	r.HandleFunc("/mcp/tokens/*", s.requireMCPManager(s.handleMCPTokens))
+	r.HandleFunc("/mcp/tokens", s.requireMCPManager(s.handleMCPTokens))
 }
 
 func (s *Server) registerAdminRoutes(r chi.Router) {
@@ -110,6 +125,7 @@ func (s *Server) registerAdminRoutes(r chi.Router) {
 	r.HandleFunc("/auth/sessions", s.requireSameOrigin(s.handleAuthSessions))
 	r.HandleFunc("/admin/token", s.handleAdminToken)
 	r.HandleFunc("/admin/permissions/standard/bulk", s.requireAdmin(s.handleBulkStandardPermissions))
+	r.HandleFunc("/admin/history/*", s.requireAdmin(s.handleAdminHistoryPath))
 	r.HandleFunc("/admin/usage/reset/*", s.requireAdmin(s.handleAdminUsageResetPath))
 	r.HandleFunc("/admin/usage/*", s.requireAdmin(s.handleAdminUsageValuePath))
 	r.HandleFunc("/admin/*", s.requireAdmin(s.handleAdminMutationPath))
@@ -124,6 +140,7 @@ func (s *Server) registerMyAccountRoutes(r chi.Router) {
 	r.HandleFunc("/myaccount/api-keys", s.requireAdmin(s.handleMyAccountAPIKeys))
 	r.HandleFunc("/myaccount/nodes", s.requireAdmin(s.handleMyAccountNodes))
 	r.HandleFunc("/myaccount", s.requireAdmin(s.handleMyAccount))
+	r.HandleFunc("/myhosts", s.requireAdmin(s.handleMyHosts))
 }
 
 func (s *Server) registerCoreRoutes(r chi.Router) {
@@ -180,6 +197,9 @@ func (s *Server) registerSystemRoutes(r chi.Router) {
 
 func (s *Server) registerSettingsRoutes(r chi.Router) {
 	r.HandleFunc("/settings", s.requireAdmin(s.handleRuntimeSettings))
+	r.HandleFunc("/settings/defaults", s.requireAdmin(s.handleDefaults))
+	r.HandleFunc("/settings/defaults/effective", s.requireAdmin(s.handleDefaultsEffective))
+	r.HandleFunc("/settings/node-connectivity", s.requireAdmin(s.handleNodeControlSettings))
 	r.HandleFunc("/settings/all", s.requireSudo(s.handleAllSettings))
 	r.HandleFunc("/settings/backup/export", s.requireSudo(s.handleBackupExport))
 	r.HandleFunc("/settings/backup/import", s.requireSudo(s.handleBackupImport))
@@ -214,6 +234,7 @@ func (s *Server) registerUserRoutes(r chi.Router) {
 	r.HandleFunc("/users/usage", s.requireAdmin(s.handleUsersUsage))
 	r.HandleFunc("/users/onlines", s.requireAdmin(s.handleOnlineUsers))
 	r.HandleFunc("/users", s.requireAdmin(s.handleUsers))
+	r.HandleFunc("/users/by-id/*", s.requireAdmin(s.handleUserByIDPath))
 	r.HandleFunc("/user/*", s.requireAdmin(s.handleUserPath))
 	r.HandleFunc("/user", s.requireAdmin(s.handleUserRoot))
 }
@@ -241,12 +262,50 @@ func (s *Server) registerSubscriptionRoutes(r chi.Router) {
 }
 
 func (s *Server) registerNodeRoutes(r chi.Router) {
+	registerInstallRoutes(r, s)
 	r.HandleFunc("/haproxy/*", s.requireSudo(s.handleHAProxyPath))
 	r.HandleFunc("/haproxy", s.requireSudo(s.handleHAProxyRoot))
 	r.HandleFunc("/nodes/service/update", s.requireSudo(s.handleNodesServiceUpdate))
+	r.HandleFunc("/nodes/bulk", s.requireSudo(s.handleNodesBulk))
 	r.HandleFunc("/nodes/usage", s.requireSudo(s.handleNodesUsage))
 	r.HandleFunc("/nodes/metrics", s.requireSudo(s.handleNodesMetricsWebSocket))
 	r.HandleFunc("/nodes", s.requireSudo(s.handleNodes))
 	r.HandleFunc("/node/*", s.requireSudo(s.handleNodePath))
 	r.HandleFunc("/node", s.requireSudo(s.handleNodeRoot))
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Flush() {
+	if flusher, ok := r.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func (s *Server) withConfigSyncKick(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		default:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") || strings.Contains(r.URL.Path, "/push/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		if rec.status < 300 {
+			s.kickNodeOperationsSoon()
+		}
+	})
 }

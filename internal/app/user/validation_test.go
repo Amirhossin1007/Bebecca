@@ -215,6 +215,10 @@ func TestBulkUsersActionValidation(t *testing.T) {
 		{name: "status age needs scope", payload: BulkUsersActionRequest{Action: AdvancedUserActionDeleteUsers, StatusAgeDays: &conditionDays}, wantErr: "requires at least one status"},
 		{name: "valid conditional delete", payload: BulkUsersActionRequest{Action: AdvancedUserActionDeleteUsers, Scope: []UserStatus{UserStatusExpired}, StatusAgeDays: &conditionDays}},
 		{name: "valid traffic", payload: BulkUsersActionRequest{Action: AdvancedUserActionIncreaseTraffic, Gigabytes: &gb}},
+		{name: "multiply needs factor", payload: BulkUsersActionRequest{Action: AdvancedUserActionMultiplyExpire}, wantErr: "factor"},
+		{name: "valid multiply", payload: BulkUsersActionRequest{Action: AdvancedUserActionMultiplyExpire, Factor: &gb}},
+		{name: "multiply traffic needs factor", payload: BulkUsersActionRequest{Action: AdvancedUserActionMultiplyTraffic}, wantErr: "factor"},
+		{name: "valid multiply traffic", payload: BulkUsersActionRequest{Action: AdvancedUserActionMultiplyTraffic, Factor: &gb}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -360,3 +364,20 @@ func standardAdmin() adminapp.Admin {
 
 func strPtr(value string) *string { return &value }
 func i64(value int64) *int64      { return &value }
+
+func TestBulkUsersActionRejectsOversizedValues(t *testing.T) {
+	hugeDays := int64(1) << 60
+	hugeFactor := 1e12
+	hugeGB := 1e12
+	tests := []BulkUsersActionRequest{
+		{Action: AdvancedUserActionExtendExpire, Days: &hugeDays},
+		{Action: AdvancedUserActionMultiplyTraffic, Factor: &hugeFactor},
+		{Action: AdvancedUserActionIncreaseTraffic, Gigabytes: &hugeGB},
+	}
+	for _, payload := range tests {
+		payload := payload
+		if err := ValidateBulkUsersAction(&payload); err == nil {
+			t.Fatalf("%s accepted an oversized value", payload.Action)
+		}
+	}
+}

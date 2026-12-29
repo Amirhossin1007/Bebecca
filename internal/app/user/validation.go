@@ -2,9 +2,19 @@ package user
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/rebeccapanel/rebecca/internal/app/labels"
+)
+
+const (
+	maxBulkDays      = 36500
+	maxBulkFactor    = 1000
+	maxBulkGigabytes = 1000000
 )
 
 const UsernameValidationMessage = "Username only can be 3 to 32 characters and contain a-z, 0-9, underscores, hyphens, dots, or @."
@@ -113,9 +123,46 @@ func ValidateBulkUsersAction(payload *BulkUsersActionRequest) error {
 		AdvancedUserActionDisableUsers:    {},
 		AdvancedUserActionChangeService:   {},
 		AdvancedUserActionDeleteUsers:     {},
+		AdvancedUserActionMultiplyExpire:  {},
+		AdvancedUserActionDivideExpire:    {},
+		AdvancedUserActionMultiplyTraffic: {},
+		AdvancedUserActionDivideTraffic:   {},
+		AdvancedUserActionSetGroup:        {},
+		AdvancedUserActionClearGroup:      {},
+		AdvancedUserActionAddTags:         {},
+		AdvancedUserActionRemoveTags:      {},
 	}
 	if _, ok := allowedActions[payload.Action]; !ok {
 		return ValidationError{Detail: "unsupported bulk action"}
+	}
+	for _, id := range payload.GroupIDs {
+		if id <= 0 && id != labels.NoGroupID {
+			return ValidationError{Detail: "group_ids must be positive integers"}
+		}
+	}
+	filterTags, err := labels.NormalizeTags(payload.Tags)
+	if err != nil {
+		return ValidationError{Detail: err.Error()}
+	}
+	if len(payload.Tags) > 0 && len(filterTags) == 0 {
+		return ValidationError{Detail: "tags must not be blank"}
+	}
+	payload.Tags = filterTags
+	if payload.TagMatch != "" && payload.TagMatch != "any" && payload.TagMatch != "all" {
+		return ValidationError{Detail: "tag_match must be any or all"}
+	}
+	if payload.Action == AdvancedUserActionSetGroup && (payload.TargetGroupID == nil || *payload.TargetGroupID <= 0) {
+		return ValidationError{Detail: "target_group_id is required"}
+	}
+	if payload.Action == AdvancedUserActionAddTags || payload.Action == AdvancedUserActionRemoveTags {
+		targetTags, err := labels.NormalizeTags(payload.TargetTags)
+		if err != nil {
+			return ValidationError{Detail: err.Error()}
+		}
+		if len(targetTags) == 0 {
+			return ValidationError{Detail: "target_tags is required"}
+		}
+		payload.TargetTags = targetTags
 	}
 	needsDays := map[AdvancedUserAction]struct{}{
 		AdvancedUserActionExtendExpire:  {},
@@ -123,13 +170,24 @@ func ValidateBulkUsersAction(payload *BulkUsersActionRequest) error {
 		AdvancedUserActionCleanupStatus: {},
 	}
 	if _, ok := needsDays[payload.Action]; ok {
-		if payload.Days == nil || *payload.Days <= 0 {
-			return ValidationError{Detail: "days must be a positive integer"}
+		if payload.Days == nil || *payload.Days <= 0 || *payload.Days > maxBulkDays {
+			return ValidationError{Detail: "days must be a positive integer up to 36500"}
+		}
+	}
+	needsFactor := map[AdvancedUserAction]struct{}{
+		AdvancedUserActionMultiplyExpire:  {},
+		AdvancedUserActionDivideExpire:    {},
+		AdvancedUserActionMultiplyTraffic: {},
+		AdvancedUserActionDivideTraffic:   {},
+	}
+	if _, ok := needsFactor[payload.Action]; ok {
+		if payload.Factor == nil || math.IsNaN(*payload.Factor) || *payload.Factor <= 0 || *payload.Factor > maxBulkFactor {
+			return ValidationError{Detail: "factor must be a positive number up to 1000"}
 		}
 	}
 	if payload.Action == AdvancedUserActionIncreaseTraffic || payload.Action == AdvancedUserActionDecreaseTraffic {
-		if payload.Gigabytes == nil || *payload.Gigabytes <= 0 {
-			return ValidationError{Detail: "gigabytes must be a positive number"}
+		if payload.Gigabytes == nil || math.IsNaN(*payload.Gigabytes) || *payload.Gigabytes <= 0 || *payload.Gigabytes > maxBulkGigabytes {
+			return ValidationError{Detail: "gigabytes must be a positive number up to 1000000"}
 		}
 	}
 	if payload.Action == AdvancedUserActionCleanupStatus {
@@ -177,6 +235,17 @@ func ValidateBulkUsersAction(payload *BulkUsersActionRequest) error {
 	if payload.ServiceIDIsNull != nil && *payload.ServiceIDIsNull && payload.ServiceID != nil {
 		return ValidationError{Detail: "service_id and service_id_is_null cannot both be set"}
 	}
+	if len(payload.UserIDs) > 500 {
+		return ValidationError{Detail: "at most 500 user IDs can be targeted per bulk action"}
+	}
+	for _, id := range payload.UserIDs {
+		if id <= 0 {
+			return ValidationError{Detail: "user_ids must contain positive integers"}
+		}
+	}
+	if len(payload.UserIDs) > 0 && len(payload.Usernames) > 0 {
+		return ValidationError{Detail: "provide either user_ids or usernames"}
+	}
 	if len(payload.Usernames) > 500 {
 		return ValidationError{Detail: "at most 500 usernames can be targeted per bulk action"}
 	}
@@ -205,8 +274,8 @@ func ValidateBulkUsersAction(payload *BulkUsersActionRequest) error {
 		{name: "status_age_days", value: payload.StatusAgeDays},
 		{name: "created_before_days", value: payload.CreatedBeforeDays},
 	} {
-		if item.value != nil && *item.value <= 0 {
-			return ValidationError{Detail: item.name + " must be a positive integer"}
+		if item.value != nil && (*item.value <= 0 || *item.value > maxBulkDays) {
+			return ValidationError{Detail: item.name + " must be a positive integer up to 36500"}
 		}
 	}
 	if payload.StatusAgeDays != nil && len(payload.Scope) == 0 {
@@ -216,7 +285,7 @@ func ValidateBulkUsersAction(payload *BulkUsersActionRequest) error {
 		return ValidationError{Detail: "dry_run is only supported for delete_users"}
 	}
 	if payload.Action == AdvancedUserActionDeleteUsers {
-		hasTarget := len(payload.Usernames) > 0 || payload.LastOnlineDays != nil || payload.StatusAgeDays != nil || payload.CreatedBeforeDays != nil
+		hasTarget := len(payload.UserIDs) > 0 || len(payload.Usernames) > 0 || payload.LastOnlineDays != nil || payload.StatusAgeDays != nil || payload.CreatedBeforeDays != nil
 		if !hasTarget {
 			return ValidationError{Detail: "delete_users requires usernames or at least one time-based condition"}
 		}
@@ -297,8 +366,15 @@ func validateUserBase(payload *UserPayloadBase, catalog MutationContext) error {
 	if payload.OnHoldExpireDuration != nil && *payload.OnHoldExpireDuration <= 0 {
 		payload.OnHoldExpireDuration = nil
 	}
-	if payload.OnHoldTimeout != nil && strings.TrimSpace(*payload.OnHoldTimeout) == "" {
-		payload.OnHoldTimeout = nil
+	if payload.OnHoldTimeout != nil {
+		value := strings.TrimSpace(*payload.OnHoldTimeout)
+		if value == "" {
+			payload.OnHoldTimeout = nil
+		} else if parsed, err := parseOnHoldTimeout(value); err != nil {
+			return ValidationError{Detail: "Invalid on_hold_timeout format"}
+		} else {
+			*payload.OnHoldTimeout = dbTime(parsed)
+		}
 	}
 	if err := validateNextPlans(payload.NextPlans); err != nil {
 		return err
@@ -307,6 +383,18 @@ func validateUserBase(payload *UserPayloadBase, catalog MutationContext) error {
 		return err
 	}
 	return nil
+}
+
+func parseOnHoldTimeout(value string) (time.Time, error) {
+	if parsed, err := parseSubscriptionTime(value); err == nil {
+		return parsed, nil
+	}
+	for _, layout := range []string{"2006-01-02 15:04:05Z07:00", "2006-01-02T15:04Z07:00", "2006-01-02T15:04", "2006-01-02 15:04", "2006-01-02"} {
+		if parsed, err := time.Parse(layout, value); err == nil {
+			return parsed.UTC(), nil
+		}
+	}
+	return time.Time{}, fmt.Errorf("invalid time")
 }
 
 func validateUsername(value string) error {

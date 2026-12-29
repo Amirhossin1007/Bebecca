@@ -1,11 +1,7 @@
-import fa from "date-fns/locale/fa-IR";
-import ru from "date-fns/locale/ru";
-import zh from "date-fns/locale/zh-CN";
 import dayjs from "dayjs";
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import HttpApi from "i18next-http-backend";
-import { registerLocale } from "react-datepicker";
 import { initReactI18next } from "react-i18next";
 
 const joinPaths = (paths: string[]) =>
@@ -34,6 +30,7 @@ i18n
 			},
 			load: "languageOnly",
 			detection: {
+				order: ["localStorage", "sessionStorage", "cookie", "navigator"],
 				caches: ["localStorage", "sessionStorage", "cookie"],
 			},
 			backend: {
@@ -63,10 +60,5 @@ i18n.on("languageChanged", (lng) => {
 });
 
 applyDocumentLanguage(i18n.language || "en");
-
-// DataPicker
-registerLocale("zh-cn", zh);
-registerLocale("ru", ru);
-registerLocale("fa", fa);
 
 export default i18n;

@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -276,12 +277,8 @@ func (s *Service) restoreSQLite(ctx context.Context, payloadPath string) error {
 		return err
 	}
 	if s.db != nil {
-		if err := restoreSQLiteLogically(ctx, s.db, payloadPath); err != nil {
-			return err
-		}
-		_ = os.Remove(targetPath + "-wal")
-		_ = os.Remove(targetPath + "-shm")
-		return nil
+		// The live connection may still have the imported pages in its WAL.
+		return restoreSQLiteLogically(ctx, s.db, payloadPath)
 	}
 	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return err
@@ -889,6 +886,18 @@ func mysqlOptionValue(value string) string {
 	return `"` + replacer.Replace(value) + `"`
 }
 
+var mysqlDefinerPattern = regexp.MustCompile("(?i)\\bDEFINER\\s*=\\s*" + mysqlAccountPart + "@" + mysqlAccountPart)
+
+const mysqlAccountPart = "(?:`(?:[^`]|``)*`|'[^']*'|[^\\s*`'@]+)"
+
+func stripMySQLDefiner(line string) string {
+	upper := strings.ToUpper(strings.TrimSpace(line))
+	if !strings.HasPrefix(upper, "CREATE") && !strings.HasPrefix(upper, "/*!") && !strings.HasPrefix(upper, "/*M!") {
+		return line
+	}
+	return mysqlDefinerPattern.ReplaceAllString(line, "")
+}
+
 func filterMySQLDumpForDatabase(inputPath string, outputPath string) error {
 	input, err := os.Open(inputPath)
 	if err != nil {
@@ -914,7 +923,7 @@ func filterMySQLDumpForDatabase(inputPath string, outputPath string) error {
 			strings.HasPrefix(upper, "-- CURRENT DATABASE:") {
 			continue
 		}
-		if _, err := writer.WriteString(line + "\n"); err != nil {
+		if _, err := writer.WriteString(stripMySQLDefiner(line) + "\n"); err != nil {
 			return err
 		}
 	}
@@ -957,24 +966,32 @@ func restoreSQLiteLogically(ctx context.Context, target *sql.DB, sourcePath stri
 		return err
 	}
 	defer source.Close()
-	rows, err := source.QueryContext(ctx, `SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	// The backup also restores the goose version, so applied migrations will
+	// not recreate named indexes. SQLite creates implicit indexes with tables.
+	rows, err := source.QueryContext(ctx, `SELECT type, name, sql FROM sqlite_master
+		WHERE type IN ('table', 'index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%'
+		ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name`)
 	if err != nil {
 		return err
 	}
-	type tableDDL struct {
+	type schemaObject struct {
+		Kind string
 		Name string
 		SQL  string
 	}
-	tables := []tableDDL{}
+	var schema []schemaObject
 	for rows.Next() {
-		var table tableDDL
-		if err := rows.Scan(&table.Name, &table.SQL); err != nil {
+		var object schemaObject
+		if err := rows.Scan(&object.Kind, &object.Name, &object.SQL); err != nil {
 			rows.Close()
 			return err
 		}
-		tables = append(tables, table)
+		schema = append(schema, object)
 	}
 	if err := rows.Close(); err != nil {
+		return err
+	}
+	if err := rows.Err(); err != nil {
 		return err
 	}
 	tx, err := target.BeginTx(ctx, nil)
@@ -982,7 +999,9 @@ func restoreSQLiteLogically(ctx context.Context, target *sql.DB, sourcePath stri
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
+	// Members sort before their parent tables. Defer checks until all rows
+	// are present, without changing the connection's foreign_keys setting.
+	if _, err := tx.ExecContext(ctx, "PRAGMA defer_foreign_keys=ON"); err != nil {
 		return err
 	}
 	targetRows, err := tx.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'`)
@@ -1001,14 +1020,22 @@ func restoreSQLiteLogically(ctx context.Context, target *sql.DB, sourcePath stri
 	if err := targetRows.Close(); err != nil {
 		return err
 	}
+	if err := targetRows.Err(); err != nil {
+		return err
+	}
 	for _, table := range targetTables {
 		if _, err := tx.ExecContext(ctx, "DROP TABLE IF EXISTS "+quoteSQLiteIdentifier(table)); err != nil {
 			return err
 		}
 	}
-	for _, table := range tables {
-		if _, err := tx.ExecContext(ctx, table.SQL); err != nil {
+	for _, object := range schema {
+		if _, err := tx.ExecContext(ctx, object.SQL); err != nil {
 			return err
+		}
+	}
+	for _, table := range schema {
+		if table.Kind != "table" {
+			continue
 		}
 		cols, err := sqliteColumns(ctx, source, table.Name)
 		if err != nil {
@@ -1041,9 +1068,9 @@ func restoreSQLiteLogically(ctx context.Context, target *sql.DB, sourcePath stri
 		if err := sourceRows.Close(); err != nil {
 			return err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, "PRAGMA foreign_keys=ON"); err != nil {
-		return err
+		if err := sourceRows.Err(); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

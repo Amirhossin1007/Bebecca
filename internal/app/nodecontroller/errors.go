@@ -16,13 +16,18 @@ func friendlyNodeError(action string, nodeID int64, err error) error {
 	}
 	message := strings.TrimSpace(err.Error())
 	title := classifyNodeError(err, message)
-	if compactNodeError(title) {
+	st, hasStatus := status.FromError(err)
+	nodeRefused := hasStatus && (st.Code() == codes.FailedPrecondition || st.Code() == codes.InvalidArgument)
+	if !nodeRefused && compactNodeError(title) {
 		return fmt.Errorf("%s during %s for node %d", title, action, nodeID)
 	}
-	if st, ok := status.FromError(err); ok {
+	if hasStatus {
 		detail := strings.TrimSpace(st.Message())
 		if detail == "" {
 			detail = st.Code().String()
+		}
+		if st.Code() == codes.Aborted && strings.HasPrefix(detail, "host operation ") {
+			return st.Err()
 		}
 		switch st.Code() {
 		case codes.Unavailable:

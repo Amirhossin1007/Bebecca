@@ -24,11 +24,15 @@ const (
 	recentActionSnapshotLifetime = 30 * 24 * time.Hour
 	recentActionHistoryLifetime  = 90 * 24 * time.Hour
 	recentActionSnapshotMaxSize  = 1 << 20
-	recentActionPreviewMaxSize   = 128 << 10
-	recentActionHistoryMaxRows   = 1000
-	recentActionListChunkSize    = 100
-	recentActionLegacyBatchGap   = 10 * time.Minute
+	// Host batches contain both versions of each template, escaped as JSON strings.
+	recentActionSnapshotMaxDecodedSize = 16 << 20
+	recentActionPreviewMaxSize         = 128 << 10
+	recentActionHistoryMaxRows         = 1000
+	recentActionListChunkSize          = 100
+	recentActionLegacyBatchGap         = 10 * time.Minute
 )
+
+var errRecentActionSnapshotTooLarge = errors.New("recent action snapshot exceeds the 16 MiB uncompressed safety limit")
 
 type recentActionSnapshot struct {
 	Before            xrayconfig.MutationSnapshot `json:"before"`
@@ -94,6 +98,7 @@ type recentActionListFilter struct {
 	MatchWholeWord bool
 	ActionTypes    []string
 	ResourceTypes  []string
+	ResourceKey    string
 	Statuses       []string
 	CreatedFrom    string
 	CreatedBefore  string
@@ -200,15 +205,12 @@ func (s *Server) recordRecentActionTx(ctx context.Context, tx *sql.Tx, mutation 
 		ConfigPreviews: recentActionConfigPreviews(configPatches, mutation.Before.TargetStates, mutation.After.TargetStates),
 	}
 	payload, err := encodeRecentActionSnapshot(snapshot)
-	if err != nil {
-		return err
-	}
-	if len(payload) > recentActionSnapshotMaxSize && len(snapshot.ConfigPreviews) > 0 {
+	if len(snapshot.ConfigPreviews) > 0 && (errors.Is(err, errRecentActionSnapshotTooLarge) || len(payload) > recentActionSnapshotMaxSize) {
 		snapshot.ConfigPreviews = nil
 		payload, err = encodeRecentActionSnapshot(snapshot)
-		if err != nil {
-			return err
-		}
+	}
+	if err != nil {
+		return err
 	}
 	if len(payload) > recentActionSnapshotMaxSize {
 		return fmt.Errorf("recent action snapshot exceeds the 1 MiB safety limit")
@@ -268,12 +270,12 @@ SET snapshot = NULL, rollback_status = 'expired'
 WHERE snapshot IS NOT NULL AND rollback_status = 'available' AND snapshot_expires_at IS NOT NULL AND snapshot_expires_at <= ?`, dbTimestamp(now)); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `DELETE FROM recent_actions WHERE created_at < ?`, dbTimestamp(now.Add(-recentActionHistoryLifetime)))
+	_, err := tx.ExecContext(ctx, `DELETE FROM recent_actions WHERE created_at < ? AND resource_type <> 'admin'`, dbTimestamp(now.Add(-recentActionHistoryLifetime)))
 	if err != nil {
 		return err
 	}
 	for {
-		rows, err := tx.QueryContext(ctx, `SELECT id FROM recent_actions ORDER BY id DESC LIMIT 250 OFFSET ?`, recentActionHistoryMaxRows)
+		rows, err := tx.QueryContext(ctx, `SELECT id FROM recent_actions WHERE resource_type <> 'admin' ORDER BY id DESC LIMIT 250 OFFSET ?`, recentActionHistoryMaxRows)
 		if err != nil {
 			return err
 		}
@@ -316,6 +318,9 @@ func encodeRecentActionSnapshot(snapshot recentActionSnapshot) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(raw) > recentActionSnapshotMaxDecodedSize {
+		return nil, errRecentActionSnapshotTooLarge
+	}
 	var compressed bytes.Buffer
 	writer := gzip.NewWriter(&compressed)
 	if _, err := writer.Write(raw); err != nil {
@@ -333,9 +338,12 @@ func decodeRecentActionSnapshot(raw []byte) (recentActionSnapshot, error) {
 		return recentActionSnapshot{}, err
 	}
 	defer reader.Close()
-	decoded, err := io.ReadAll(io.LimitReader(reader, 8<<20))
+	decoded, err := io.ReadAll(io.LimitReader(reader, recentActionSnapshotMaxDecodedSize+1))
 	if err != nil {
 		return recentActionSnapshot{}, err
+	}
+	if len(decoded) > recentActionSnapshotMaxDecodedSize {
+		return recentActionSnapshot{}, errRecentActionSnapshotTooLarge
 	}
 	var snapshot recentActionSnapshot
 	if err := json.Unmarshal(decoded, &snapshot); err != nil {
@@ -605,6 +613,10 @@ func (s *Server) listRecentActions(ctx context.Context, beforeID int64, limit in
 		}
 		addRecentActionListFilter(&clauses, &args, "action_type", filter.ActionTypes)
 		addRecentActionListFilter(&clauses, &args, "resource_type", filter.ResourceTypes)
+		if filter.ResourceKey != "" {
+			clauses = append(clauses, "resource_key = ?")
+			args = append(args, filter.ResourceKey)
+		}
 		addRecentActionListFilter(&clauses, &args, "rollback_status", filter.Statuses)
 		if filter.CreatedFrom != "" && filter.CreatedBefore != "" {
 			clauses = append(clauses, "created_at >= ? AND created_at < ?")
@@ -827,6 +839,9 @@ func (s *Server) handleRecentActionRollback(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := s.configRepo.RestoreMutationSnapshot(r.Context(), actionID, action.AfterHash, snapshot.Before, snapshot.ConfigPatches); err != nil {
+		if writeCompositeConflict(w, err) {
+			return
+		}
 		if errors.Is(err, xrayconfig.ErrRollbackConflict) {
 			var conflict *xrayconfig.RollbackConflictError
 			if errors.As(err, &conflict) && len(conflict.Paths) > 0 {
@@ -1202,6 +1217,10 @@ func redactRecentActionSnapshot(value any) any {
 
 func isRecentActionSecretKey(key string) bool {
 	key = strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(key), "_", ""), "-", ""))
+	// Host snapshots store the whole client template as a string, including any credentials.
+	if key == "xrayjsontemplate" {
+		return true
+	}
 	for _, marker := range []string{"password", "private", "secret", "token", "certificate", "seed", "apikey", "uuid"} {
 		if strings.Contains(key, marker) {
 			return true

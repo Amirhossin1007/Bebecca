@@ -167,7 +167,7 @@ func TestHostsBulkModifyMoveDisableAndEnqueue(t *testing.T) {
 
 	payload := `{
 		"cdn": [
-			{"remark":"fresh","address":"new.example.com","port":2053,"path":"/x","sni":"sni.example.com","host":"host.example.com","security":"tls","alpn":"h3","fingerprint":"firefox","allowinsecure":true,"is_disabled":false,"mux_enable":true,"fragment_setting":"10-20,100-200,tlshello","noise_setting":"rand:10-20,100-200","random_user_agent":true,"use_sni_as_host":true}
+			{"remark":"fresh","address":"new.example.com","port":2053,"path":"/x","sni":"sni.example.com","host":"host.example.com","security":"tls","alpn":"h3","fingerprint":"firefox","allowinsecure":false,"is_disabled":false,"mux_enable":true,"fragment_setting":"10-20,100-200,tlshello","noise_setting":"rand:10-20,100-200","random_user_agent":true,"use_sni_as_host":true}
 		],
 		"info": [
 			{"id":` + itoa(cdnID) + `,"remark":"moved","address":"move.example.com","port":443,"security":"none","alpn":"","fingerprint":"","is_disabled":false},
@@ -233,9 +233,17 @@ func TestHostsBulkModifySubscriptionOnlyChangeDoesNotEnqueueRuntimeSync(t *testi
 }
 
 func TestWireGuardHostDNSPersists(t *testing.T) {
+	for _, protocol := range []string{"wireguard", "amneziawg"} {
+		t.Run(protocol, func(t *testing.T) {
+			testWireGuardHostDNSPersists(t, protocol)
+		})
+	}
+}
+
+func testWireGuardHostDNSPersists(t *testing.T, protocol string) {
 	server, db := testAdminServer(t)
 	insertMasterAPIAdmin(t, db, 1, "pouria", "pass123", adminapp.RoleFullAccess, adminapp.StatusActive)
-	insertRawMasterXrayConfig(t, db, inboundConfig(inboundEntry("wg-main", "wireguard", 51820)))
+	insertRawMasterXrayConfig(t, db, inboundConfig(inboundEntry("wg-main", protocol, 51820)))
 	token := adminBearerToken(t, server, "pouria", "pass123")
 
 	rec := adminJSONRequest(t, server, http.MethodGet, "/hosts", token, "")
@@ -344,6 +352,7 @@ func TestHostFinalMaskRoundTripAndValidation(t *testing.T) {
 	}
 	payload.VerifyPeerCertByName = "cert.example.com"
 	payload.PinnedPeerCertSHA256 = strings.Repeat("ab", 32)
+	payload.HostEncryption = "  mlkem768x25519plus.random.0rtt.GdOIY4aWLxkAK8IF_F4mp-ehETCl  "
 	if err := validateHostPayload(payload); err != nil {
 		t.Fatalf("documented FinalMask was rejected: %v", err)
 	}
@@ -357,9 +366,9 @@ func TestHostFinalMaskRoundTripAndValidation(t *testing.T) {
 		address_options TEXT, address_selection_mode TEXT, address_ttl_seconds INTEGER, port INTEGER, path TEXT,
 		sni TEXT, sni_options TEXT, sni_selection_mode TEXT, sni_ttl_seconds INTEGER, host TEXT, host_options TEXT,
 		host_selection_mode TEXT, host_ttl_seconds INTEGER, security TEXT, alpn TEXT, fingerprint TEXT,
-		verify_peer_cert_by_name TEXT, pinned_peer_cert_sha256 TEXT, inbound_tag TEXT,
+		verify_peer_cert_by_name TEXT, pinned_peer_cert_sha256 TEXT, host_encryption TEXT, inbound_tag TEXT,
 		allowinsecure INTEGER, is_disabled INTEGER, mux_enable INTEGER, fragment_setting TEXT, noise_setting TEXT,
-		finalmask TEXT, random_user_agent INTEGER, use_sni_as_host INTEGER, client_settings TEXT
+		finalmask TEXT, random_user_agent INTEGER, use_sni_as_host INTEGER, xray_json_template TEXT, client_settings TEXT
 	)`); err != nil {
 		t.Fatal(err)
 	}
@@ -384,6 +393,9 @@ func TestHostFinalMaskRoundTripAndValidation(t *testing.T) {
 	}
 	if storedHost.VerifyPeerCertByName != payload.VerifyPeerCertByName || storedHost.PinnedPeerCertSHA256 != payload.PinnedPeerCertSHA256 {
 		t.Fatalf("TLS verification fields did not round-trip: %#v", storedHost)
+	}
+	if storedHost.HostEncryption != "mlkem768x25519plus.random.0rtt.GdOIY4aWLxkAK8IF_F4mp-ehETCl" {
+		t.Fatalf("VLESS encryption did not round-trip trimmed: %q", storedHost.HostEncryption)
 	}
 	stored, ok := hostFinalMaskValue(payload.FinalMask).(string)
 	if !ok || !strings.Contains(stored, `"realm"`) {
@@ -469,7 +481,7 @@ func TestHostFinalMaskBoundaryValidation(t *testing.T) {
 			name: "all QUIC fields",
 			mask: map[string]any{"quicParams": map[string]any{
 				"congestion": "force-brutal", "bbrProfile": "aggressive", "debug": true,
-				"brutalUp": "512 kbps", "brutalDown": "1 mbps",
+				"brutalUp": "524.288 kbps", "brutalDown": "1 mbps",
 				"udpHop":                  map[string]any{"ports": " 20000, 20002-20004 ", "interval": "5-10"},
 				"initStreamReceiveWindow": 16384, "maxStreamReceiveWindow": 32768,
 				"initConnectionReceiveWindow": 65536, "maxConnectionReceiveWindow": 131072,
@@ -522,7 +534,7 @@ func TestHostFinalMaskBoundaryValidation(t *testing.T) {
 		{
 			name: "active UDP hop default interval",
 			mask: map[string]any{"quicParams": map[string]any{
-				"udpHop": map[string]any{"ports": 20000, "interval": "0-10"},
+				"udpHop": map[string]any{"ports": 20000, "interval": 0},
 			}},
 		},
 	}
@@ -578,4 +590,67 @@ func TestHostFinalMaskBoundaryValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestValidateHostEncryption(t *testing.T) {
+	for _, value := range []string{"", "none", "NONE", "mlkem768x25519plus.native.0rtt.GdOIY4aWLxkAK8IF_F4mp-ehETCl", "mlkem768x25519plus.random.1rtt.abc"} {
+		if !validHostEncryption(value) {
+			t.Fatalf("expected %q to be accepted", value)
+		}
+	}
+	for _, value := range []string{"mlkem768x25519plus.native 0rtt", "a&b=c", "a#b", "a?b", "a\nb", strings.Repeat("a", 8193)} {
+		if validHostEncryption(value) {
+			t.Fatalf("expected %q to be rejected", value)
+		}
+	}
+	if got := normalizeHostEncryption(" none "); got != "" {
+		t.Fatalf("none must normalize to inherit, got %q", got)
+	}
+	payload := hostPayload{Remark: "r", Address: "a.example.com", HostEncryption: "bad value"}
+	if err := validateHostPayload(payload); err == nil {
+		t.Fatal("expected host payload with invalid VLESS encryption to be rejected")
+	}
+}
+
+func TestHostXrayJSONTemplateLifecycle(t *testing.T) {
+	server, db := testAdminServer(t)
+	insertMasterAPIAdmin(t, db, 1, "pouria", "pass123", adminapp.RoleFullAccess, adminapp.StatusActive)
+	insertRawMasterXrayConfig(t, db, inboundConfig(inboundEntry("cdn", "vless", 443)))
+	token := adminBearerToken(t, server, "pouria", "pass123")
+	request := func(method, body string) hostResponse {
+		t.Helper()
+		rec := adminJSONRequest(t, server, method, "/api/hosts", token, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status=%d body=%s", method, rec.Code, rec.Body.String())
+		}
+		var groups map[string][]hostResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &groups); err != nil || len(groups["cdn"]) != 1 {
+			t.Fatalf("hosts=%s err=%v", rec.Body.String(), err)
+		}
+		return groups["cdn"][0]
+	}
+	const host = `"remark":"test","address":"example.org"`
+	const field = `,"xray_json_template":`
+	const first = `{"dns":{"servers":["1.1.1.1"]}}`
+	const second = `{"log":{"loglevel":"error"}}`
+	created := request(http.MethodPut, `{"cdn":[{`+host+field+first+`}]}`)
+	if string(created.XrayJSONTemplate) != first {
+		t.Fatal(string(created.XrayJSONTemplate))
+	}
+	prefix := `{"cdn":[{"id":` + itoa(created.ID) + `,` + host
+	for _, tc := range []struct{ input, want string }{{"", first}, {field + second, second}} {
+		got := request(http.MethodPut, prefix+tc.input+`}]}`)
+		if string(got.XrayJSONTemplate) != tc.want {
+			t.Fatalf("template=%s want=%s", got.XrayJSONTemplate, tc.want)
+		}
+	}
+	rec := adminJSONRequest(t, server, http.MethodPut, "/api/hosts", token, prefix+field+first+`},{`+host+field+`{"inbounds":[{"protocol":"socks","port":65536}]}}]}`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "xray_json_template.inbounds[0].port") {
+		t.Fatalf("invalid template: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := request(http.MethodGet, ""); string(got.XrayJSONTemplate) != second {
+		t.Fatalf("failed rollback: %s", got.XrayJSONTemplate)
+	}
+	request(http.MethodPut, prefix+field+`null}]}`)
+	assertMasterAPICount(t, db, `SELECT COUNT(*) FROM hosts WHERE xray_json_template IS NULL`, 1)
 }

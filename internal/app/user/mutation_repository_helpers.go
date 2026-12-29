@@ -303,12 +303,14 @@ type nextPlanRow struct {
 	TriggerOn           string
 }
 
-func (r Repository) ensureUsernameAvailableTx(ctx context.Context, tx *sql.Tx, username string) error {
-	var id int64
-	err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE username = ? AND status != ? LIMIT 1`, username, string(UserStatusDeleted)).Scan(&id)
-	if err == sql.ErrNoRows {
-		err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND status != ? LIMIT 1`, username, string(UserStatusDeleted)).Scan(&id)
+func (r Repository) ensureUsernameAvailableTx(ctx context.Context, tx *sql.Tx, username string, exceptID int64) error {
+	if err := r.lockUsernameTx(ctx, tx, username); err != nil {
+		return err
 	}
+	var id int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM users
+WHERE LOWER(username) = LOWER(?) AND status != ? AND id != ? LIMIT 1`,
+		username, string(UserStatusDeleted), exceptID).Scan(&id)
 	if err == sql.ErrNoRows {
 		return nil
 	}
@@ -332,20 +334,32 @@ func isDuplicateUserInsertError(err error) bool {
 		strings.Contains(lower, "constraint failed")
 }
 
-func (r Repository) existingUserTx(ctx context.Context, tx *sql.Tx, username string) (existingUserRow, error) {
+func (r Repository) existingUserTx(ctx context.Context, tx *sql.Tx, target UserTarget) (existingUserRow, error) {
 	row := existingUserRow{}
+	id := target.ID
+	if id == 0 {
+		var err error
+		id, err = legacyUserID(ctx, tx, target.Username)
+		if err != nil {
+			return row, err
+		}
+	}
+	if id == 0 {
+		return row, clientError(404, "User not found")
+	}
+
 	var dataLimit, expire, serviceID, adminID, holdDuration sql.NullInt64
 	var credentialKey sql.NullString
 	var onlineAt any
-	err := tx.QueryRowContext(
-		ctx,
-		`SELECT id, username, status, COALESCE(used_traffic, 0), data_limit, expire, service_id, admin_id, credential_key, on_hold_expire_duration,
+	query := `SELECT id, username, status, COALESCE(used_traffic, 0), data_limit, expire, service_id, admin_id, credential_key, on_hold_expire_duration,
 (SELECT up.online_at FROM user_presence up WHERE up.user_id = users.id),
-COALESCE(speed_limit_kbps, 0)
-FROM users WHERE LOWER(username) = LOWER(?) AND status != ? LIMIT 1`,
-		username,
-		string(UserStatusDeleted),
-	).Scan(
+COALESCE(speed_limit_kbps, 0),
+COALESCE(ip_limit, 0)
+FROM users WHERE id = ? AND status != ?`
+	if r.dialect == "mysql" || r.dialect == "mariadb" {
+		query += " FOR UPDATE"
+	}
+	err := tx.QueryRowContext(ctx, query, id, string(UserStatusDeleted)).Scan(
 		&row.ID,
 		&row.Username,
 		&row.Status,
@@ -358,6 +372,7 @@ FROM users WHERE LOWER(username) = LOWER(?) AND status != ? LIMIT 1`,
 		&holdDuration,
 		&onlineAt,
 		&row.SpeedLimitKbps,
+		&row.IPLimit,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -406,6 +421,11 @@ func (r Repository) mutationContextTx(ctx context.Context, tx *sql.Tx, admin adm
 		Services:           map[int64]ServiceInfo{},
 		Inbounds:           map[string]InboundInfo{},
 	}
+	speedEnabled, err := r.userSpeedLimitEnabledTx(ctx, tx)
+	if err != nil {
+		return ctxData, err
+	}
+	ctxData.UserSpeedLimitEnabled = speedEnabled
 	activeArgs := []any{admin.ID, string(UserStatusActive), string(UserStatusOnHold)}
 	activeSQL := `SELECT COUNT(*) FROM users WHERE admin_id = ? AND status IN (?, ?)`
 	if excludeUserID != nil {
@@ -526,7 +546,7 @@ LEFT JOIN service_hosts sh ON sh.host_id = h.id`)
 }
 
 func (r Repository) resolvedInboundsByTagTx(ctx context.Context, tx *sql.Tx) (map[string]ResolvedInbound, []string, error) {
-	rawConfigs, err := r.rawXrayConfigsTx(ctx, tx)
+	rawConfigs, err := rawXrayConfigs(ctx, tx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -556,36 +576,6 @@ func (r Repository) resolvedInboundsByTagTx(ctx context.Context, tx *sql.Tx) (ma
 		}
 	}
 	return result, order, nil
-}
-
-func (r Repository) rawXrayConfigsTx(ctx context.Context, tx *sql.Tx) ([]map[string]any, error) {
-	result := make([]map[string]any, 0, 2)
-	var master any
-	err := tx.QueryRowContext(ctx, `SELECT data FROM xray_config WHERE id = 1 LIMIT 1`).Scan(&master)
-	if err != nil && err != sql.ErrNoRows {
-		return nil, err
-	}
-	if err == nil {
-		if parsed := jsonMap(master); len(parsed) > 0 {
-			result = append(result, parsed)
-		}
-	}
-
-	rows, err := tx.QueryContext(ctx, `SELECT xray_config FROM nodes WHERE LOWER(COALESCE(status, '')) <> 'deleted' AND xray_config_mode = 'custom' AND xray_config IS NOT NULL ORDER BY id`)
-	if err != nil {
-		return result, nil
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var raw any
-		if err := rows.Scan(&raw); err != nil {
-			return nil, err
-		}
-		if parsed := jsonMap(raw); len(parsed) > 0 {
-			result = append(result, parsed)
-		}
-	}
-	return result, rows.Err()
 }
 
 func (r Repository) replaceProxiesTx(ctx context.Context, tx *sql.Tx, userID int64, proxies ProxyPayload, inbounds map[string][]string, serviceID *int64, catalog MutationContext) error {
@@ -809,7 +799,7 @@ func (r Repository) runtimeUserEmailTx(ctx context.Context, tx *sql.Tx, userID i
 		return "", nil
 	}
 	var username string
-	err := tx.QueryRowContext(ctx, `SELECT username FROM users WHERE id = ? LIMIT 1`, userID).Scan(&username)
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(runtime_username, username) FROM users WHERE id = ? LIMIT 1`, userID).Scan(&username)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -903,7 +893,7 @@ func (r Repository) activeNodeIDsTx(ctx context.Context, tx *sql.Tx) ([]int64, e
 	if cached, ok := r.cachedActiveNodeIDs(); ok {
 		return cached, nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM nodes WHERE LOWER(COALESCE(status, '')) = 'connected' ORDER BY id`)
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM nodes WHERE LOWER(COALESCE(status, '')) NOT IN ('disabled', 'limited', 'deleted') ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -1002,6 +992,28 @@ func (r Repository) recordCreatedTrafficTx(ctx context.Context, tx *sql.Tx, admi
 	return err
 }
 
+func (r Repository) chargeUsageResetTx(ctx context.Context, tx *sql.Tx, user existingUserRow, now time.Time) error {
+	if user.AdminID == nil || user.UsedTraffic <= 0 {
+		return nil
+	}
+	var role string
+	var useService int64
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(role, ''), COALESCE(use_service_traffic_limits, 0) FROM admins WHERE id = ?`, *user.AdminID).Scan(&role, &useService)
+	if stderrors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if role == adminRoleFullAccess() {
+		return nil
+	}
+	if err := r.ensureBulkCreatedTrafficLimitsTx(ctx, tx, []createdTrafficIncrement{{adminID: *user.AdminID, serviceID: user.ServiceID, amount: user.UsedTraffic}}); err != nil {
+		return err
+	}
+	return r.recordPeriodicResetCreatedTrafficTx(ctx, tx, resetCandidateRow{AdminID: user.AdminID, ServiceID: user.ServiceID, AdminRole: role, UseServiceCap: useService != 0}, user.UsedTraffic, now)
+}
+
 func (r Repository) recordDeletedUserUsageCreditTx(ctx context.Context, tx *sql.Tx, admin adminapp.Admin, user UserSnapshot, now time.Time) error {
 	if admin.ID <= 0 || user.UsedTraffic <= 0 {
 		return nil
@@ -1057,4 +1069,16 @@ WHERE id = ?`,
 
 	_, err := tx.ExecContext(ctx, `INSERT INTO admin_created_traffic_logs (admin_id, service_id, amount, action, created_at) VALUES (?, ?, ?, ?, ?)`, admin.ID, nullableInt64Ptr(user.ServiceID), -amount, "user_delete_credit", dbTime(now))
 	return err
+}
+
+func (r Repository) userSpeedLimitEnabledTx(ctx context.Context, tx *sql.Tx) (bool, error) {
+	var enabled int64
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(user_speed_limit_enabled, 1) FROM settings WHERE id = 1 LIMIT 1`).Scan(&enabled)
+	if err != nil {
+		if stderrors.Is(err, sql.ErrNoRows) || strings.Contains(strings.ToLower(err.Error()), "no such table") {
+			return true, nil
+		}
+		return false, err
+	}
+	return enabled != 0, nil
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/rebeccapanel/rebecca/internal/app/jsonvalue"
+	"github.com/rebeccapanel/rebecca/internal/app/labels"
 	"github.com/rebeccapanel/rebecca/internal/app/online"
 	"github.com/rebeccapanel/rebecca/internal/app/outboundsub"
 	"github.com/rebeccapanel/rebecca/internal/app/searchmatch"
@@ -24,6 +25,8 @@ const (
 )
 
 type usersListRow struct {
+	subscriptionRevision int64
+	runtimeUsername      string
 	item                 UserListItem
 	id                   int64
 	credentialKey        string
@@ -97,6 +100,7 @@ func (r Repository) UsersList(ctx context.Context, req UsersListRequest) (UsersR
 	var serviceOrders map[int64]map[int64]int64
 	var masks map[string][]byte
 	var serverIP string
+	var hostPreferences map[int64]map[int64]AdminHostPreference
 	if req.IncludeLinks {
 		proxiesByUser, err = r.proxiesByUser(ctx, userIDs)
 		if err != nil {
@@ -119,23 +123,45 @@ func (r Repository) UsersList(ctx context.Context, req UsersListRequest) (UsersR
 			return UsersResponse{}, err
 		}
 		serverIP = r.configServerIP(ctx)
+		adminIDs := make([]int64, 0, len(rows))
+		for _, row := range rows {
+			if row.item.AdminID != nil {
+				adminIDs = append(adminIDs, *row.item.AdminID)
+			}
+		}
+		hostPreferences, err = r.AdminHostPreferences(ctx, adminIDs)
+		if err != nil {
+			return UsersResponse{}, err
+		}
+	}
+
+	userLabels, err := labels.NewStore(r.db, r.dialect).ForIDs(ctx, labels.TypeUser, userIDs)
+	if err != nil {
+		return UsersResponse{}, err
 	}
 
 	items := make([]UserListItem, 0, len(rows))
 	for _, row := range rows {
 		item := row.item
 		item.Links = []string{}
+		item.Group = userLabels[row.id].Group
+		item.Tags = userLabels[row.id].Tags
+		if item.Tags == nil {
+			item.Tags = []string{}
+		}
 		admin := AdminLinkSettings{}
 		if item.AdminID != nil {
 			admin = admins[*item.AdminID]
 		}
 		subscription, err := BuildSubscriptionLinks(
 			SubscriptionLinkRequest{
-				Username:      item.Username,
-				CredentialKey: row.credentialKey,
-				Subadress:     row.subadress,
-				AdminID:       item.AdminID,
-				RequestOrigin: req.RequestOrigin,
+				UserID:               item.ID,
+				subscriptionRevision: row.subscriptionRevision,
+				Username:             item.Username,
+				CredentialKey:        row.credentialKey,
+				Subadress:            row.subadress,
+				AdminID:              item.AdminID,
+				RequestOrigin:        req.RequestOrigin,
 			},
 			settings,
 			admin,
@@ -149,6 +175,7 @@ func (r Repository) UsersList(ctx context.Context, req UsersListRequest) (UsersR
 
 		if req.IncludeLinks {
 			configUser := ConfigLinkUser{
+				RuntimeUsername:      row.runtimeUsername,
 				ID:                   row.id,
 				Username:             item.Username,
 				Status:               item.Status,
@@ -167,6 +194,9 @@ func (r Repository) UsersList(ctx context.Context, req UsersListRequest) (UsersR
 				configUser.ServiceHostOrders = serviceOrders[*item.ServiceID]
 			}
 			configUser.Hosts = hosts
+			if item.AdminID != nil {
+				configUser.HostPreferences = hostPreferences[*item.AdminID]
+			}
 			if err := r.populateWGAddresses(ctx, &configUser, inbounds); err != nil {
 				return UsersResponse{}, err
 			}
@@ -200,6 +230,9 @@ func (r Repository) usersFilter(req UsersListRequest) (usersFilter, error) {
 		args:  []any{"deleted"},
 	}
 
+	if len(req.UserIDs) > 0 {
+		filter.add("u.id IN ("+placeholders(len(req.UserIDs))+")", int64Args(req.UserIDs)...)
+	}
 	if len(req.Usernames) > 0 {
 		filter.add("u.username IN ("+placeholders(len(req.Usernames))+")", stringArgs(req.Usernames)...)
 	}
@@ -213,6 +246,9 @@ func (r Repository) usersFilter(req UsersListRequest) (usersFilter, error) {
 		filter.add("u.admin_id = ?", *req.Admin.ID)
 	} else if len(req.Owners) > 0 {
 		filter.add("u.admin_id IN (SELECT id FROM admins WHERE username IN ("+placeholders(len(req.Owners))+"))", stringArgs(req.Owners)...)
+	}
+	if clause, args := (labels.Filter{GroupIDs: req.GroupIDs, Tags: req.Tags, MatchAll: req.TagMatchAll}).SQL(labels.TypeUser, "u.id"); clause != "" {
+		filter.add(clause, args...)
 	}
 	if strings.TrimSpace(req.Search) != "" {
 		if err := r.addUsersSearchFilter(&filter, req.Search, searchmatch.Options{
@@ -337,9 +373,14 @@ func (r Repository) usersRows(ctx context.Context, filter usersFilter, req Users
 	if err != nil {
 		return nil, err
 	}
+	runtimeUsername := "u.username"
+	if req.IncludeLinks {
+		runtimeUsername = "COALESCE(u.runtime_username, u.username)"
+	}
 	query := `SELECT
 	u.id,
 	u.username,
+	` + runtimeUsername + `,
 	u.status,
 	COALESCE(u.used_traffic, 0),
 	COALESCE(u.used_traffic, 0) + COALESCE((
@@ -359,6 +400,7 @@ func (r Repository) usersRows(ctx context.Context, filter usersFilter, req Users
 	a.username,
 	u.credential_key,
 	u.subscription_token,
+	u.subscription_revision,
 	u.flow,
 	u.on_hold_expire_duration` + usersRowsFromSQL() + filter.whereSQL() + " ORDER BY " + usersOrderSQL(req.Sort)
 	args := append([]any{cutoff, cutoff, cutoff, cutoff, cutoff, cutoff}, filter.args...)
@@ -391,6 +433,7 @@ func (r Repository) usersRows(ctx context.Context, filter usersFilter, req Users
 		if err := rows.Scan(
 			&row.id,
 			&row.item.Username,
+			&row.runtimeUsername,
 			&row.item.Status,
 			&row.item.UsedTraffic,
 			&row.item.LifetimeUsedTraffic,
@@ -406,6 +449,7 @@ func (r Repository) usersRows(ctx context.Context, filter usersFilter, req Users
 			&adminUsername,
 			&credentialKey,
 			&subadress,
+			&row.subscriptionRevision,
 			&flow,
 			&holdDuration,
 		); err != nil {
@@ -440,25 +484,25 @@ func (r Repository) usersRows(ctx context.Context, filter usersFilter, req Users
 	return result, rows.Err()
 }
 
-func (r Repository) OnlineUsernames(ctx context.Context, req UsersListRequest) ([]string, error) {
+func (r Repository) OnlineUsers(ctx context.Context, req UsersListRequest) ([]UserTarget, error) {
 	filter, err := r.usersFilter(req)
 	if err != nil {
 		return nil, err
 	}
 	cutoff := dbTime(online.Cutoff(time.Now()))
 	filter.add(online.UserPredicate, cutoff, cutoff, cutoff)
-	rows, err := r.db.QueryContext(ctx, `SELECT u.username`+usersBaseFromSQL()+filter.whereSQL()+` ORDER BY u.username`, filter.args...)
+	rows, err := r.db.QueryContext(ctx, `SELECT u.id, u.username`+usersBaseFromSQL()+filter.whereSQL()+` ORDER BY u.username`, filter.args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	result := make([]string, 0)
+	result := make([]UserTarget, 0)
 	for rows.Next() {
-		var username string
-		if err := rows.Scan(&username); err != nil {
+		var user UserTarget
+		if err := rows.Scan(&user.ID, &user.Username); err != nil {
 			return nil, err
 		}
-		result = append(result, username)
+		result = append(result, user)
 	}
 	return result, rows.Err()
 }
@@ -479,12 +523,19 @@ func numericUserIDSearch(search string) (int64, bool) {
 
 func usersOrderSQL(sortOptions []SortOption) string {
 	columns := map[string]string{
-		"username":     "u.username",
-		"used_traffic": "u.used_traffic",
-		"data_limit":   "u.data_limit",
-		"expire":       "u.expire",
-		"created_at":   "u.created_at",
-		"id":           "u.id",
+		"username":              "u.username",
+		"used_traffic":          "u.used_traffic",
+		"data_limit":            "u.data_limit",
+		"expire":                "u.expire",
+		"created_at":            "u.created_at",
+		"id":                    "u.id",
+		"status":                "u.status",
+		"service":               "s.name",
+		"admin":                 "a.username",
+		"lifetime_used_traffic": "(COALESCE(u.used_traffic, 0) + COALESCE((SELECT SUM(uul.used_traffic_at_reset) FROM user_usage_logs uul WHERE uul.user_id = u.id), 0))",
+		"remaining_traffic":     "(CASE WHEN COALESCE(u.data_limit, 0) <= 0 THEN 9223372036854775807 WHEN COALESCE(u.data_limit, 0) - COALESCE(u.used_traffic, 0) < 0 THEN 0 ELSE COALESCE(u.data_limit, 0) - COALESCE(u.used_traffic, 0) END)",
+		"online":                "(SELECT up.online_at FROM user_presence up WHERE up.user_id = u.id)",
+		"last_connection":       "(SELECT up.online_at FROM user_presence up WHERE up.user_id = u.id)",
 	}
 	if len(sortOptions) == 0 {
 		return defaultUsersOrder
@@ -774,27 +825,18 @@ func (r Repository) extractSubscriptionIdentifiers(value string) (string, string
 }
 
 func (r Repository) subscriptionUsernameFromToken(token string) string {
-	if len(token) < 15 || strings.HasPrefix(token, "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.") {
+	if len(strings.TrimSpace(token)) < 15 {
 		return ""
 	}
 	secret, err := r.subscriptionSecretKey(context.Background())
 	if err != nil {
 		return ""
 	}
-	body := token[:len(token)-10]
-	signature := token[len(token)-10:]
-	if !subscriptionTokenSignatureMatches(body, signature, secret) {
+	payload, ok := parseSubscriptionToken(token, secret)
+	if !ok {
 		return ""
 	}
-	decoded, err := base64.RawURLEncoding.DecodeString(body)
-	if err != nil {
-		return ""
-	}
-	parts := strings.Split(string(decoded), ",")
-	if len(parts) == 0 {
-		return ""
-	}
-	return parts[0]
+	return payload.Username
 }
 
 func uuidToKey(uuidValue string, mask []byte) (string, error) {

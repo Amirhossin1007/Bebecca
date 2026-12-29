@@ -23,11 +23,12 @@ const (
 )
 
 var proxyProtocols = map[string]struct{}{
-	"vmess":       {},
-	"vless":       {},
-	"trojan":      {},
-	"shadowsocks": {},
-	"hysteria":    {},
+	"vmess":        {},
+	"vless":        {},
+	"trojan":       {},
+	"shadowsocks":  {},
+	"hysteria":     {},
+	MasqueProtocol: {},
 }
 
 var auxiliaryInboundProtocols = map[string]struct{}{
@@ -64,6 +65,8 @@ var (
 		"splithttp":   {},
 		"xhttp":       {},
 		"hysteria":    {},
+		"xdrive":      {},
+		"masque":      {},
 	}
 	realityShortIDPattern  = regexp.MustCompile(`^[0-9a-fA-F]{2,16}$`)
 	xPaddingBytesPattern   = regexp.MustCompile(`^\d+(-\d+)?$`)
@@ -119,6 +122,7 @@ type Options struct {
 	UseVerifyPeerCertByName *bool
 	MutationRecorder        MutationRecorder
 	RollbackMarker          RollbackMarker
+	ValidateCompositeHosts  CompositeHostValidator
 }
 
 type Config struct {
@@ -196,8 +200,15 @@ func NormalizePayloadForXrayVersion(payload map[string]any, coreVersion string) 
 	atLeast26622, _ := xrayVersionAtLeast(coreVersion, 26, 6, 22)
 	atLeast26930, _ := xrayVersionAtLeast(coreVersion, 26, 9, 30)
 	atLeast261010, _ := xrayVersionAtLeast(coreVersion, 26, 10, 10)
+	atLeast261017, _ := xrayVersionAtLeast(coreVersion, 26, 10, 17)
 	useSessionIDFields := atLeast26622
+	flatOutbounds := UsesFlatOutbounds(coreVersion)
+	var multiEndpointTags, unsupportedMuxTags []string
 	skippedLocalOSRules := 0
+	var droppedMasqueTags []string
+	if knownVersion && !atLeast261017 {
+		droppedMasqueTags = dropMasqueInbounds(cfg)
+	}
 	if !atLeast2698 {
 		routing := mapValue(cfg["routing"])
 		if rules, ok := routing["rules"].([]any); ok {
@@ -235,6 +246,7 @@ func NormalizePayloadForXrayVersion(payload map[string]any, coreVersion string) 
 	unsupportedRemoteDNSTags := make([]string, 0)
 	unsupportedCustomResponseTags := make([]string, 0)
 	unsupportedWireGuardDNSTags := make([]string, 0)
+	cleanedWireGuardKeyTags := make([]string, 0)
 	xdnsAdaptedTags := make([]string, 0)
 	vlessEncryptionTags := append(vlessEncryptionEndpointTags(inbounds), vlessEncryptionEndpointTags(outbounds)...)
 	vlessDefaultFlowTags := vlessDefaultFlowEndpointTags(inbounds)
@@ -243,6 +255,7 @@ func NormalizePayloadForXrayVersion(payload map[string]any, coreVersion string) 
 		if knownVersion && !atLeast25829 && strings.EqualFold(jsonvalue.String(inbound["protocol"]), "vless") {
 			delete(mapValue(inbound["settings"]), "flow")
 		}
+		normalizeFallbackALPN(inbound)
 		stream := mapValue(inbound["streamSettings"])
 		normalizeStreamForXrayVersion(stream, atLeast26711, useSessionIDFields, knownVersion)
 		invalidPin, versionSensitive := normalizeTLSFieldsForXrayVersion(stream, atLeast26131, knownVersion)
@@ -286,6 +299,11 @@ func NormalizePayloadForXrayVersion(payload map[string]any, coreVersion string) 
 	for index, outbound := range outbounds {
 		stream := mapValue(outbound["streamSettings"])
 		label := configEndpointLabel(outbound, index)
+		if strings.EqualFold(jsonvalue.String(outbound["protocol"]), "wireguard") {
+			if normalizeWireGuardOutboundKeys(mapValue(outbound["settings"])) {
+				cleanedWireGuardKeyTags = append(cleanedWireGuardKeyTags, label)
+			}
+		}
 		if !atLeast2698 && strings.EqualFold(jsonvalue.String(outbound["protocol"]), "wireguard") {
 			settings := mapValue(outbound["settings"])
 			if _, exists := settings["remoteDNS"]; exists {
@@ -358,13 +376,31 @@ func NormalizePayloadForXrayVersion(payload map[string]any, coreVersion string) 
 		case fragmentUnknownVersion:
 			unknownFragmentTags = append(unknownFragmentTags, label)
 		}
+		switch adaptOutboundFormat(outbound, flatOutbounds) {
+		case outboundFormatMultipleEndpoints:
+			multiEndpointTags = append(multiEndpointTags, label)
+		case outboundFormatMuxUnsupported:
+			unsupportedMuxTags = append(unsupportedMuxTags, label)
+		}
 	}
 	warnings := make([]string, 0, 12)
+	if len(multiEndpointTags) > 0 {
+		warnings = append(warnings, fmt.Sprintf("Xray after 26.11.9 accepts one server and one user per outbound; split these outbounds: %s", strings.Join(multiEndpointTags, ", ")))
+	}
+	if len(unsupportedMuxTags) > 0 {
+		warnings = append(warnings, fmt.Sprintf("Xray after 26.11.9 supports multiplex only on VLESS and VMess; mux was removed on this node for: %s", strings.Join(unsupportedMuxTags, ", ")))
+	}
+	if len(droppedMasqueTags) > 0 {
+		warnings = append(warnings, fmt.Sprintf("MASQUE requires Xray 26.10.17+; these inbounds were left out of this node's runtime config: %s", strings.Join(droppedMasqueTags, ", ")))
+	}
 	if skippedLocalOSRules > 0 {
 		warnings = append(warnings, fmt.Sprintf("Routing localOS requires Xray 26.9.8+; skipped %d incompatible rule(s) on this node", skippedLocalOSRules))
 	}
 	if len(updatedOutboundTags) > 0 {
 		warnings = append(warnings, fmt.Sprintf("Adapted removed outbound keys for Xray 26.9.8+: %s", strings.Join(updatedOutboundTags, ", ")))
+	}
+	if len(cleanedWireGuardKeyTags) > 0 {
+		warnings = append(warnings, fmt.Sprintf("Removed pasted \"PrivateKey =\" / \"PublicKey =\" labels and spaces from the WireGuard keys of: %s", strings.Join(cleanedWireGuardKeyTags, ", ")))
 	}
 	if len(updatedHopTags) > 0 {
 		warnings = append(warnings, fmt.Sprintf("Moved legacy QUIC UDP hopping to the Xray 26.9.9+ udphop mask for: %s", strings.Join(updatedHopTags, ", ")))
@@ -1176,6 +1212,17 @@ func isXrayPublicDestination(value string) bool {
 	return strings.TrimSpace(value) != "" && !isXrayPrivateDestination(value)
 }
 
+// Xray's outbound TLS check uses IP address properties, not the broader
+// special-use address list used by the configuration diagnostics.
+func AllowsPlaintextDestination(value string) bool {
+	host := strings.TrimSpace(value)
+	if address, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
+		address = address.Unmap()
+		return address.IsPrivate() || address.IsLoopback() || address.IsLinkLocalUnicast()
+	}
+	return host != "" && isXrayPrivateDestination(host)
+}
+
 func isXrayPrivateDestination(value string) bool {
 	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(value), "."))
 	if host == "" {
@@ -1199,6 +1246,37 @@ func isXrayPrivateDestination(value string) bool {
 		}
 	}
 	return false
+}
+
+func normalizeFallbackALPN(inbound map[string]any) {
+	settings := mapValue(inbound["settings"])
+	fallbacks, _ := settings["fallbacks"].([]any)
+	if len(fallbacks) == 0 {
+		return
+	}
+	result := make([]any, 0, len(fallbacks))
+	for _, item := range fallbacks {
+		fallback, _ := item.(map[string]any)
+		values, isList := fallback["alpn"].([]any)
+		if !isList {
+			result = append(result, item)
+			continue
+		}
+		if len(values) == 0 {
+			delete(fallback, "alpn")
+			result = append(result, fallback)
+			continue
+		}
+		for _, value := range values {
+			expanded := make(map[string]any, len(fallback))
+			for key, field := range fallback {
+				expanded[key] = field
+			}
+			expanded["alpn"] = jsonvalue.String(value)
+			result = append(result, expanded)
+		}
+	}
+	settings["fallbacks"] = result
 }
 
 func normalizeStreamForXrayVersion(stream map[string]any, useMethod, useSessionIDFields, knownVersion bool) {
@@ -1602,12 +1680,8 @@ func validateExecutableInbound(inbound map[string]any) error {
 	if _, ok := inbound["port"]; !ok {
 		return fmt.Errorf("invalid inbound %q: port is required", tag)
 	}
-	port, err := parseConfigPort(inbound["port"])
-	if err != nil {
+	if _, err := ParseConfigPortList(inbound["port"]); err != nil {
 		return fmt.Errorf("invalid inbound %q: %w", tag, err)
-	}
-	if port < 1 || port > 65535 {
-		return fmt.Errorf("invalid inbound %q: port must be between 1 and 65535", tag)
 	}
 	if protocol == "vless" {
 		settings := mapValue(inbound["settings"])
@@ -1658,6 +1732,12 @@ func validateExecutableInbound(inbound map[string]any) error {
 	if protocol == "hysteria" && network != "hysteria" {
 		return fmt.Errorf("invalid inbound %q: hysteria protocol requires hysteria stream network", tag)
 	}
+	if err := validateMasqueInbound(tag, protocol, network, mapValue(inbound["settings"])); err != nil {
+		return err
+	}
+	if err := validateXDriveInbound(tag, protocol, mapValue(inbound["settings"]), stream); err != nil {
+		return err
+	}
 	networkSettings := mapValue(stream[NetworkSettingsKey(network)])
 	if err := validateNetworkSettings(tag, network, networkSettings); err != nil {
 		return err
@@ -1666,7 +1746,7 @@ func validateExecutableInbound(inbound map[string]any) error {
 	security := strings.ToLower(strings.TrimSpace(jsonvalue.String(stream["security"])))
 	switch security {
 	case "", "none":
-		if protocol == "hysteria" {
+		if protocol == "hysteria" || protocol == MasqueProtocol {
 			return fmt.Errorf("invalid inbound %q: %s protocol requires TLS security", tag, strings.ToUpper(protocol))
 		}
 		return nil
@@ -2141,6 +2221,40 @@ func parseConfigPort(value any) (int, error) {
 	}
 }
 
+// ParseConfigPortList validates a single port or a comma-separated list and
+// preserves the configured order.
+func ParseConfigPortList(value any) ([]int, error) {
+	text, isText := value.(string)
+	if !isText {
+		port, err := parseConfigPort(value)
+		if err != nil {
+			return nil, err
+		}
+		if port < 1 || port > 65535 {
+			return nil, fmt.Errorf("port must be between 1 and 65535")
+		}
+		return []int{port}, nil
+	}
+	parts := strings.Split(text, ",")
+	ports := make([]int, 0, len(parts))
+	seen := make(map[int]struct{}, len(parts))
+	for _, part := range parts {
+		port, err := parseConfigPort(strings.TrimSpace(part))
+		if err != nil {
+			return nil, err
+		}
+		if port < 1 || port > 65535 {
+			return nil, fmt.Errorf("port must be between 1 and 65535")
+		}
+		if _, duplicate := seen[port]; duplicate {
+			return nil, fmt.Errorf("port %d is listed more than once", port)
+		}
+		seen[port] = struct{}{}
+		ports = append(ports, port)
+	}
+	return ports, nil
+}
+
 func (c *Config) migrateDeprecated() {
 	for _, inbound := range listOfMaps(c.raw["inbounds"]) {
 		migrateStreamSettings(mapValue(inbound["streamSettings"]), c.useVerifyPeerCertByName())
@@ -2193,7 +2307,8 @@ func (c *Config) resolveInbound(inbound map[string]any) (ResolvedInbound, error)
 		resolved["port"] = inbound["port"]
 	}
 	if protocol == "vless" {
-		if encryption := jsonvalue.FirstNonEmpty(settings["encryption"]); encryption != "" {
+		resolved["encrypted"] = VLESSEncrypted(settings)
+		if encryption := VLESSClientEncryption(settings); encryption != "" {
 			resolved["encryption"] = encryption
 		}
 		if flow, configured := settings["flow"]; configured {
@@ -2224,8 +2339,7 @@ func (c *Config) resolveInbound(inbound map[string]any) (ResolvedInbound, error)
 	if len(stream) == 0 {
 		return resolved, nil
 	}
-	network := streamNetwork(stream)
-	networkSettings := mapValue(stream[NetworkSettingsKey(network)])
+	network, networkSettings := HostTransport(stream)
 	security := strings.ToLower(jsonvalue.String(stream["security"]))
 	securitySettings := mapValue(stream[security+"Settings"])
 	securityMeta := mapValue(securitySettings["settings"])
@@ -2235,6 +2349,7 @@ func (c *Config) resolveInbound(inbound map[string]any) (ResolvedInbound, error)
 	switch security {
 	case "tls":
 		resolved["tls"] = "tls"
+		resolved["echDNS"] = strings.Contains(jsonvalue.FirstNonEmpty(securityMeta["echConfigList"], securitySettings["echConfigList"]), "://")
 		if fp := jsonvalue.FirstNonEmpty(securityMeta["fingerprint"], securitySettings["fingerprint"]); fp != "" {
 			resolved["fp"] = fp
 		}
@@ -2256,7 +2371,7 @@ func (c *Config) resolveInbound(inbound map[string]any) (ResolvedInbound, error)
 			sni = jsonvalue.NonEmptyStrings(jsonvalue.FirstNonEmpty(securityMeta["serverName"], securitySettings["serverName"], securityMeta["sni"], securitySettings["sni"]))
 		}
 		resolved["sni"] = sni
-		pbk := jsonvalue.FirstNonEmpty(securityMeta["publicKey"], securitySettings["publicKey"], securityMeta["public_key"], securitySettings["public_key"])
+		pbk := jsonvalue.FirstNonEmpty(securityMeta["password"], securityMeta["publicKey"], securitySettings["password"], securitySettings["publicKey"], securityMeta["public_key"], securitySettings["public_key"])
 		if pbk == "" {
 			privateKey := jsonvalue.FirstNonEmpty(securitySettings["privateKey"], securityMeta["privateKey"])
 			if privateKey == "" {
@@ -2269,16 +2384,7 @@ func (c *Config) resolveInbound(inbound map[string]any) (ResolvedInbound, error)
 			pbk = derived
 		}
 		resolved["pbk"] = pbk
-		sids := stringList(securitySettings["shortIds"])
-		if len(sids) == 0 {
-			sids = stringList(securitySettings["shortId"])
-		}
-		if len(sids) == 0 {
-			sids = stringList(securityMeta["shortIds"])
-		}
-		if len(sids) == 0 {
-			sids = stringList(securityMeta["shortId"])
-		}
+		sids := RealityShortIDs(securitySettings)
 		resolved["sids"] = sids
 		if len(sids) > 0 {
 			resolved["sid"] = sids[0]
@@ -2401,7 +2507,7 @@ func migrateStreamSettings(stream map[string]any, useVerifyPeerCertByName bool) 
 		header := mapValue(tcp["header"])
 		request := mapValue(header["request"])
 		headers := mapValue(request["headers"])
-		if host := jsonvalue.String(headers["Host"]); host != "" {
+		if host, ok := headers["Host"].(string); ok && host != "" {
 			headers["Host"] = []any{host}
 			request["headers"] = headers
 			header["request"] = request
@@ -2503,6 +2609,7 @@ func applyNetworkSettings(resolved ResolvedInbound, network string, settings map
 			return errors.New("for path and host must be list, not str")
 		}
 		resolved["path"] = firstStringList(pathRaw)
+		resolved["paths"] = stringList(pathRaw)
 		resolved["host"] = stringList(hostRaw)
 	case "ws":
 		pathRaw := settings["path"]
@@ -2532,6 +2639,7 @@ func applyNetworkSettings(resolved ResolvedInbound, network string, settings map
 		resolved["path"] = jsonvalue.String(settings["path"])
 		resolved["host"] = stringList(settings["host"])
 	case "splithttp", "xhttp":
+		resolved["downloadSettings"] = len(mapValue(settings["downloadSettings"])) != 0
 		resolved["path"] = jsonvalue.String(settings["path"])
 		resolved["host"] = stringList(settings["host"])
 		for _, key := range []string{
@@ -2545,7 +2653,12 @@ func applyNetworkSettings(resolved ResolvedInbound, network string, settings map
 		}
 		jsonvalue.CopyOptional(resolved, "sessionIDPlacement", settings, "sessionPlacement")
 		jsonvalue.CopyOptional(resolved, "sessionIDKey", settings, "sessionKey")
+	case "masque":
+		resolved["path"] = jsonvalue.String(settings["path"])
+		resolved["host"] = stringList(settings["host"])
+		copyOptional(resolved, "xmux", settings)
 	case "kcp":
+		copyOptional(resolved, "mtu", settings)
 		header := mapValue(settings["header"])
 		resolved["header_type"] = jsonvalue.String(header["type"])
 		resolved["path"] = jsonvalue.String(settings["seed"])

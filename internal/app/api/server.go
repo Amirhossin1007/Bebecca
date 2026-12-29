@@ -8,15 +8,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	adminapp "github.com/rebeccapanel/rebecca/internal/app/admin"
 	backupapp "github.com/rebeccapanel/rebecca/internal/app/backup"
 	certificateapp "github.com/rebeccapanel/rebecca/internal/app/certificates"
 	externalapps "github.com/rebeccapanel/rebecca/internal/app/externalapps"
+	"github.com/rebeccapanel/rebecca/internal/app/labels"
 	"github.com/rebeccapanel/rebecca/internal/app/logging"
 	"github.com/rebeccapanel/rebecca/internal/app/migrations"
 	nodeapp "github.com/rebeccapanel/rebecca/internal/app/node"
@@ -42,10 +45,12 @@ type Server struct {
 	adminAuth            adminapp.Authenticator
 	nodeController       nodecontroller.Controller
 	nodeMutations        nodeapp.Repository
+	nodeProxyPasswords   *nodeapp.ProxyPasswords
 	systemService        *systemapp.Service
 	maintenance          *systemapp.MaintenanceService
 	usageService         usage.Service
 	userService          userapp.Service
+	labels               labels.Store
 	warpService          warpapp.Service
 	nordService          nordvpnapp.Service
 	outboundSubs         outboundsubapp.Service
@@ -62,18 +67,29 @@ type Server struct {
 	externalApps         *externalapps.Manager
 	sponsors             *sponsorManager
 	backgroundOnce       sync.Once
-	nodeOperationsKick   chan struct{}
-	userOpsKickMu        sync.Mutex
-	userOpsKicking       bool
-	userOpsKickUserIDs   map[int64]struct{}
+	nodeCoordinator      *nodecontroller.Coordinator
+	nodesBulkMu          sync.Mutex
 	liveUserSpeedsMu     sync.RWMutex
-	liveUserSpeeds       map[string]liveUserSpeed
+	liveUserSpeeds       map[int64]liveUserSpeed
 	liveUserSpeedTotals  map[liveUserSpeedScope]liveUserSpeedTotal
 	liveUserGlobalSpeed  liveUserSpeedTotal
 	sessionAdmissionMu   sync.Mutex
 	loginLimiter         loginRateLimiter
+	subPushEnabled       atomic.Bool
+	subPushLimiter       subPushRateLimiter
+	subPushEvalRunning   atomic.Bool
+	vapidPublicMu        sync.RWMutex
+	vapidPublicKey       string
+	pushHostMu           sync.RWMutex
+	cachedPushHost       string
+	pushClient           *http.Client
 	operators            *operatorResolver
 	recentActionsEnabled bool
+
+	nodeControlMu             sync.RWMutex
+	nodeControlRestorePending bool
+	nodeControlProblem        nodeControlProblem
+	nodeControlCertificate    *nodeControlCertificateInfo
 }
 
 func New(cfg Config) (*Server, error) {
@@ -89,9 +105,16 @@ func New(cfg Config) (*Server, error) {
 	if err := checkDatabaseIntegrity(migrationCtx, pool.DB); err != nil {
 		return nil, fmt.Errorf("database integrity check: %w", err)
 	}
+	cfg.NodeControlKeyFile = firstNonEmpty(cfg.NodeControlKeyFile, filepath.Join(firstNonEmpty(cfg.CertificateBase, "/var/lib/rebecca"), "node-control.key"))
+	cfg.NodeProxyKeyFile = firstNonEmpty(cfg.NodeProxyKeyFile, filepath.Join(firstNonEmpty(cfg.CertificateBase, "/var/lib/rebecca"), "node-proxy.key"))
+	proxyPasswords, err := nodeapp.LoadProxyPasswords(migrationCtx, pool.DB, cfg.NodeProxyKeyFile)
+	if err != nil {
+		_ = pool.DB.Close()
+		return nil, fmt.Errorf("prepare forward-proxy credentials: %w", err)
+	}
 	adminRepo := adminapp.NewRepository(pool.DB, pool.Dialect)
-	nodeRepo := nodecontroller.NewRepository(pool.DB, pool.Dialect, cfg.CertificateBase)
-	nodeMutationRepo := nodeapp.NewRepository(pool.DB, pool.Dialect)
+	nodeRepo := nodecontroller.NewRepository(pool.DB, pool.Dialect, cfg.CertificateBase).WithProxyPasswords(proxyPasswords)
+	nodeMutationRepo := nodeapp.NewRepository(pool.DB, pool.Dialect).WithProxyPasswords(proxyPasswords)
 	usageRepo := usage.NewRepository(pool.DB, pool.Dialect)
 	userRepo := userapp.NewRepository(pool.DB, pool.Dialect)
 	warpRepo := warpapp.NewRepository(pool.DB, pool.Dialect)
@@ -121,24 +144,26 @@ func New(cfg Config) (*Server, error) {
 	}
 	outboundSubs := outboundsubapp.NewService(pool.DB, pool.Dialect)
 	server := &Server{
-		cfg:            cfg,
-		db:             pool.DB,
-		dialect:        pool.Dialect,
-		adminRepo:      adminRepo,
-		adminAuth:      adminapp.NewAuthenticator(adminRepo),
-		nodeController: nodecontroller.NewController(nodeRepo),
-		nodeMutations:  nodeMutationRepo,
-		systemService:  systemapp.NewService(pool.DB, pool.Dialect, systemapp.DefaultVersion),
-		maintenance:    systemapp.NewMaintenanceService(),
-		usageService:   usage.NewService(usageRepo),
-		userService:    userapp.NewServiceWithTemplates(userRepo, settingsRepo),
-		warpService:    warpapp.NewService(warpRepo, warpapp.NewClient("")),
-		nordService:    nordvpnapp.NewService(nordRepo, nordvpnapp.NewClient("")),
-		outboundSubs:   outboundSubs,
-		operators:      newOperatorResolver(),
-		settingsRepo:   settingsRepo,
-		telegramRepo:   telegramRepo,
-		telegramSender: telegramSender,
+		cfg:                cfg,
+		nodeProxyPasswords: proxyPasswords,
+		db:                 pool.DB,
+		dialect:            pool.Dialect,
+		adminRepo:          adminRepo,
+		adminAuth:          adminapp.NewAuthenticator(adminRepo),
+		nodeController:     nodecontroller.NewController(nodeRepo),
+		nodeMutations:      nodeMutationRepo,
+		systemService:      systemapp.NewService(pool.DB, pool.Dialect, systemapp.DefaultVersion),
+		maintenance:        systemapp.NewMaintenanceService(),
+		usageService:       usage.NewService(usageRepo),
+		userService:        userapp.NewServiceWithTemplates(userRepo, settingsRepo),
+		labels:             labels.NewStore(pool.DB, pool.Dialect),
+		warpService:        warpapp.NewService(warpRepo, warpapp.NewClient("")),
+		nordService:        nordvpnapp.NewService(nordRepo, nordvpnapp.NewClient("")),
+		outboundSubs:       outboundSubs,
+		operators:          newOperatorResolver(),
+		settingsRepo:       settingsRepo,
+		telegramRepo:       telegramRepo,
+		telegramSender:     telegramSender,
 		telegramReports: telegramapp.NewReporter(
 			telegramRepo,
 			telegramSender,
@@ -155,15 +180,30 @@ func New(cfg Config) (*Server, error) {
 			MySQLRootPassword: cfg.MySQLRootPassword,
 		}, certificateManager),
 		sponsors:             newSponsorManager(cfg.SponsorManifestURL, cfg.SponsorCacheDir, nil),
-		nodeOperationsKick:   make(chan struct{}, 1),
 		recentActionsEnabled: true,
 	}
+	server.nodeController, err = nodecontroller.ConfigureControlTransport(server.nodeController, cfg.ControlTransport)
+	if err != nil {
+		server.nodeControlProblem = controlProblem(err)
+		logging.Warnf(logging.ComponentNode, "environment node-to-master configuration: %s", server.nodeControlProblem)
+	}
+	certificateManager.SetControlCertificateGuard(server.guardControlCertificate)
+	server.startupNodeControl(migrationCtx)
+	server.nodeCoordinator = nodecontroller.NewCoordinator(server.nodeController)
+	validateCompositeHosts := func(ctx context.Context, tx *sql.Tx) error {
+		return userapp.ValidateCompositeHostsTx(ctx, tx, nil)
+	}
 	server.configRepo = xrayconfig.NewRepository(pool.DB, pool.Dialect, xrayconfig.Options{
-		MutationRecorder: server.recordXrayMutationTx,
-		RollbackMarker:   server.markRecentActionUndoneTx,
+		MutationRecorder:       server.recordXrayMutationTx,
+		RollbackMarker:         server.markRecentActionUndoneTx,
+		ValidateCompositeHosts: validateCompositeHosts,
 	})
-	server.nodeMutations = nodeMutationRepo.WithRecentActionRecorder(server.recordRecentActionEventTx)
+	server.nodeMutations = nodeMutationRepo.WithRecentActionRecorder(server.recordRecentActionEventTx).
+		WithCompositeHostValidator(validateCompositeHosts)
 	certificateManager.SetNodeIssuer(server.issueNodeCertificate)
+	if subSettings, err := settingsRepo.SubscriptionSettings(migrationCtx); err == nil {
+		server.applySubscriptionSettings(subSettings)
+	}
 	return server, nil
 }
 
@@ -176,6 +216,10 @@ func applyRuntimeSettingsToConfig(cfg *Config, settings settingsapp.RuntimeSetti
 
 func (s *Server) applyRuntimeSettings(settings settingsapp.RuntimeSettings) {
 	applyRuntimeSettingsToConfig(&s.cfg, settings)
+}
+
+func (s *Server) applySubscriptionSettings(settings settingsapp.SubscriptionSettings) {
+	s.subPushEnabled.Store(settings.SubscriptionWebPushEnabled)
 }
 
 func (s *Server) RuntimeSettings(ctx context.Context) (settingsapp.RuntimeSettings, error) {
@@ -194,14 +238,17 @@ func (s *Server) StartBackground(ctx context.Context) {
 		} else if cleared > 0 {
 			logging.Infof(logging.ComponentNode, "startup operation queue replaced with full sync cleared=%d", cleared)
 		}
-		go s.runNodeOperationsWorker(ctx)
-		go s.runRuntimeUserOperationsWorker(ctx)
+		go s.nodeController.RunControlTransport(ctx)
+		go s.runNodeControlRefresh(ctx)
+		go s.runNodeCoordinator(ctx)
+		go s.externalApps.RepairTelegramBots(ctx)
 		go s.runNodeRecoveryWorker(ctx)
 		go s.runNodeUsageCollector(ctx)
 		go s.runNodeUsageFlushWorker(ctx)
 		go s.runNodeUserUsageCompactionWorker(ctx)
 		go s.runAdminLifecycleWorker(ctx)
 		go s.runNotificationWorker(ctx)
+		go s.runSubscriptionPushWorker(ctx)
 		s.runUserLifecycleWorkers(ctx)
 		go s.runTelegramBackupScheduler(ctx)
 		go s.runCertificateRenewalWorker(ctx)
@@ -317,33 +364,107 @@ func (s *Server) handleNodesServiceUpdate(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) updateNodeServices(targets []nodeServiceUpdateTarget) {
-	workers := 4
-	if len(targets) < workers {
-		workers = len(targets)
+	s.nodesBulkMu.Lock()
+	defer s.nodesBulkMu.Unlock()
+	for index, target := range targets {
+		if index > 0 {
+			time.Sleep(nodesBulkDefaultGap)
+		}
+		s.runNodeServiceUpdate(target)
 	}
-	jobs := make(chan nodeServiceUpdateTarget)
-	var group sync.WaitGroup
-	for range workers {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			for target := range jobs {
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-				_, err := s.nodeController.UpdateService(ctx, nodecontroller.Request{
-					NodeID: target.ID, Channel: target.Channel, Version: target.Version,
-				})
-				cancel()
-				if err != nil {
-					logging.Warnf(logging.ComponentNode, "update service on node %d: %v", target.ID, err)
-				}
+}
+
+var (
+	nodeUpdateAttempts     = 3
+	nodeUpdateConfirmWait  = 4 * time.Minute
+	nodeUpdatePollInterval = 10 * time.Second
+	nodeUpdateRetryGap     = 20 * time.Second
+)
+
+func (s *Server) runNodeServiceUpdate(target nodeServiceUpdateTarget) {
+	before := s.nodeServiceVersion(target.ID)
+	err := s.sendNodeServiceUpdate(target)
+	go s.confirmNodeServiceUpdate(target, before, err)
+}
+
+func (s *Server) sendNodeServiceUpdate(target nodeServiceUpdateTarget) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	_, err := s.nodeController.UpdateService(ctx, nodecontroller.Request{
+		NodeID: target.ID, Channel: target.Channel, Version: target.Version,
+	})
+	return err
+}
+
+func (s *Server) confirmNodeServiceUpdate(target nodeServiceUpdateTarget, before string, firstErr error) {
+	err := firstErr
+	for attempt := 1; attempt <= nodeUpdateAttempts; attempt++ {
+		if attempt > 1 {
+			time.Sleep(nodeUpdateRetryGap)
+			err = s.sendNodeServiceUpdate(target)
+		}
+		if err == nil {
+			version, confirmed := s.waitForNodeServiceUpdate(target, before)
+			if confirmed {
+				logging.Infof(logging.ComponentNode, "node %d service updated to %s on attempt %d", target.ID, firstNonEmpty(version, "the requested build"), attempt)
+				return
 			}
-		}()
+			err = fmt.Errorf("node still reports version %q after the update", version)
+		}
+		logging.Warnf(logging.ComponentNode, "update service on node %d attempt %d/%d: %v", target.ID, attempt, nodeUpdateAttempts, err)
 	}
-	for _, target := range targets {
-		jobs <- target
+	logging.Warnf(logging.ComponentNode, "update service on node %d gave up after %d attempts: %v", target.ID, nodeUpdateAttempts, err)
+}
+
+func (s *Server) nodeServiceVersion(nodeID int64) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	result, err := s.nodeController.Health(ctx, nodecontroller.Request{NodeID: nodeID})
+	if err != nil {
+		return ""
 	}
-	close(jobs)
-	group.Wait()
+	return strings.TrimSpace(result.NodeServiceVersion)
+}
+
+func normalizeNodeVersion(value string) string {
+	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value)), "v")
+}
+
+func concreteNodeVersion(version string) bool {
+	switch normalizeNodeVersion(version) {
+	case "", "latest", "dev", "current", "auto":
+		return false
+	}
+	return true
+}
+
+func (s *Server) waitForNodeServiceUpdate(target nodeServiceUpdateTarget, before string) (string, bool) {
+	deadline := time.Now().Add(nodeUpdateConfirmWait)
+	wanted := normalizeNodeVersion(target.Version)
+	last := ""
+	reachedAfterUpdate := false
+	for time.Now().Before(deadline) {
+		time.Sleep(nodeUpdatePollInterval)
+		current := s.nodeServiceVersion(target.ID)
+		if current == "" {
+			continue
+		}
+		last = current
+		reachedAfterUpdate = true
+		if concreteNodeVersion(target.Version) {
+			if normalizeNodeVersion(current) == wanted {
+				return current, true
+			}
+			continue
+		}
+		if normalizeNodeVersion(current) != normalizeNodeVersion(before) {
+			return current, true
+		}
+	}
+	if !concreteNodeVersion(target.Version) && reachedAfterUpdate {
+		return last, true
+	}
+	return last, false
 }
 
 func (s *Server) handleNodesUsage(w http.ResponseWriter, r *http.Request) {
@@ -416,6 +537,16 @@ func (s *Server) handleNodePath(w http.ResponseWriter, r *http.Request) {
 		default:
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		}
+	case "transport":
+		s.handleNodeTransport(w, r, id)
+	case "transport/diagnostics":
+		s.handleNodeConnectionDiagnostics(w, r, id)
+	case "transport/install-token":
+		s.handleInstallIssue(w, r, id)
+	case "transport/bootstrap":
+		s.handleNodeTransportBootstrap(w, r, id)
+	case "transport/identity":
+		s.handleRevokeNodeTransportIdentity(w, r, id)
 	case "reconnect":
 		if r.Method != http.MethodPost {
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -606,6 +737,7 @@ func (s *Server) handleNodeUsageDaily(w http.ResponseWriter, r *http.Request, no
 func (s *Server) handleNodeRuntimeUpdate(w http.ResponseWriter, r *http.Request, nodeID int64) {
 	var payload struct {
 		Version string `json:"version"`
+		Wait    bool   `json:"wait"`
 	}
 	if err := decodeOptionalJSON(r, &payload); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -616,6 +748,21 @@ func (s *Server) handleNodeRuntimeUpdate(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	version := strings.TrimSpace(payload.Version)
+	if payload.Wait {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+		defer cancel()
+		result, err := s.nodeController.UpdateRuntime(ctx, nodecontroller.Request{
+			NodeID:  nodeID,
+			Version: version,
+		})
+		if err != nil {
+			writeControllerError(w, err)
+			return
+		}
+		s.recordNodeRuntimeAction(r.Context(), nodeID, "node.runtime_update", "Updated node core")
+		writeJSON(w, http.StatusOK, flattenRuntimeResult(result))
+		return
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 		defer cancel()
@@ -683,19 +830,20 @@ func (s *Server) handleNodeServiceUpdate(w http.ResponseWriter, r *http.Request,
 		writeMaintenanceError(w, err)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
-	defer cancel()
-	result, err := s.nodeController.UpdateService(ctx, nodecontroller.Request{
-		NodeID:  nodeID,
-		Channel: payload.Channel,
-		Version: version,
-	})
-	if err != nil {
+	if _, err := s.nodeName(r.Context(), nodeID); err != nil {
 		writeControllerError(w, err)
 		return
 	}
 	s.recordNodeRuntimeAction(r.Context(), nodeID, "node.service_update", "Updated node service")
-	writeJSON(w, http.StatusOK, flattenRuntimeResult(result))
+	go func() {
+		s.nodesBulkMu.Lock()
+		defer s.nodesBulkMu.Unlock()
+		s.runNodeServiceUpdate(nodeServiceUpdateTarget{ID: nodeID, Channel: payload.Channel, Version: version})
+	}()
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"status": "accepted",
+		"detail": "Node service update started.",
+	})
 }
 
 func (s *Server) handleNodeHostReboot(w http.ResponseWriter, r *http.Request, nodeID int64) {

@@ -1,6 +1,8 @@
 package user
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"net/url"
@@ -8,11 +10,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rebeccapanel/rebecca/internal/app/jsonvalue"
 	"github.com/rebeccapanel/rebecca/internal/app/outboundsub"
+	settingsapp "github.com/rebeccapanel/rebecca/internal/app/settings"
 )
 
 func readTestTemplateFile(t *testing.T, relativePath string) string {
@@ -156,18 +161,8 @@ func TestShadowsocksTLSUsesClientNativeLinkWithoutLossyConversion(t *testing.T) 
 	if masks := listOfMaps(mapValue(stream["finalmask"])["tcp"]); len(masks) != 1 || jsonvalue.String(masks[0]["type"]) != "fragment" {
 		t.Fatalf("Xray JSON lost Shadowsocks FinalMask: %#v", stream)
 	}
-	if binary := strings.TrimSpace(os.Getenv("REBECCA_XRAY_TEST_BINARY")); binary != "" {
-		config, err := json.Marshal(configs[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(t.TempDir(), "config.json")
-		if err := os.WriteFile(path, config, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if output, err := exec.Command(binary, "run", "-test", "-config", path).CombinedOutput(); err != nil {
-			t.Fatalf("official Xray rejected Shadowsocks TLS: %v\n%s", err, output)
-		}
+	if binary := strings.TrimSpace(os.Getenv("REBECCA_XRAY_CURRENT_TEST_BINARY")); binary != "" {
+		assertOfficialXraySubscription(t, binary, body)
 	}
 	if _, err := renderClashLikeYAML("alice", []string{link}, true); err == nil {
 		t.Fatal("Mihomo conversion must reject native Shadowsocks TLS instead of silently emitting plain SS")
@@ -178,7 +173,7 @@ func TestShadowsocksTLSUsesClientNativeLinkWithoutLossyConversion(t *testing.T) 
 }
 
 func TestShadowsocksWebSocketHeartbeatSurvivesXrayJSON(t *testing.T) {
-	link, err := buildShareLink("ss", "ss.example.com", ResolvedInbound{
+	link, err := buildShareLink(targetOrdinary, "ss", "ss.example.com", ResolvedInbound{
 		"protocol": "shadowsocks", "port": 443, "network": "ws", "tls": "tls",
 		"sni": "ss.example.com", "path": "/ss", "heartbeatPeriod": 30,
 	}, map[string]any{"method": "aes-256-gcm", "password": "secret"})
@@ -1630,7 +1625,7 @@ func TestMKCPAndFinalMaskRoundTripThroughRawAndXrayJSON(t *testing.T) {
 		}
 	}
 
-	hysteria, err := hysteriaShareLink("hy", "example.com", ResolvedInbound{"port": 443, "finalmask": finalMask}, map[string]any{"auth": "secret"})
+	hysteria, err := hysteriaShareLink(targetOrdinary, "hy", "example.com", ResolvedInbound{"port": 443, "finalmask": finalMask}, map[string]any{"auth": "secret"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1717,7 +1712,7 @@ func TestHysteria2OptionalAuthAndECHAcrossStructuredFormats(t *testing.T) {
 }
 
 func TestHysteria2UserPasswordAuthRoundTripsEveryOutput(t *testing.T) {
-	generated, err := hysteriaShareLink("auth ✓", "example.com", ResolvedInbound{"port": 443}, map[string]any{"auth": "alice:sec+ret"})
+	generated, err := hysteriaShareLink(targetOrdinary, "auth ✓", "example.com", ResolvedInbound{"port": 443}, map[string]any{"auth": "alice:sec+ret"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1983,14 +1978,14 @@ func TestGenericXrayJSONCurrentDialectAcceptedByOfficialXray(t *testing.T) {
 		t.Skip("set REBECCA_XRAY_CURRENT_TEST_BINARY to the official current Xray binary")
 	}
 	fm := url.QueryEscape(`{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","lengths":["3-5"],"delays":["10-20"],"maxSplit":"3"}}]}`)
-	kcp := "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=kcp&security=none&encryption=none&seed=seed-value&headerType=dns&host=dns.example&mtu=1350&tti=20&fm=" + fm
+	kcp := "vless://11111111-1111-4111-8111-111111111111@127.0.0.1:443?type=kcp&security=none&encryption=none&seed=seed-value&headerType=dns&host=dns.example&mtu=1350&tti=20&fm=" + fm
 	extra, err := json.Marshal(map[string]any{
 		"sessionIDPlacement": "query", "sessionIDKey": "sid", "sessionIDTable": "Base62", "sessionIDLength": "16-32",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	xhttp := "vless://22222222-2222-4222-8222-222222222222@example.com:443?type=xhttp&security=none&encryption=none&path=%2Fx&mode=packet-up&extra=" + url.QueryEscape(string(extra))
+	xhttp := "vless://22222222-2222-4222-8222-222222222222@127.0.0.1:443?type=xhttp&security=none&encryption=none&path=%2Fx&mode=packet-up&extra=" + url.QueryEscape(string(extra))
 	body, err := renderXrayJSONSubscription([]string{kcp, xhttp}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -2204,7 +2199,7 @@ func TestSubscriptionPageTemplateIncludesLinks(t *testing.T) {
 		Status:                 "active",
 		UsedTraffic:            1024 * 1024,
 		DataLimitResetStrategy: "no_reset",
-	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "token")
+	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "", "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2221,7 +2216,7 @@ func TestSubscriptionPageTemplateIncludesOnHoldLinks(t *testing.T) {
 		Status:                 "on_hold",
 		UsedTraffic:            1024,
 		DataLimitResetStrategy: "no_reset",
-	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "token")
+	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "", "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2230,7 +2225,7 @@ func TestSubscriptionPageTemplateIncludesOnHoldLinks(t *testing.T) {
 	}
 }
 
-func TestBundledSubscriptionPageTemplateRendersPanelStyleContext(t *testing.T) {
+func TestBundledSubscriptionPageTemplateRendersPanelContext(t *testing.T) {
 	template := readTestTemplateFile(t, filepath.Join("templates", "subscription", "index.html"))
 	onlineAt := "2026-07-01 10:20:30"
 	serviceName := "Premium Plan"
@@ -2251,20 +2246,7 @@ func TestBundledSubscriptionPageTemplateRendersPanelStyleContext(t *testing.T) {
 	}, []string{
 		"vless://id@example.com:443?security=tls&type=ws#Alpha",
 		"ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpwYXNz@example.net:8388#Beta",
-	}, "/sub/token/usage", "https://support.example", "token", map[string]any{
-		"wireguard": map[string]any{
-			"profiles": []WGProfile{{
-				HostTag:     "wg-edge",
-				Remark:      "WG Edge",
-				Filename:    "alice-wg-edge.conf",
-				DownloadURL: "/sub/token/wg/wg-edge.conf",
-				Link:        "wireguard://key@wg.example.com:51820?address=10.70.0.2%2F32&publickey=pub&reserved=0%2C0%2C0#WG",
-				Body:        "[Interface]\nPrivateKey = key\n",
-			}},
-		},
-		"ikev2":      []RemoteAccessInfo{{HostName: "IKE Edge", Server: "ike.example.com", Port: 500, Username: "alice", Password: "ike-password"}},
-		"anyconnect": []RemoteAccessInfo{{HostName: "Cisco Edge", Server: "cisco.example.com", Port: 443, Username: "alice", Password: "cisco-password"}},
-	})
+	}, "/sub/token/usage", "https://support.example", "Netiva", "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2273,35 +2255,29 @@ func TestBundledSubscriptionPageTemplateRendersPanelStyleContext(t *testing.T) {
 		`data-created-at="2026-06-30 09:10:11"`,
 		`data-online-at="2026-07-01 10:20:30"`,
 		`data-service-name="Premium Plan"`,
-		`href="https://support.example"`,
-		`id="langMenu"`,
-		`data-lang-choice="zh"`,
-		`id="appDownloadList"`,
-		`data-fallback-platform="android"`,
-		`class="rb-app-icon"`,
-		`https://raw.githubusercontent.com/2dust/v2rayNG/master/V2rayNG/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`,
-		`appDownloadsTitle: 'Download apps'`,
-		`name: 'v2rayNG'`,
-		`var rawLinks = ['vless://id@example.com:443?security=tls&type=ws#Alpha', 'ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpwYXNz@example.net:8388#Beta'];`,
-		`id="wgProtocolPanel"`,
-		`id="wg-config-wg-edge"`,
-		`href="/sub/token/wg/wg-edge.conf"`,
-		`data-copy-target="wg-config-wg-edge"`,
-		`id="remoteAccessProtocolPanel"`,
-		`ike.example.com:500`,
-		`cisco.example.com:443`,
-		`ike-password`,
-		`cisco-password`,
+		`data-profile-title="Netiva"`,
+		`data-support-url="https://support.example"`,
+		`data-subscription-url="/sub/token"`,
+		`data-usage-url="/sub/token/usage"`,
+		`id="lang-menu"`,
+		`id="apps-list"`,
+		`id="app-modal"`,
+		`id="alerts-modal"`,
+		`id="vpn-tabs"`,
+		`id="vpn-list"`,
+		`"name":"v2rayNG"`,
+		"id=\"aurora-links\">vless://id@example.com:443?security=tls&amp;type=ws#Alpha\n" +
+			"ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpwYXNz@example.net:8388#Beta\n</script>",
 	} {
-		if !strings.Contains(html, expected) {
-			t.Fatalf("expected %q in rendered bundled template:\n%s", expected, html)
+		if !strings.Contains(strings.ReplaceAll(html, "\r\n", "\n"), expected) {
+			t.Errorf("expected %q in rendered bundled template", expected)
 		}
 	}
 }
 
 func TestSubscriptionPageTemplateExposesRemoteAccessPlaceholders(t *testing.T) {
 	template := `{% for item in ikev2 %}{{ item.Server }}:{{ item.Port }} {{ item.Username }} {{ item.Password }}{% endfor %}|{% for item in anyconnect %}{{ item.Server }}:{{ item.Port }} {{ item.Username }} {{ item.Password }}{% endfor %}`
-	html, err := renderSubscriptionPageTemplate(template, UserDetail{Username: "alice", Status: "active"}, nil, "", "", "token", map[string]any{
+	html, err := renderSubscriptionPageTemplate(template, UserDetail{Username: "alice", Status: "active"}, nil, "", "", "", "token", map[string]any{
 		"ikev2":      []RemoteAccessInfo{{Server: "ike.example.com", Port: 500, Username: "alice", Password: "ike-secret"}},
 		"anyconnect": []RemoteAccessInfo{{Server: "cisco.example.com", Port: 443, Username: "alice", Password: "cisco-secret"}},
 	})
@@ -2336,7 +2312,7 @@ never
 		Expire:                 &expire,
 		UsedTraffic:            1024 * 1024,
 		DataLimitResetStrategy: "no_reset",
-	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "token")
+	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "", "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2362,7 +2338,7 @@ func TestSubscriptionPageTemplateAcceptsLegacyInlineRemainingDaysClamp(t *testin
 		Status:                 "active",
 		Expire:                 &expire,
 		DataLimitResetStrategy: "no_reset",
-	}, nil, "/sub/token/usage", "", "token")
+	}, nil, "/sub/token/usage", "", "", "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2380,7 +2356,7 @@ func TestSubscriptionPageTemplateRendersDirectUserLinksForLegacyJavascript(t *te
 	}, []string{
 		"vless://id@example.com:443?security=tls&type=ws#alice",
 		"ss://method:pass@example.net:8388#ss",
-	}, "/sub/token/usage", "", "token")
+	}, "/sub/token/usage", "", "", "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2400,7 +2376,7 @@ func TestSubscriptionPageTemplateIncludesVPNContext(t *testing.T) {
 		Username:               "alice",
 		Status:                 "active",
 		DataLimitResetStrategy: "no_reset",
-	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "token", map[string]any{
+	}, []string{"vless://id@example.com:443#alice"}, "/sub/token/usage", "", "", "token", map[string]any{
 		"openvpn": map[string]any{
 			"downloads": []string{"https://vpn.example/sub/token/ov/edge.ovpn"},
 		},
@@ -2437,17 +2413,131 @@ func TestSubscriptionPageTemplateIncludesVPNContext(t *testing.T) {
 	}
 }
 
-func TestSubscriptionBrowserRequestsRenderHTMLEvenWithWildcardAccept(t *testing.T) {
-	req := SubscriptionRenderRequest{
-		Accept:    "*/*",
-		UserAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+func TestSubscriptionPageTemplateIncludesProfileTitle(t *testing.T) {
+	template := `<div data-title="{{ subscription_profile_title }}" data-alias="{{ profile_title }}" data-brand="{{ brand_name }}" data-user-title="{{ user.subscription_profile_title }}" data-user-alias="{{ user.profile_title }}"></div>`
+	html, err := renderSubscriptionPageTemplate(template, UserDetail{
+		Username: "alice",
+		Status:   "active",
+	}, nil, "/sub/token/usage", "https://t.me/support", "My Netiva Brand", "token")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !wantsSubscriptionHTML(req) {
-		t.Fatal("expected browser subscription request to render HTML")
+
+	for _, expected := range []string{
+		`data-title="My Netiva Brand"`,
+		`data-alias="My Netiva Brand"`,
+		`data-brand="My Netiva Brand"`,
+		`data-user-title="My Netiva Brand"`,
+		`data-user-alias="My Netiva Brand"`,
+	} {
+		if !strings.Contains(html, expected) {
+			t.Fatalf("expected %q in rendered html:\n%s", expected, html)
+		}
 	}
-	req.ClientType = "v2ray"
-	if wantsSubscriptionHTML(req) {
-		t.Fatal("explicit client type must not render HTML")
+
+	// Test when profile title is empty
+	emptyHTML, err := renderSubscriptionPageTemplate(template, UserDetail{
+		Username: "alice",
+		Status:   "active",
+	}, nil, "/sub/token/usage", "", "", "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectedEmpty := `<div data-title="" data-alias="" data-brand="" data-user-title="" data-user-alias=""></div>`
+	if emptyHTML != expectedEmpty {
+		t.Fatalf("expected %q, got %q", expectedEmpty, emptyHTML)
+	}
+}
+
+func TestWantsSubscriptionHTMLUsesAcceptHeader(t *testing.T) {
+	const npvAndroidUA = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Mobile Safari/537.36"
+	const desktopChromeUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36"
+
+	tests := []struct {
+		name string
+		req  SubscriptionRenderRequest
+		want bool
+	}{
+		{
+			name: "browser navigation with text/html accept",
+			req: SubscriptionRenderRequest{
+				Accept:    "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+				UserAgent: desktopChromeUA,
+			},
+			want: true,
+		},
+		{
+			name: "xhtml accept header",
+			req: SubscriptionRenderRequest{
+				Accept:    "application/xhtml+xml",
+				UserAgent: desktopChromeUA,
+			},
+			want: true,
+		},
+		{
+			name: "case insensitive html accept header",
+			req: SubscriptionRenderRequest{
+				Accept:    "TEXT/HTML; charset=utf-8",
+				UserAgent: npvAndroidUA,
+			},
+			want: true,
+		},
+		{
+			name: "html accept header with empty user agent",
+			req: SubscriptionRenderRequest{
+				Accept: "text/html",
+			},
+			want: true,
+		},
+		{
+			name: "explicit client type overrides html accept",
+			req: SubscriptionRenderRequest{
+				Accept:     "text/html,application/xhtml+xml",
+				UserAgent:  desktopChromeUA,
+				ClientType: "v2ray",
+			},
+			want: false,
+		},
+		{
+			name: "android npv tunnel browser UA with wildcard accept",
+			req: SubscriptionRenderRequest{
+				Accept:    "*/*",
+				UserAgent: npvAndroidUA,
+			},
+			want: false,
+		},
+		{
+			name: "android npv tunnel browser UA with empty accept",
+			req: SubscriptionRenderRequest{
+				Accept:    "",
+				UserAgent: npvAndroidUA,
+			},
+			want: false,
+		},
+		{
+			name: "desktop browser UA with wildcard accept",
+			req: SubscriptionRenderRequest{
+				Accept:    "*/*",
+				UserAgent: desktopChromeUA,
+			},
+			want: false,
+		},
+		{
+			name: "browser UA with json accept",
+			req: SubscriptionRenderRequest{
+				Accept:    "application/json",
+				UserAgent: desktopChromeUA,
+			},
+			want: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := WantsSubscriptionHTML(tc.req); got != tc.want {
+				t.Fatalf("WantsSubscriptionHTML(%+v) = %v, want %v", tc.req, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -2534,5 +2624,320 @@ func TestSubscriptionTokenAcceptsLegacyPythonAndRecentGoSignatures(t *testing.T)
 	generated := createSubscriptionToken("alice", secret, recentGo.CreatedAt)
 	if !strings.HasSuffix(generated, createSubscriptionTokenSignature(generated[:len(generated)-10], secret)) {
 		t.Fatalf("new tokens must use legacy python-compatible signatures: %s", generated)
+	}
+}
+
+func TestRenderClashLikeYAMLMatchRuleTargetsTheUserGroup(t *testing.T) {
+	for _, username := range []string{"alice", "Hs040", "bob smith", "carol_1"} {
+		for _, meta := range []bool{true, false} {
+			body := mustRenderClashLikeYAML(t, username, []string{"ss://Y2hhY2hhMjAtaWV0Zi1wb2x5MTMwNTpwYXNz@example.net:8388#ss"}, meta)
+			if strings.Contains(body, `MATCH,"`) {
+				t.Fatalf("the quotes must wrap the whole rule, not the group name:\n%s", body)
+			}
+			want := "  - " + strconv.Quote("MATCH,"+username) + "\n"
+			if !strings.HasSuffix(body, "rules:\n"+want) {
+				t.Fatalf("rule for %q must be %q:\n%s", username, want, body)
+			}
+			if !strings.Contains(body, "  - name: "+strconv.Quote(username)+"\n") {
+				t.Fatalf("the proxy group must carry the same name %q:\n%s", username, body)
+			}
+		}
+	}
+}
+
+func TestResolvePrefixedSubscriptionPushPaths(t *testing.T) {
+	for _, tc := range []struct {
+		path       string
+		wantOK     bool
+		wantID     string
+		wantUser   string
+		wantKey    string
+		wantAction string
+	}{
+		{path: "/sub/tok123/push/config", wantOK: true, wantID: "tok123", wantAction: "config"},
+		{path: "/sub/tok123/push/subscribe", wantOK: true, wantID: "tok123", wantAction: "subscribe"},
+		{path: "/sub/tok123/push/unsubscribe", wantOK: true, wantID: "tok123", wantAction: "unsubscribe"},
+		{path: "/sub/tok123/push/status", wantOK: true, wantID: "tok123", wantAction: "status"},
+		{path: "/sub/tok123/push/preferences", wantOK: true, wantID: "tok123", wantAction: "preferences"},
+		{path: "/sub/tok123/push/test", wantOK: true, wantID: "tok123", wantAction: "test"},
+		{path: "/sub/tok123/push/sw.js", wantOK: true, wantID: "tok123", wantAction: "sw.js"},
+		{path: "/sub/tok123/push/manifest.webmanifest", wantOK: true, wantID: "tok123", wantAction: "manifest.webmanifest"},
+		{path: "/sub/alice/0123456789abcdef0123456789abcdef/push/subscribe", wantOK: true, wantUser: "alice", wantKey: "0123456789abcdef0123456789abcdef", wantAction: "subscribe"},
+		{path: "/sub/tok123/push/unknown", wantOK: false},
+	} {
+		req, ok := resolvePrefixedSubscriptionPath(tc.path, "/sub/")
+		if ok != tc.wantOK {
+			t.Fatalf("resolvePrefixedSubscriptionPath(%q) ok=%v, want %v (req=%+v)", tc.path, ok, tc.wantOK, req)
+		}
+		if !tc.wantOK {
+			continue
+		}
+		if req.ClientType != "push" || req.PushAction != tc.wantAction || req.Identifier != tc.wantID || req.Username != tc.wantUser || req.Key != tc.wantKey {
+			t.Fatalf("resolvePrefixedSubscriptionPath(%q) = %+v, want id=%q user=%q key=%q action=%q", tc.path, req, tc.wantID, tc.wantUser, tc.wantKey, tc.wantAction)
+		}
+	}
+}
+
+func TestSubscriptionPageTemplateIncludesWebPushContext(t *testing.T) {
+	template := `<div data-enabled="{% if web_push_enabled %}1{% else %}0{% endif %}" data-key="{{ web_push_public_key }}" data-base="{{ web_push_base_url }}" data-sw="{{ web_push_sw_url }}" data-manifest="{{ web_push_manifest_url }}"></div>`
+	html, err := renderSubscriptionPageTemplate(template, UserDetail{
+		Username: "alice",
+		Status:   "active",
+	}, nil, "/sub/tok/usage", "", "SkyLink", "tok", map[string]any{
+		"web_push_public_key": "BEl62iUYgUivxIkv69yViEuiBIa-Ib9",
+		"web_push_base_url":   "/sub/tok/push",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`data-enabled="1"`,
+		`data-key="BEl62iUYgUivxIkv69yViEuiBIa-Ib9"`,
+		`data-base="/sub/tok/push"`,
+		`data-sw="/sub/tok/push/sw.js"`,
+		`data-manifest="/sub/tok/push/manifest.webmanifest"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("expected %q in rendered html:\n%s", want, html)
+		}
+	}
+}
+
+func TestSubscriptionTokenAcceptsSignedUserID(t *testing.T) {
+	const token = "djMsNDIsMTcwMDAwMDAwMA.2AG-VzD_GBQiQQW48yFkHeKQdmT-eSi6trqP3rZEzRQ"
+	payload, ok := parseSubscriptionToken(token, "subscription-secret")
+	if !ok || payload.UserID != 42 || payload.CreatedAt.Unix() != 1700000000 {
+		t.Fatalf("unexpected signed user ID payload: %#v, valid=%t", payload, ok)
+	}
+	if _, ok := parseSubscriptionToken(token, "another-secret"); ok {
+		t.Fatal("accepted token signed by another key")
+	}
+}
+
+func TestSubscriptionTokenSupportsLegacyPasarGuardFormats(t *testing.T) {
+	const secret = "subscription-secret"
+	const issuedAt int64 = 1700000000
+
+	signDotted := func(body string) string {
+		mac := hmac.New(sha256.New, []byte(secret))
+		_, _ = mac.Write([]byte(body))
+		return body + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	}
+
+	rawV2 := base64.RawURLEncoding.EncodeToString([]byte("v2,42,1700000000"))
+	paddedTwoV2 := base64.URLEncoding.EncodeToString([]byte("v2,42,1700000000"))
+	paddedOneV2 := base64.URLEncoding.EncodeToString([]byte("v2,100,1700000000"))
+	rawV3 := base64.RawURLEncoding.EncodeToString([]byte("v3,77,1700000000"))
+	rawV1 := base64.RawURLEncoding.EncodeToString([]byte("alice,1700000000"))
+	paddedV1 := base64.URLEncoding.EncodeToString([]byte("alice,1700000000"))
+	rawV2Username := base64.RawURLEncoding.EncodeToString([]byte("v2,1700000000"))
+
+	validCases := []struct {
+		name     string
+		token    string
+		wantID   int64
+		wantUser string
+		wantRev  *int64
+	}{
+		{
+			name:   "v2 10-char base64 signature",
+			token:  rawV2 + createSubscriptionTokenSignature(rawV2, secret),
+			wantID: 42,
+		},
+		{
+			name:   "v2 10-char hex signature",
+			token:  rawV2 + createSubscriptionTokenHexSignature(rawV2, secret),
+			wantID: 42,
+		},
+		{
+			name:   "v2 10-char double-padded body with hex signature",
+			token:  paddedTwoV2 + createSubscriptionTokenHexSignature(paddedTwoV2, secret),
+			wantID: 42,
+		},
+		{
+			name:   "v2 10-char single-padded body with hex signature",
+			token:  paddedOneV2 + createSubscriptionTokenHexSignature(paddedOneV2, secret),
+			wantID: 100,
+		},
+		{
+			name:   "v2 10-char padded body with base64 signature",
+			token:  paddedTwoV2 + createSubscriptionTokenSignature(paddedTwoV2, secret),
+			wantID: 42,
+		},
+		{
+			name:   "v2 dotted hmac token remains supported",
+			token:  signDotted(rawV2),
+			wantID: 42,
+		},
+		{
+			name:   "v3 10-char base64 signature",
+			token:  rawV3 + createSubscriptionTokenSignature(rawV3, secret),
+			wantID: 77,
+		},
+		{
+			name:   "v3 10-char hex signature",
+			token:  rawV3 + createSubscriptionTokenHexSignature(rawV3, secret),
+			wantID: 77,
+		},
+		{
+			name:   "v3 10-char hmac signature",
+			token:  rawV3 + createSubscriptionTokenHMACSignature(rawV3, secret),
+			wantID: 77,
+		},
+		{
+			name:     "v1 10-char hex signature",
+			token:    rawV1 + createSubscriptionTokenHexSignature(rawV1, secret),
+			wantUser: "alice",
+		},
+		{
+			name:     "v1 10-char padded body with hex signature",
+			token:    paddedV1 + createSubscriptionTokenHexSignature(paddedV1, secret),
+			wantUser: "alice",
+		},
+		{
+			name:     "v1 literal username v2 keeps 2-part semantics",
+			token:    rawV2Username + createSubscriptionTokenHexSignature(rawV2Username, secret),
+			wantUser: "v2",
+		},
+		{
+			name:   "v4 dotted hmac token remains supported",
+			token:  createIDSubscriptionToken(42, 3, secret, time.Unix(issuedAt, 0).UTC()),
+			wantID: 42,
+			wantRev: func() *int64 {
+				rev := int64(3)
+				return &rev
+			}(),
+		},
+	}
+
+	for _, tc := range validCases {
+		t.Run(tc.name, func(t *testing.T) {
+			payload, ok := parseSubscriptionToken(tc.token, secret)
+			if !ok {
+				t.Fatalf("expected token %q to parse", tc.token)
+			}
+			if payload.UserID != tc.wantID || payload.Username != tc.wantUser || payload.CreatedAt.Unix() != issuedAt {
+				t.Fatalf("parsed payload = %+v, want id=%d user=%q created=%d", payload, tc.wantID, tc.wantUser, issuedAt)
+			}
+			if tc.wantRev == nil && payload.Revision != nil {
+				t.Fatalf("unexpected revision %d", *payload.Revision)
+			}
+			if tc.wantRev != nil && (payload.Revision == nil || *payload.Revision != *tc.wantRev) {
+				t.Fatalf("revision = %v, want %d", payload.Revision, *tc.wantRev)
+			}
+			if _, ok := parseSubscriptionToken(tc.token, "wrong-secret"); ok {
+				t.Fatalf("token %q unexpectedly accepted with wrong secret", tc.token)
+			}
+			if _, ok := parseSubscriptionToken(tc.token, ""); ok {
+				t.Fatalf("token %q unexpectedly accepted with empty secret", tc.token)
+			}
+		})
+	}
+
+	hexSig := createSubscriptionTokenHexSignature(rawV2, secret)
+	tamperedHex := "a" + hexSig[1:]
+	if hexSig[0] == 'a' {
+		tamperedHex = "b" + hexSig[1:]
+	}
+	zeroID := base64.RawURLEncoding.EncodeToString([]byte("v2,0,1700000000"))
+	negID := base64.RawURLEncoding.EncodeToString([]byte("v2,-5,1700000000"))
+	zeroTS := base64.RawURLEncoding.EncodeToString([]byte("v3,42,0"))
+	nonNumericID := base64.RawURLEncoding.EncodeToString([]byte("v3,abc,1700000000"))
+	excessPadV2 := rawV2 + "======"
+	truncatedPadV2 := rawV2 + "="
+	unsignedV4Body := base64.RawURLEncoding.EncodeToString([]byte("v4,42,1700000000,1"))
+	extraPartV2 := base64.RawURLEncoding.EncodeToString([]byte("v2,42,1700000000,extra"))
+	unknownPrefix := base64.RawURLEncoding.EncodeToString([]byte("v9,42,1700000000"))
+
+	invalidCases := []struct {
+		name  string
+		token string
+	}{
+		{name: "short token", token: "shorttoken"},
+		{name: "tampered hex signature", token: rawV2 + tamperedHex},
+		{name: "uppercase hex signature", token: rawV2 + strings.ToUpper(hexSig)},
+		{name: "padded body signed over unpadded body", token: paddedTwoV2 + hexSig},
+		{name: "dotted token with padded body", token: signDotted(paddedTwoV2)},
+		{name: "excess base64 padding", token: excessPadV2 + createSubscriptionTokenHexSignature(excessPadV2, secret)},
+		{name: "truncated base64 padding", token: truncatedPadV2 + createSubscriptionTokenHexSignature(truncatedPadV2, secret)},
+		{name: "unsigned v4 token", token: unsignedV4Body + createSubscriptionTokenHexSignature(unsignedV4Body, secret)},
+		{name: "extra comma field in legacy token", token: extraPartV2 + createSubscriptionTokenHexSignature(extraPartV2, secret)},
+		{name: "unknown 3-part prefix", token: unknownPrefix + createSubscriptionTokenHexSignature(unknownPrefix, secret)},
+		{name: "v2 zero user id", token: zeroID + createSubscriptionTokenHexSignature(zeroID, secret)},
+		{name: "v2 negative user id", token: negID + createSubscriptionTokenHexSignature(negID, secret)},
+		{name: "v3 zero issued timestamp", token: zeroTS + createSubscriptionTokenSignature(zeroTS, secret)},
+		{name: "v3 non-numeric user id", token: nonNumericID + createSubscriptionTokenSignature(nonNumericID, secret)},
+	}
+
+	for _, tc := range invalidCases {
+		t.Run(tc.name, func(t *testing.T) {
+			if payload, ok := parseSubscriptionToken(tc.token, secret); ok {
+				t.Fatalf("expected invalid token %q to fail, got %+v", tc.token, payload)
+			}
+		})
+	}
+}
+
+func TestXrayHostTemplateProxyAndFallback(t *testing.T) {
+	const raw = `{
+ "remarks":"overwritten","dns":{"servers":["1.1.1.1"]},
+ "inbounds":[{"tag":"local","listen":"127.0.0.1","port":10808,"protocol":"socks","settings":{"udp":true}}],
+ "outbounds":[{"protocol":"freedom","tag":"direct"},{"protocol":"blackhole","tag":"block"}],
+ "routing":{"domainStrategy":"AsIs","rules":[{"type":"field","ip":["geoip:private"],"outboundTag":"direct"},{"type":"field","inboundTag":["local"],"outboundTag":"proxy"}]}
+ }`
+	const link = "vless://11111111-1111-4111-8111-111111111111@127.0.0.1:443?type=tcp&security=none&encryption=none#edge"
+	meta := []ConfigLinkMetadata{{XrayJSONTemplate: raw, MuxEnabled: true}}
+	body, err := renderXrayJSONSubscriptionWithMetadata([]string{link}, meta, false, "broken", "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var configs []map[string]any
+	if err := json.Unmarshal([]byte(body), &configs); err != nil || len(configs) != 1 {
+		t.Fatalf("%s: %v", body, err)
+	}
+	out := listOfMaps(configs[0]["outbounds"])
+	if configs[0]["remarks"] != "edge" || len(out) != 3 || out[0]["tag"] != "proxy" || out[1]["tag"] != "direct" || out[2]["tag"] != "block" || mapValue(out[0]["mux"])["enabled"] != true {
+		t.Fatal(body)
+	}
+	if binary := os.Getenv("REBECCA_XRAY_CURRENT_TEST_BINARY"); binary != "" {
+		assertOfficialXraySubscription(t, binary, body)
+	}
+	meta[0].XrayJSONTemplate = "broken"
+	if _, err := renderXrayJSONSubscriptionWithMetadata([]string{link}, meta, false, "", "", true); err == nil {
+		t.Fatal("corrupt host template silently ignored")
+	}
+	// A v2ray-json client may use current FinalMask syntax without opting into host templates.
+	renderer := xraySubscriptionRenderer{current: true}
+	if _, err := renderer.render(ConfigLinksResponse{Links: []string{link}, Metadata: meta}, false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestXrayHostTemplateUserIsolation(t *testing.T) {
+	const first = "11111111-1111-4111-8111-111111111111"
+	const second = "22222222-2222-4222-8222-222222222222"
+	const raw = `{"log":{"loglevel":"debug"}}`
+	meta := []ConfigLinkMetadata{{}, {XrayJSONTemplate: raw}, {}}
+	for _, id := range []string{first, second} {
+		reads := 0
+		link := "vless://" + id + "@example.org:443?security=none&encryption=none"
+		renderer := xraySubscriptionRenderer{
+			current: true, hostTemplates: true,
+			readTemplate: func() (settingsapp.TemplateContent, error) {
+				reads++
+				return settingsapp.TemplateContent{Content: `{"log":{"loglevel":"error"}}`}, nil
+			},
+		}
+		body, err := renderer.render(ConfigLinksResponse{Links: []string{link + "#A", link + "#B", link + "#C"}, Metadata: meta}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reads != 1 || strings.Count(body, id) != 3 || strings.Count(body, "debug") != 1 || strings.Count(body, `"loglevel": "error"`) != 2 {
+			t.Fatalf("global reads=%d body=%s", reads, body)
+		}
+		var configs []map[string]any
+		if err := json.Unmarshal([]byte(body), &configs); err != nil || len(configs) != 3 || configs[0]["remarks"] != "C" || configs[2]["remarks"] != "A" || mapValue(configs[1]["log"])["loglevel"] != "debug" {
+			t.Fatalf("template order: %s (%v)", body, err)
+		}
 	}
 }

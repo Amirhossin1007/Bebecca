@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -19,6 +20,7 @@ import (
 	"github.com/flosch/pongo2/v6"
 	"github.com/rebeccapanel/rebecca/internal/app/jsonvalue"
 	outboundsubapp "github.com/rebeccapanel/rebecca/internal/app/outboundsub"
+	settingsapp "github.com/rebeccapanel/rebecca/internal/app/settings"
 	"github.com/rebeccapanel/rebecca/internal/app/usage"
 	"github.com/rebeccapanel/rebecca/internal/app/xrayconfig"
 )
@@ -33,24 +35,28 @@ type SubscriptionClientConfig struct {
 	TemplateKey string
 	AutoCurrent bool
 	Dialect     string
+	JSONFormat  string
+	FlatJSON    bool
 }
 
 const maxMKCPMTU int64 = 1<<32 - 1
 
 type SubscriptionRenderRequest struct {
-	Identifier string
-	Username   string
-	Key        string
-	ClientType string
-	InboundTag string
-	HostTag    string
-	UserAgent  string
-	Accept     string
-	URL        string
-	Start      string
-	End        string
-	ReadOnly   bool
-	Usage      usage.Service
+	Identifier       string
+	Username         string
+	Key              string
+	ClientType       string
+	PushAction       string
+	InboundTag       string
+	HostTag          string
+	UserAgent        string
+	Accept           string
+	URL              string
+	Start            string
+	End              string
+	ReadOnly         bool
+	WebPushPublicKey string
+	Usage            usage.Service
 }
 
 type SubscriptionHTTPResponse struct {
@@ -62,18 +68,26 @@ type SubscriptionHTTPResponse struct {
 }
 
 type subscriptionTokenPayload struct {
+	UserID    int64
 	Username  string
+	Revision  *int64
 	CreatedAt time.Time
 }
 
 var subscriptionClientConfigs = map[string]SubscriptionClientConfig{
-	"clash-meta":   {Format: "clash-meta", Media: "text/yaml"},
-	"sing-box":     {Format: "sing-box", Media: "application/json", TemplateKey: "singbox_subscription_template"},
-	"clash":        {Format: "clash", Media: "text/yaml"},
-	"v2ray":        {Format: "v2ray", Media: "text/plain", Base64: true},
-	"outline":      {Format: "outline", Media: "application/json"},
-	"v2ray-json":   {Format: "v2ray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template"},
-	"xray-json":    {Format: "xray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template"},
+	"clash-meta": {Format: "clash-meta", Media: "text/yaml"},
+	"sing-box":   {Format: "sing-box", Media: "application/json", TemplateKey: "singbox_subscription_template"},
+	"clash":      {Format: "clash", Media: "text/yaml"},
+	"v2ray":      {Format: "v2ray", Media: "text/plain", Base64: true},
+	"outline":    {Format: "outline", Media: "application/json"},
+	"v2ray-json": {Format: "v2ray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template"},
+	"xray-json":  {Format: "xray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template"},
+	"v2ray-json-flat": {
+		Format: "v2ray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template", JSONFormat: xrayJSONFormatFlat,
+	},
+	"v2ray-json-legacy": {
+		Format: "v2ray-json", Media: "application/json", TemplateKey: "v2ray_subscription_template", JSONFormat: xrayJSONFormatLegacy,
+	},
 	"happ":         {Format: "v2ray-json", Media: "application/json", TemplateKey: "happ_subscription_template"},
 	"v2raytun":     {Format: "v2ray", Media: "text/plain", Base64: true},
 	"throne":       {Format: "v2ray", Media: "text/plain", Base64: true},
@@ -88,6 +102,11 @@ var subscriptionClientConfigs = map[string]SubscriptionClientConfig{
 	"wireguard":    {Format: "wireguard", Media: "application/x-wireguard-profile"},
 	"amneziawg":    {Format: "amneziawg", Media: "application/x-wireguard-profile"},
 }
+
+const (
+	xrayJSONFormatFlat   = "flat"
+	xrayJSONFormatLegacy = "legacy"
+)
 
 func NormalizeSubscriptionClientType(value string) (string, bool) {
 	value = strings.ToLower(strings.TrimSpace(value))
@@ -174,6 +193,7 @@ func (s Service) RenderSubscription(ctx context.Context, req SubscriptionRenderR
 		return SubscriptionHTTPResponse{}, clientError(404, "Unsupported client type")
 	}
 	config.AutoCurrent = req.ClientType == "" && config.Format == "v2ray-json"
+	config.FlatJSON = jsonvalue.FirstNonEmpty(config.JSONFormat, settings.XrayJSONFormat) != xrayJSONFormatLegacy
 	body, err := s.generateSubscriptionConfig(ctx, user, config, placeholderRemark)
 	if err != nil {
 		return SubscriptionHTTPResponse{}, err
@@ -186,21 +206,16 @@ func (s Service) RenderSubscription(ctx context.Context, req SubscriptionRenderR
 	}, nil
 }
 
+func WantsSubscriptionHTML(req SubscriptionRenderRequest) bool {
+	return wantsSubscriptionHTML(req)
+}
+
 func wantsSubscriptionHTML(req SubscriptionRenderRequest) bool {
-	accept := strings.ToLower(req.Accept)
-	if strings.Contains(accept, "text/html") || strings.Contains(accept, "application/xhtml+xml") {
-		return true
-	}
 	if strings.TrimSpace(req.ClientType) != "" {
 		return false
 	}
-	ua := strings.ToLower(req.UserAgent)
-	for _, marker := range []string{"mozilla/", "chrome/", "safari/", "firefox/", "edg/", "opr/"} {
-		if strings.Contains(ua, marker) {
-			return true
-		}
-	}
-	return false
+	accept := strings.ToLower(req.Accept)
+	return strings.Contains(accept, "text/html") || strings.Contains(accept, "application/xhtml+xml")
 }
 
 func (s Service) SubscriptionInfo(ctx context.Context, req SubscriptionRenderRequest) (map[string]any, error) {
@@ -208,12 +223,28 @@ func (s Service) SubscriptionInfo(ctx context.Context, req SubscriptionRenderReq
 	if err != nil {
 		return nil, err
 	}
-	vpnInfo, err := s.subscriptionVPNInfo(ctx, user, req.URL, s.effectiveSettings(ctx, user.AdminID, user.ServiceID))
+	settings := s.effectiveSettings(ctx, user.AdminID, user.ServiceID)
+	if count, err := s.repo.UserOnlineCount(ctx, user.ID); err == nil {
+		user.OnlineCount = count
+	}
+	if remark := subscriptionPlaceholderRemark(user, settings); remark != "" {
+		user = redactPlaceholderUser(user, remark)
+	} else {
+		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, User: user.configUser, target: targetOrdinary})
+		if err != nil {
+			return nil, err
+		}
+		user.Links = links.Links
+	}
+	announce, announceURL := subscriptionAnnounce(user, settings, req.URL)
+	vpnInfo, err := s.subscriptionVPNInfo(ctx, user, req.URL, settings)
 	if err != nil {
 		return nil, err
 	}
 	info := map[string]any{
-		"user": user,
+		"user":         user,
+		"announce":     announce,
+		"announce_url": announceURL,
 	}
 	for key, value := range vpnInfo {
 		info[key] = value
@@ -399,36 +430,55 @@ func (s Service) ResolveSubscriptionAlias(ctx context.Context, path string, quer
 	return SubscriptionRenderRequest{}, false, nil
 }
 
+func (s Service) ResolveSubscriptionUser(ctx context.Context, req SubscriptionRenderRequest) (UserDetail, SubscriptionSettings, error) {
+	user, err := s.resolveSubscriptionUser(ctx, req)
+	if err != nil {
+		return UserDetail{}, SubscriptionSettings{}, err
+	}
+	return user, s.effectiveSettings(ctx, user.AdminID, user.ServiceID), nil
+}
+
 func (s Service) resolveSubscriptionUser(ctx context.Context, req SubscriptionRenderRequest) (UserDetail, error) {
 	if req.Username != "" || req.Key != "" {
-		return s.repo.subscriptionUserByUsernameKey(ctx, req.Username, req.Key)
+		if strings.TrimSpace(req.Username) == "" {
+			return UserDetail{}, clientError(404, "Not Found")
+		}
+		return s.repo.subscriptionUserByKey(ctx, req.Username, req.Key)
+	}
+	secret, err := s.repo.subscriptionSecretKey(ctx)
+	if err != nil {
+		return UserDetail{}, err
 	}
 	for _, candidate := range candidateIdentifiers(req.Identifier) {
-		if user, err := s.resolveSubscriptionToken(ctx, candidate); err == nil {
+		if payload, ok := parseSubscriptionToken(candidate, secret); ok {
+			return s.subscriptionTokenUser(ctx, payload)
+		}
+		user, err := s.repo.subscriptionUserByKey(ctx, "", candidate)
+		if err == nil {
 			return user, nil
 		}
-		if isCredentialKey(candidate) {
-			if user, err := s.repo.subscriptionUserByKeyOnly(ctx, candidate); err == nil {
-				return user, nil
-			}
-		}
-		if user, err := s.repo.subscriptionUserBySubadress(ctx, candidate); err == nil {
-			return user, nil
+		var mutationErr MutationError
+		if !errors.As(err, &mutationErr) || mutationErr.Status != 404 {
+			return UserDetail{}, err
 		}
 	}
 	return UserDetail{}, clientError(404, "Not Found")
 }
 
-func (s Service) resolveSubscriptionToken(ctx context.Context, token string) (UserDetail, error) {
-	secret, err := s.repo.subscriptionSecretKey(ctx)
-	if err != nil {
-		return UserDetail{}, err
+func (s Service) subscriptionTokenUser(ctx context.Context, payload subscriptionTokenPayload) (UserDetail, error) {
+	var err error
+	id := payload.UserID
+	if id == 0 {
+		username, err := s.repo.legacyTokenUsername(ctx, payload.Username)
+		if err != nil {
+			return UserDetail{}, err
+		}
+		id, err = s.repo.subscriptionUserIDAt(ctx, username, payload.CreatedAt)
+		if err != nil {
+			return UserDetail{}, err
+		}
 	}
-	payload, ok := parseSubscriptionToken(token, secret)
-	if !ok {
-		return UserDetail{}, clientError(404, "Not Found")
-	}
-	user, err := s.repo.subscriptionUserByUsername(ctx, payload.Username)
+	user, err := s.repo.subscriptionUserByID(ctx, id)
 	if err != nil {
 		return UserDetail{}, err
 	}
@@ -436,11 +486,19 @@ func (s Service) resolveSubscriptionToken(ctx context.Context, token string) (Us
 	if !ok || created.After(payload.CreatedAt) {
 		return UserDetail{}, clientError(404, "Not Found")
 	}
+	if payload.Revision != nil {
+		if *payload.Revision != user.subscriptionRevision {
+			return UserDetail{}, clientError(404, "Not Found")
+		}
+		return user, nil
+	}
+	// Legacy issuers used second precision and could round up. Reject links
+	// near a recorded revocation rather than extend their authority.
 	revoked, hasRevoked, err := s.repo.subscriptionRevokedAt(ctx, user.ID)
 	if err != nil {
 		return UserDetail{}, err
 	}
-	if hasRevoked && revoked.After(payload.CreatedAt) {
+	if hasRevoked && !payload.CreatedAt.After(revoked.Add(time.Second)) {
 		return UserDetail{}, clientError(404, "Not Found")
 	}
 	return user, nil
@@ -462,15 +520,19 @@ func (s Service) effectiveSettings(ctx context.Context, adminID, serviceID *int6
 }
 
 func (s Service) generateSubscriptionConfig(ctx context.Context, user UserDetail, config SubscriptionClientConfig, placeholderRemark string) (string, error) {
+	target := targetOrdinary
+	if config.Format == "v2ray-json" || config.Format == "xray-json" {
+		target = targetXray
+	}
 	connectable := ConfigLinksResponse{}
 	if placeholderRemark != "" {
 		connectable = ConfigLinksResponse{Links: []string{subscriptionPlaceholderLink(placeholderRemark, config.Format)}, Metadata: []ConfigLinkMetadata{{}}}
 	} else {
-		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, Reverse: config.Reverse})
+		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, User: user.configUser, Reverse: config.Reverse, target: target})
 		if err != nil {
 			return "", err
 		}
-		connectable = connectableConfigLinks(links)
+		connectable = links.forClient(target == targetXray)
 	}
 	raw := connectable.Links
 	switch config.Format {
@@ -505,31 +567,27 @@ func (s Service) generateSubscriptionConfig(ctx context.Context, user UserDetail
 		}
 		return marshalPretty(map[string]any{"servers": servers})
 	case "v2ray-json", "xray-json":
-		templateKey := jsonvalue.FirstNonEmpty(config.TemplateKey, "v2ray_subscription_template")
-		current := config.Format == "xray-json" || (config.AutoCurrent && configLinksRequireCurrentFinalMask(connectable))
-		return renderXrayJSONSubscriptionWithMetadata(
-			raw,
-			connectable.Metadata,
-			false,
-			s.subscriptionTemplateContent(ctx, templateKey, user.AdminID),
-			s.subscriptionTemplateContent(ctx, "mux_template", user.AdminID),
-			current,
-		)
+		body, err := s.xraySubscription(ctx, user.AdminID, config, connectable)
+		if err != nil || !config.FlatJSON {
+			return body, err
+		}
+		return flattenXrayJSONSubscription(body)
 	case "sing-box":
 		if configLinksHaveUnrepresentedFinalMask(connectable, "") {
 			return "", fmt.Errorf("sing-box cannot safely represent Xray FinalMask; use xray-json output")
 		}
 		templateKey := jsonvalue.FirstNonEmpty(config.TemplateKey, "singbox_subscription_template")
-		return renderSingBoxJSONWithTemplate(
+		return renderSingBoxSubscription(
 			raw,
 			s.subscriptionTemplateContent(ctx, templateKey, user.AdminID),
 			s.subscriptionTemplateContent(ctx, "singbox_settings_template", user.AdminID),
+			connectable.hasGroups,
 		)
 	case "clash", "clash-meta":
 		if configLinksHaveUnrepresentedFinalMask(connectable, "") {
 			return "", fmt.Errorf("Mihomo cannot safely represent Xray FinalMask; use xray-json output")
 		}
-		return renderClashLikeYAML(jsonvalue.FirstNonEmpty(placeholderRemark, user.Username), raw, config.Format == "clash-meta")
+		return renderClashSubscription(jsonvalue.FirstNonEmpty(placeholderRemark, user.Username), raw, config.Format == "clash-meta", connectable.hasGroups)
 	default:
 		return "", clientError(404, "Unsupported client type")
 	}
@@ -608,14 +666,20 @@ func connectableSubscriptionLinks(links []string) []string {
 	return connectableConfigLinks(ConfigLinksResponse{Links: links}).Links
 }
 
+func connectableConfigLink(link string) bool {
+	parsed, err := parseSubscriptionShareURL(link)
+	return err != nil || !strings.EqualFold(parsed.Hostname(), "x")
+}
+
 func connectableConfigLinks(response ConfigLinksResponse) ConfigLinksResponse {
 	filtered := ConfigLinksResponse{
-		Links:    make([]string, 0, len(response.Links)),
-		Metadata: make([]ConfigLinkMetadata, 0, len(response.Links)),
+		Links:      make([]string, 0, len(response.Links)),
+		Metadata:   make([]ConfigLinkMetadata, 0, len(response.Links)),
+		hasGroups:  response.hasGroups,
+		composites: response.composites,
 	}
 	for i, link := range response.Links {
-		parsed, err := parseSubscriptionShareURL(link)
-		if err == nil && strings.EqualFold(parsed.Hostname(), "x") {
+		if !connectableConfigLink(link) {
 			continue
 		}
 		filtered.Links = append(filtered.Links, link)
@@ -629,9 +693,19 @@ func connectableConfigLinks(response ConfigLinksResponse) ConfigLinksResponse {
 }
 
 func configLinksRequireCurrentFinalMask(response ConfigLinksResponse) bool {
+	requiresCurrent := func(metadata ConfigLinkMetadata) bool {
+		return len(metadata.FinalMask) > 0 && xrayJSONStableFinalMaskValueCompatibilityError(metadata.FinalMask) != nil
+	}
 	for _, metadata := range response.Metadata {
-		if len(metadata.FinalMask) > 0 && xrayJSONStableFinalMaskValueCompatibilityError(metadata.FinalMask) != nil {
+		if requiresCurrent(metadata) {
 			return true
+		}
+	}
+	for _, profile := range response.composites {
+		for _, route := range profile.routes {
+			if requiresCurrent(route.metadata) {
+				return true
+			}
 		}
 	}
 	return false
@@ -738,111 +812,58 @@ func (s Service) subscriptionTemplateContent(ctx context.Context, templateKey st
 	return templateContent.Content
 }
 
-func (r Repository) subscriptionUserByUsername(ctx context.Context, username string) (UserDetail, error) {
-	return r.UserGet(ctx, UserGetRequest{
-		Username: strings.TrimSpace(username),
-		Admin:    AdminContext{Username: "__subscription__", Role: "sudo", CanViewTraffic: true, CanSortTraffic: true},
-	})
-}
-
-func (r Repository) subscriptionUserByUsernameKey(ctx context.Context, username string, key string) (UserDetail, error) {
-	user, err := r.subscriptionUserByUsername(ctx, username)
-	if err != nil {
+func (r Repository) subscriptionUserByID(ctx context.Context, id int64) (UserDetail, error) {
+	if id <= 0 {
 		return UserDetail{}, clientError(404, "Not Found")
 	}
-	normalizedKey, keyOK := normalizeSubscriptionKey(key)
-	if keyOK && user.CredentialKey != "" {
-		stored, storedOK := normalizeSubscriptionKey(user.CredentialKey)
-		if storedOK && stored == normalizedKey {
-			return user, nil
-		}
-		return UserDetail{}, clientError(404, "Not Found")
-	}
-	if strings.TrimSpace(key) != "" && strings.EqualFold(strings.TrimSpace(user.Subadress), strings.TrimSpace(key)) {
-		return user, nil
-	}
-	return UserDetail{}, clientError(404, "Not Found")
-}
-
-func (r Repository) subscriptionUserByKeyOnly(ctx context.Context, key string) (UserDetail, error) {
-	normalized, ok := normalizeSubscriptionKey(key)
-	if !ok {
-		return UserDetail{}, clientError(400, "Invalid credential key")
-	}
-	var username string
-	err := r.db.QueryRowContext(
-		ctx,
-		`SELECT username FROM users WHERE credential_key = ? AND status != 'deleted' ORDER BY created_at DESC, id DESC LIMIT 1`,
-		normalized,
-	).Scan(&username)
-	if err == nil {
-		return r.subscriptionUserByUsername(ctx, username)
-	}
-	if err != sql.ErrNoRows {
-		return UserDetail{}, err
-	}
-	err = r.db.QueryRowContext(
-		ctx,
-		`SELECT username FROM users WHERE credential_key IS NOT NULL AND REPLACE(LOWER(credential_key), '-', '') = ? AND status != 'deleted' ORDER BY created_at DESC, id DESC LIMIT 1`,
-		normalized,
-	).Scan(&username)
+	user, err := r.userGet(ctx, UserGetRequest{
+		UserID: id,
+		Admin:  AdminContext{Username: "__subscription__", Role: "sudo", CanViewTraffic: true, CanSortTraffic: true},
+	}, false)
 	if err != nil {
-		return UserDetail{}, clientError(404, "Not Found")
-	}
-	return r.subscriptionUserByUsername(ctx, username)
-}
-
-func (r Repository) subscriptionUserBySubadress(ctx context.Context, subadress string) (UserDetail, error) {
-	subadress = strings.TrimSpace(subadress)
-	if subadress == "" {
-		return UserDetail{}, clientError(404, "Not Found")
-	}
-	rows, err := r.db.QueryContext(
-		ctx,
-		`SELECT username FROM users WHERE subscription_token = ? AND status != 'deleted' ORDER BY created_at DESC, id DESC LIMIT 2`,
-		subadress,
-	)
-	if err != nil {
-		return UserDetail{}, err
-	}
-	usernames, err := scanSubscriptionUsernames(rows)
-	if err != nil {
-		return UserDetail{}, err
-	}
-	if len(usernames) != 1 {
-		rows, err = r.db.QueryContext(
-			ctx,
-			`SELECT username FROM users WHERE subscription_token != '' AND LOWER(subscription_token) = LOWER(?) AND status != 'deleted' ORDER BY created_at DESC, id DESC LIMIT 2`,
-			subadress,
-		)
-		if err != nil {
-			return UserDetail{}, err
-		}
-		usernames, err = scanSubscriptionUsernames(rows)
-		if err != nil {
-			return UserDetail{}, err
-		}
-		if len(usernames) != 1 {
+		var mutationErr MutationError
+		if errors.As(err, &mutationErr) && mutationErr.Status == 404 {
 			return UserDetail{}, clientError(404, "Not Found")
 		}
+		return UserDetail{}, err
 	}
-	return r.subscriptionUserByUsername(ctx, usernames[0])
+	return user, nil
 }
 
-func scanSubscriptionUsernames(rows *sql.Rows) ([]string, error) {
+func (r Repository) legacyTokenUsername(ctx context.Context, tokenUsername string) (string, error) {
+	var exact string
+	err := r.db.QueryRowContext(ctx, `SELECT username FROM users WHERE username = ? AND status != 'deleted' LIMIT 1`, tokenUsername).Scan(&exact)
+	if err == nil {
+		return exact, nil
+	}
+	if err != sql.ErrNoRows {
+		return "", err
+	}
+	var aliased string
+	err = r.db.QueryRowContext(ctx, `SELECT username FROM users WHERE subscription_token = ? AND status != 'deleted' ORDER BY id LIMIT 1`, tokenUsername).Scan(&aliased)
+	if err == nil {
+		return aliased, nil
+	}
+	if err != sql.ErrNoRows {
+		return "", err
+	}
+	return tokenUsername, nil
+}
+
+func scanSubscriptionUserIDs(rows *sql.Rows) ([]int64, error) {
 	defer rows.Close()
-	usernames := []string{}
+	ids := []int64{}
 	for rows.Next() {
-		var username string
-		if err := rows.Scan(&username); err != nil {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		usernames = append(usernames, username)
+		ids = append(ids, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return usernames, nil
+	return ids, nil
 }
 
 func (r Repository) subscriptionRevokedAt(ctx context.Context, userID int64) (time.Time, bool, error) {
@@ -909,17 +930,47 @@ func parseSubscriptionToken(token string, secret string) (subscriptionTokenPaylo
 	if strings.HasPrefix(token, "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.") {
 		return parseSubscriptionJWT(token, secret)
 	}
-	body := token[:len(token)-10]
-	signature := token[len(token)-10:]
-	if !subscriptionTokenSignatureMatches(body, signature, secret) {
-		return subscriptionTokenPayload{}, false
+	body, signature, signed := strings.Cut(token, ".")
+	if signed {
+		mac := hmac.New(sha256.New, []byte(secret))
+		_, _ = mac.Write([]byte(body))
+		expected := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+		if !hmac.Equal([]byte(expected), []byte(signature)) {
+			return subscriptionTokenPayload{}, false
+		}
+	} else {
+		body, signature = token[:len(token)-10], token[len(token)-10:]
+		if !subscriptionTokenSignatureMatches(body, signature, secret) {
+			return subscriptionTokenPayload{}, false
+		}
 	}
-	decoded, err := base64.RawURLEncoding.DecodeString(body)
+	encoding := base64.RawURLEncoding
+	if !signed && strings.HasSuffix(body, "=") {
+		encoding = base64.URLEncoding
+	}
+	decoded, err := encoding.DecodeString(body)
 	if err != nil {
 		return subscriptionTokenPayload{}, false
 	}
 	parts := strings.Split(string(decoded), ",")
-	if len(parts) < 2 {
+	if signed && len(parts) == 4 && parts[0] == "v4" {
+		userID, idErr := strconv.ParseInt(parts[1], 10, 64)
+		issuedAt, timeErr := strconv.ParseInt(parts[2], 10, 64)
+		revision, revisionErr := strconv.ParseInt(parts[3], 10, 64)
+		if idErr != nil || userID <= 0 || timeErr != nil || issuedAt <= 0 || revisionErr != nil || revision < 0 {
+			return subscriptionTokenPayload{}, false
+		}
+		return subscriptionTokenPayload{UserID: userID, CreatedAt: time.Unix(issuedAt, 0).UTC(), Revision: &revision}, true
+	}
+	if len(parts) == 3 && (parts[0] == "v3" || parts[0] == "v2") {
+		userID, idErr := strconv.ParseInt(parts[1], 10, 64)
+		issuedAt, timeErr := strconv.ParseInt(parts[2], 10, 64)
+		if idErr != nil || userID <= 0 || timeErr != nil || issuedAt <= 0 {
+			return subscriptionTokenPayload{}, false
+		}
+		return subscriptionTokenPayload{UserID: userID, CreatedAt: time.Unix(issuedAt, 0).UTC()}, true
+	}
+	if len(parts) != 2 {
 		return subscriptionTokenPayload{}, false
 	}
 	createdUnix, err := strconv.ParseInt(parts[1], 10, 64)
@@ -1001,6 +1052,13 @@ func resolvePrefixedSubscriptionPath(path string, prefix string) (SubscriptionRe
 		return SubscriptionRenderRequest{Username: segments[0], Key: segments[1]}, true
 	}
 	if len(segments) == 3 {
+		if segments[1] == "push" && isSubscriptionPushAction(segments[2]) {
+			return SubscriptionRenderRequest{
+				Identifier: segments[0],
+				ClientType: "push",
+				PushAction: segments[2],
+			}, true
+		}
 		if segments[1] == "ov" {
 			return SubscriptionRenderRequest{
 				Identifier: segments[0],
@@ -1025,6 +1083,14 @@ func resolvePrefixedSubscriptionPath(path string, prefix string) (SubscriptionRe
 			return SubscriptionRenderRequest{Username: segments[0], Key: segments[1], ClientType: client}, true
 		}
 	}
+	if len(segments) == 4 && segments[2] == "push" && isSubscriptionPushAction(segments[3]) {
+		return SubscriptionRenderRequest{
+			Username:   segments[0],
+			Key:        segments[1],
+			ClientType: "push",
+			PushAction: segments[3],
+		}, true
+	}
 	if len(segments) == 4 && segments[2] == "ov" {
 		return SubscriptionRenderRequest{
 			Username:   segments[0],
@@ -1045,6 +1111,15 @@ func resolvePrefixedSubscriptionPath(path string, prefix string) (SubscriptionRe
 		return SubscriptionRenderRequest{Username: segments[0], Key: segments[1], ClientType: "amneziawg", HostTag: strings.TrimSuffix(segments[3], ".conf")}, true
 	}
 	return SubscriptionRenderRequest{}, false
+}
+
+func isSubscriptionPushAction(action string) bool {
+	switch action {
+	case "config", "status", "subscribe", "unsubscribe", "preferences", "test", "sw.js", "manifest.webmanifest":
+		return true
+	default:
+		return false
+	}
 }
 
 func matchSubscriptionPathAlias(alias string, path string) string {
@@ -1127,7 +1202,7 @@ func selectSubscriptionClientType(userAgent string, settings SubscriptionSetting
 }
 
 func subscriptionHeaders(user UserDetail, req SubscriptionRenderRequest, settings SubscriptionSettings) map[string]string {
-	return map[string]string{
+	headers := map[string]string{
 		"content-disposition":     `attachment; filename="` + user.Username + `"`,
 		"profile-web-page-url":    req.URL,
 		"support-url":             strings.TrimSpace(settings.SubscriptionSupportURL),
@@ -1135,6 +1210,42 @@ func subscriptionHeaders(user UserDetail, req SubscriptionRenderRequest, setting
 		"profile-update-interval": jsonvalue.FirstNonEmpty(settings.SubscriptionUpdateInterval, "12"),
 		"subscription-userinfo":   fmt.Sprintf("upload=0; download=%d; total=%d; expire=%d", user.UsedTraffic, int64OrZero(user.DataLimit), int64OrZero(user.Expire)),
 	}
+	variables := configFormatVariables(ConfigLinkUser{
+		ID:                   user.ID,
+		Username:             user.Username,
+		Status:               user.Status,
+		UsedTraffic:          user.UsedTraffic,
+		DataLimit:            user.DataLimit,
+		Expire:               user.Expire,
+		OnHoldExpireDuration: user.OnHoldExpireDuration,
+	})
+	variables["url"] = req.URL
+	if announce := strings.TrimSpace(applyFormat(settings.SubscriptionAnnounce, variables)); announce != "" {
+		headers["announce"] = "base64:" + base64.StdEncoding.EncodeToString([]byte(announce))
+	}
+	if announceURL := strings.TrimSpace(applyFormat(settings.SubscriptionAnnounceURL, variables)); announceURL != "" {
+		headers["announce-url"] = announceURL
+	}
+	return headers
+}
+
+// subscriptionAnnounce renders the panel announcement (with the same
+// variables as the announce/announce-url subscription headers) for the
+// subscription page and /info. It is shown to every user, including
+// placeholder recipients, matching the header behavior.
+func subscriptionAnnounce(user UserDetail, settings SubscriptionSettings, subscriptionURL string) (string, string) {
+	variables := configFormatVariables(ConfigLinkUser{
+		ID:                   user.ID,
+		Username:             user.Username,
+		Status:               user.Status,
+		UsedTraffic:          user.UsedTraffic,
+		DataLimit:            user.DataLimit,
+		Expire:               user.Expire,
+		OnHoldExpireDuration: user.OnHoldExpireDuration,
+	})
+	variables["url"] = subscriptionURL
+	return strings.TrimSpace(applyFormat(settings.SubscriptionAnnounce, variables)),
+		strings.TrimSpace(applyFormat(settings.SubscriptionAnnounceURL, variables))
 }
 
 func (s Service) renderSubscriptionHTML(ctx context.Context, user UserDetail, req SubscriptionRenderRequest, settings SubscriptionSettings) (string, error) {
@@ -1143,7 +1254,7 @@ func (s Service) renderSubscriptionHTML(ctx context.Context, user UserDetail, re
 	if placeholderRemark != "" {
 		rawLinks = append(rawLinks, subscriptionPlaceholderLink(placeholderRemark, "v2ray"))
 	} else {
-		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID})
+		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, User: user.configUser, target: targetOrdinary})
 		if err != nil {
 			return "", err
 		}
@@ -1158,6 +1269,17 @@ func (s Service) renderSubscriptionHTML(ctx context.Context, user UserDetail, re
 		return "", err
 	}
 	vpnInfo["placeholder"] = placeholderRemark != ""
+	if count, err := s.repo.UserOnlineCount(ctx, user.ID); err == nil {
+		user.OnlineCount = count
+	}
+	vpnInfo["online_count"] = user.OnlineCount
+	announce, announceURL := subscriptionAnnounce(user, settings, req.URL)
+	vpnInfo["announce"] = announce
+	vpnInfo["announce_url"] = announceURL
+	if key := strings.TrimSpace(req.WebPushPublicKey); key != "" {
+		vpnInfo["web_push_public_key"] = key
+		vpnInfo["web_push_base_url"] = path + "/push"
+	}
 	if openvpn, ok := vpnInfo["openvpn"].(map[string]any); ok {
 		if downloadLinks, ok := openvpn["downloads"].([]string); ok {
 			rawLinks = append(rawLinks, downloadLinks...)
@@ -1186,10 +1308,14 @@ func (s Service) renderSubscriptionHTML(ctx context.Context, user UserDetail, re
 			content = templateContent.Content
 		}
 	}
-	return renderSubscriptionPageTemplate(content, user, rawLinks, path+"/usage", strings.TrimSpace(settings.SubscriptionSupportURL), req.Identifier, vpnInfo)
+	return renderSubscriptionPageTemplate(content, user, rawLinks, path+"/usage", strings.TrimSpace(settings.SubscriptionSupportURL), strings.TrimSpace(settings.SubscriptionProfileTitle), req.Identifier, vpnInfo)
 }
 
 func renderClashLikeYAML(username string, links []string, meta bool) (string, error) {
+	return renderClashSubscription(username, links, meta, false)
+}
+
+func renderClashSubscription(username string, links []string, meta, grouped bool) (string, error) {
 	var b strings.Builder
 	proxyNames := make([]string, 0, len(links))
 	b.WriteString("proxies:\n")
@@ -1234,6 +1360,10 @@ func renderClashLikeYAML(username string, links []string, meta bool) (string, er
 		proxyNames = append(proxyNames, name)
 		writeClashProxy(&b, proxy)
 	}
+	if grouped && len(proxyNames) == 0 {
+		// Avoid an empty url-test group or an implicit direct route.
+		return "proxies: []\nproxy-groups: []\nrules:\n  - MATCH,REJECT\n", nil
+	}
 	b.WriteString("proxy-groups:\n  - name: ")
 	b.WriteString(yamlQuote("♻️ Automatic"))
 	b.WriteString("\n    type: url-test\n    url: http://www.gstatic.com/generate_204\n    interval: 300\n")
@@ -1258,8 +1388,8 @@ func renderClashLikeYAML(username string, links []string, meta bool) (string, er
 		b.WriteString(yamlQuote(name))
 		b.WriteString("\n")
 	}
-	b.WriteString("rules:\n  - MATCH,")
-	b.WriteString(yamlQuote(username))
+	b.WriteString("rules:\n  - ")
+	b.WriteString(yamlQuote("MATCH," + username))
 	b.WriteString("\n")
 	return b.String(), nil
 }
@@ -1269,6 +1399,10 @@ func renderSingBoxJSON(links []string) (string, error) {
 }
 
 func renderSingBoxJSONWithTemplate(links []string, templateContent string, settingsContent string) (string, error) {
+	return renderSingBoxSubscription(links, templateContent, settingsContent, false)
+}
+
+func renderSingBoxSubscription(links []string, templateContent string, settingsContent string, grouped bool) (string, error) {
 	config, err := singBoxSubscriptionTemplate(templateContent)
 	if err != nil {
 		return "", err
@@ -1338,6 +1472,16 @@ func renderSingBoxJSONWithTemplate(links []string, templateContent string, setti
 		applySingBoxTransportSettings(outbound, settings)
 		proxies = append(proxies, outbound)
 		tags = append(tags, tag)
+	}
+	if grouped && len(tags) == 0 {
+		// The normal template references a proxy selector from DNS and routing.
+		// No eligible proxies remain to populate it.
+		return marshalPretty(map[string]any{
+			"outbounds": []any{},
+			"route": map[string]any{"rules": []any{
+				map[string]any{"network": []string{"tcp", "udp"}, "action": "reject"},
+			}},
+		})
 	}
 	templateOutbounds = configureSingBoxGroups(templateOutbounds, tags)
 	for _, proxy := range proxies {
@@ -1783,8 +1927,7 @@ func singBoxVMessOutbound(link string, tag string) (map[string]any, bool) {
 	query.Set("type", jsonvalue.FirstNonEmpty(payload["net"], "tcp"))
 	query.Set("security", jsonvalue.String(payload["tls"]))
 	query.Set("headerType", jsonvalue.String(payload["type"]))
-	query.Set("path", jsonvalue.String(payload["path"]))
-	query.Set("host", jsonvalue.String(payload["host"]))
+	setVMessTransport(query, payload)
 	query.Set("sni", jsonvalue.FirstNonEmpty(payload["sni"], payload["host"]))
 	query.Set("fp", jsonvalue.String(payload["fp"]))
 	query.Set("cs", jsonvalue.FirstNonEmpty(payload["cs"], payload["cipherSuites"]))
@@ -2215,68 +2358,35 @@ func renderXrayJSONSubscription(links []string, reverse bool) (string, error) {
 }
 
 func renderXrayJSONSubscriptionWithMetadata(links []string, metadata []ConfigLinkMetadata, reverse bool, templateContent, muxTemplateContent string, current bool) (string, error) {
-	configs := make([]map[string]any, 0, len(links))
-	templateConfig := defaultV2RayClientConfig()
-	if strings.TrimSpace(templateContent) != "" {
-		if err := json.Unmarshal([]byte(templateContent), &templateConfig); err != nil {
-			return "", fmt.Errorf("invalid v2ray subscription template: %w", err)
-		}
+	renderer := xraySubscriptionRenderer{
+		current: current, hostTemplates: current, muxTemplate: muxTemplateContent,
+		readTemplate: func() (settingsapp.TemplateContent, error) {
+			return settingsapp.TemplateContent{Content: templateContent}, nil
+		},
 	}
-	for i, link := range links {
-		parsed, parseErr := parseSubscriptionShareURL(link)
-		scheme, knownScheme := supportedSubscriptionScheme(link, parsed)
-		if parseErr != nil && knownScheme {
-			return "", subscriptionLinkConversionError("Xray JSON", i, scheme, parseErr)
-		}
-		if parseErr == nil && (parsed.Scheme == "hysteria2" || parsed.Scheme == "hy2") {
-			if obfs := parsed.Query().Get("obfs"); !current && strings.EqualFold(obfs, "gecko") {
-				return "", fmt.Errorf("generic Xray JSON targets stable v26.3.27 and cannot represent Hysteria 2 Gecko introduced in 26.6.1; use raw, Mihomo, sing-box, or xray-json output")
-			} else if obfs != "" && ((!current && obfs != "salamander") || (current && !strings.EqualFold(obfs, "salamander") && !strings.EqualFold(obfs, "gecko"))) {
-				return "", fmt.Errorf("Xray JSON cannot safely represent Hysteria 2 obfs %q from a standard URI", obfs)
-			}
-		}
-		if err := xrayJSONMKCPCompatibilityError(link, parsed, current); err != nil {
-			return "", err
-		}
-		if err := xrayJSONFinalMaskCompatibilityError(link, parsed, current); err != nil {
-			return "", err
-		}
-		if err := xrayJSONTLSCompatibilityError(link, parsed); err != nil {
-			return "", err
-		}
-		remark, outbound, ok := v2rayOutboundFromShareLinkForDialect(link, current)
-		if !ok {
-			if knownScheme {
-				return "", subscriptionLinkConversionError("Xray JSON", i, scheme, nil)
-			}
-			continue
-		}
-		if i < len(metadata) {
-			if err := applyV2RayConfigLinkMetadata(outbound, metadata[i], muxTemplateContent, parseErr == nil && shareLinkHasFinalMask(link, parsed), current); err != nil {
-				return "", err
-			}
-		}
-		if err := prepareV2RayOutboundFinalMask(outbound, current); err != nil {
-			return "", err
-		}
-		config := cloneJSONMap(templateConfig)
-		config["remarks"] = remark
-		existing := jsonvalue.ListAny(config["outbounds"])
-		config["outbounds"] = append([]any{outbound}, existing...)
-		if current {
-			config, _ = xrayconfig.NormalizePayloadForXrayVersion(config, "26.9.9")
-		}
-		configs = append(configs, config)
+	return renderer.render(ConfigLinksResponse{Links: links, Metadata: metadata}, reverse)
+}
+
+func flattenXrayJSONSubscription(body string) (string, error) {
+	var configs []map[string]any
+	decoder := json.NewDecoder(strings.NewReader(body))
+	decoder.UseNumber()
+	if err := decoder.Decode(&configs); err != nil {
+		return "", err
 	}
-	if reverse {
-		for i, j := 0, len(configs)-1; i < j; i, j = i+1, j-1 {
-			configs[i], configs[j] = configs[j], configs[i]
+	for _, config := range configs {
+		for _, outbound := range jsonvalue.ListAny(config["outbounds"]) {
+			xrayconfig.PortableClientOutbound(mapValue(outbound))
 		}
 	}
 	return marshalPretty(configs)
 }
 
 func applyV2RayConfigLinkMetadata(outbound map[string]any, metadata ConfigLinkMetadata, muxTemplateContent string, finalMaskInLink, current bool) error {
+	if metadata.hysteriaPort > 0 && outbound["protocol"] == "hysteria" {
+		// Keep the full udpHop port set while restoring this route's primary port.
+		mapValue(outbound["settings"])["port"] = metadata.hysteriaPort
+	}
 	if len(metadata.FinalMask) > 0 && !finalMaskInLink {
 		finalMask := cloneJSONMap(metadata.FinalMask)
 		if err := prepareV2RayFinalMask(finalMask, current); err != nil {
@@ -2314,7 +2424,7 @@ func applyV2RayConfigLinkMetadata(outbound map[string]any, metadata ConfigLinkMe
 		}
 		stream["finalmask"] = finalMask
 	}
-	if metadata.MuxEnabled && !v2rayOutboundUsesVision(outbound) {
+	if metadata.usesMuxTemplate(outbound) {
 		mux, err := v2rayMuxTemplate(muxTemplateContent)
 		if err != nil {
 			return err
@@ -2322,20 +2432,30 @@ func applyV2RayConfigLinkMetadata(outbound map[string]any, metadata ConfigLinkMe
 		mux["enabled"] = true
 		outbound["mux"] = mux
 	}
-	if err := ValidateHostClientSettings(metadata.ClientSettings); err != nil {
+	settings := outboundHostSettings(outbound, metadata.ClientSettings)
+	if err := (hostSettingsValidator{stored: true}).validate(settings); err != nil {
 		return err
 	}
-	applyHostClientSettings(outbound, metadata.ClientSettings)
+	applyHostClientSettingsForDialect(outbound, settings, current)
 	return nil
+}
+
+func (m ConfigLinkMetadata) usesMuxTemplate(outbound map[string]any) bool {
+	// Legacy Vision hosts remain unchanged. An explicit XUDP pool can
+	// opt in to UDP multiplexing, but the server never accepts TCP mux.
+	return m.MuxEnabled && (!v2rayOutboundUsesVision(outbound) || hostVisionUDPMux(mapValue(m.ClientSettings["mux"])))
 }
 
 func v2rayOutboundUsesVision(outbound map[string]any) bool {
 	if !strings.EqualFold(jsonvalue.String(outbound["protocol"]), "vless") {
 		return false
 	}
+	if normalizeFlowForServer(jsonvalue.String(mapValue(outbound["settings"])["flow"])) == "xtls-rprx-vision" {
+		return true
+	}
 	for _, server := range listOfMaps(mapValue(outbound["settings"])["vnext"]) {
 		for _, user := range listOfMaps(server["users"]) {
-			if strings.EqualFold(jsonvalue.String(user["flow"]), "xtls-rprx-vision") {
+			if normalizeFlowForServer(jsonvalue.String(user["flow"])) == "xtls-rprx-vision" {
 				return true
 			}
 		}
@@ -2495,9 +2615,47 @@ func v2rayOutboundFromShareLinkForDialect(link string, current bool) (string, ma
 		return v2rayVMessOutbound(link, current)
 	case "hysteria", "hysteria2", "hy2":
 		return v2rayHysteriaOutbound(parsed)
+	case "masque":
+		return v2rayMasqueOutbound(parsed)
 	default:
 		return "", nil, false
 	}
+}
+
+func v2rayMasqueOutbound(parsed *url.URL) (string, map[string]any, bool) {
+	port, ok := parseURLPort(parsed)
+	if !ok || parsed.User == nil {
+		return "", nil, false
+	}
+	user := parsed.User.Username()
+	pass, _ := parsed.User.Password()
+	if user == "" || pass == "" {
+		return "", nil, false
+	}
+	query := parsed.Query()
+	query.Set("security", "tls")
+	masqueSettings := map[string]any{"user": user, "pass": pass}
+	if host := query.Get("host"); host != "" {
+		masqueSettings["host"] = host
+	}
+	if path := query.Get("path"); path != "" {
+		masqueSettings["path"] = path
+	}
+	outbound := map[string]any{
+		"tag":      "proxy",
+		"protocol": "masque",
+		"settings": map[string]any{
+			"address": parsed.Hostname(),
+			"port":    port,
+		},
+		"streamSettings": map[string]any{
+			"network":        "masque",
+			"security":       "tls",
+			"masqueSettings": masqueSettings,
+			"tlsSettings":    v2rayTLSSettings(query),
+		},
+	}
+	return v2rayLinkRemark(parsed), outbound, true
 }
 
 func v2rayVLESSOutbound(parsed *url.URL, current bool) (string, map[string]any, bool) {
@@ -2659,8 +2817,7 @@ func v2rayHysteriaOutbound(parsed *url.URL) (string, map[string]any, bool) {
 		tlsQuery.Set("pcs", pin)
 	}
 	hysteriaSettings := map[string]any{
-		"version":        version,
-		"udpIdleTimeout": 60,
+		"version": version,
 	}
 	if auth := outboundsubapp.DecodedURLUserInfo(parsed.User); auth != "" {
 		hysteriaSettings["auth"] = auth
@@ -2701,6 +2858,17 @@ func v2rayHysteriaOutbound(parsed *url.URL) (string, map[string]any, bool) {
 		"streamSettings": stream,
 	}
 	return v2rayLinkRemark(parsed), outbound, true
+}
+
+func setVMessTransport(query url.Values, payload map[string]any) {
+	query.Set("path", jsonvalue.String(payload["path"]))
+	query.Set("host", jsonvalue.String(payload["host"]))
+	if network := query.Get("type"); network == "grpc" || network == "gun" {
+		query.Set("serviceName", jsonvalue.FirstNonEmpty(payload["serviceName"], payload["path"]))
+		query.Set("authority", jsonvalue.FirstNonEmpty(payload["authority"], payload["host"]))
+		query.Set("mode", jsonvalue.FirstNonEmpty(payload["mode"], payload["type"]))
+	}
+	query.Set("heartbeatPeriod", jsonvalue.String(payload["heartbeatPeriod"]))
 }
 
 func v2rayVMessOutbound(link string, current bool) (string, map[string]any, bool) {
@@ -2746,8 +2914,7 @@ func v2rayVMessOutbound(link string, current bool) (string, map[string]any, bool
 	} else {
 		query.Set("headerType", jsonvalue.String(payload["type"]))
 	}
-	query.Set("path", jsonvalue.String(payload["path"]))
-	query.Set("host", jsonvalue.String(payload["host"]))
+	setVMessTransport(query, payload)
 	query.Set("sni", jsonvalue.FirstNonEmpty(payload["sni"], payload["host"]))
 	query.Set("fp", jsonvalue.String(payload["fp"]))
 	query.Set("cs", jsonvalue.FirstNonEmpty(payload["cs"], payload["cipherSuites"]))
@@ -2802,7 +2969,11 @@ func v2rayStreamSettingsForDialect(query url.Values, current bool) map[string]an
 			settings["path"] = path
 		}
 		if host := query.Get("host"); host != "" {
-			settings["headers"] = map[string]any{"Host": host}
+			if current {
+				settings["host"] = host
+			} else {
+				settings["headers"] = map[string]any{"Host": host}
+			}
 		}
 		if heartbeat := jsonvalue.Int(query.Get("heartbeatPeriod")); heartbeat > 0 {
 			settings["heartbeatPeriod"] = heartbeat
@@ -2888,7 +3059,7 @@ func v2rayStreamSettingsForDialect(query url.Values, current bool) map[string]an
 				extraMap := map[string]any{}
 				for _, key := range []string{
 					"scMaxEachPostBytes", "scMinPostsIntervalMs",
-					"xPaddingBytes", "noGRPCHeader", "keepAlivePeriod", "xmux",
+					"xPaddingBytes", "noGRPCHeader", "h2Params", "xmux",
 					"xPaddingObfsMode", "xPaddingKey", "xPaddingHeader", "xPaddingPlacement", "xPaddingMethod",
 					"uplinkHTTPMethod", "seqPlacement", "seqKey",
 					"uplinkDataPlacement", "uplinkDataKey", "uplinkChunkSize", "downloadSettings",
@@ -3160,10 +3331,10 @@ func xrayJSONCurrentFinalMaskCompatibilityError(link string, parsed *url.URL) er
 
 func xrayJSONCurrentFinalMaskValueCompatibilityError(finalMask map[string]any) error {
 	currentTypes := map[string]map[string]bool{
-		"tcp": {"header-custom": true, "fragment": true, "sudoku": true},
+		"tcp": {"header-custom": true, "fragment": true, "sudoku": true, "xmc": true},
 		"udp": {
 			"header-custom": true, "mkcp-legacy": true, "noise": true, "salamander": true,
-			"sudoku": true, "xdns": true, "xicmp": true, "realm": true,
+			"sudoku": true, "xdns": true, "xicmp": true, "realm": true, "udphop": true,
 		},
 	}
 	for family, supported := range currentTypes {
@@ -3173,7 +3344,7 @@ func xrayJSONCurrentFinalMaskValueCompatibilityError(finalMask map[string]any) e
 			if !supported[typeName] {
 				return fmt.Errorf("xray-json cannot represent unsupported FinalMask %s type %q", strings.ToUpper(family), typeName)
 			}
-			if family == "udp" && (typeName == "realm" || typeName == "xicmp") && index != 0 {
+			if family == "udp" && finalMaskFirstUDP(typeName) && index != 0 {
 				return fmt.Errorf("xray-json requires FinalMask UDP %s at index 0", typeName)
 			}
 			if family == "udp" && typeName == "sudoku" && index != len(masks)-1 {
@@ -3294,8 +3465,8 @@ func v2rayRealitySettings(query url.Values) map[string]any {
 	if pbk := query.Get("pbk"); pbk != "" {
 		settings["publicKey"] = pbk
 	}
-	if sid := query.Get("sid"); sid != "" {
-		settings["shortId"] = sid
+	if query.Has("sid") {
+		settings["shortId"] = query.Get("sid")
 	}
 	if spx := query.Get("spx"); spx != "" {
 		settings["spiderX"] = spx
@@ -3451,7 +3622,7 @@ func mergeCurrentGeneratedFinalMask(base, generated map[string]any, afterLeading
 			index = 0
 			if len(existing) > 0 {
 				typeName := strings.ToLower(strings.TrimSpace(jsonvalue.String(mapValue(existing[0])["type"])))
-				if typeName == "realm" || typeName == "xicmp" {
+				if finalMaskFirstUDP(typeName) {
 					index = 1
 				}
 			}
@@ -3667,7 +3838,7 @@ var (
 	subscriptionDirectUserLinksPattern     = regexp.MustCompile(`\{\{\s*user\.links\s*\}\}`)
 )
 
-func renderSubscriptionPageTemplate(content string, user UserDetail, links []string, usageURL string, supportURL string, token string, vpnInfo ...map[string]any) (string, error) {
+func renderSubscriptionPageTemplate(content string, user UserDetail, links []string, usageURL string, supportURL string, profileTitle string, token string, vpnInfo ...map[string]any) (string, error) {
 	if err := registerSubscriptionTemplateFilters(); err != nil {
 		return "", err
 	}
@@ -3678,7 +3849,7 @@ func renderSubscriptionPageTemplate(content string, user UserDetail, links []str
 	if err != nil {
 		return "", err
 	}
-	rendered, err := tpl.Execute(subscriptionTemplateContext(user, links, usageURL, supportURL, token, vpnInfo...))
+	rendered, err := tpl.Execute(subscriptionTemplateContext(user, links, usageURL, supportURL, profileTitle, token, vpnInfo...))
 	if err != nil {
 		return "", err
 	}
@@ -3722,7 +3893,7 @@ func normalizeLegacySubscriptionTemplate(content string) string {
 	return normalized
 }
 
-func subscriptionTemplateContext(user UserDetail, links []string, usageURL string, supportURL string, token string, vpnInfo ...map[string]any) pongo2.Context {
+func subscriptionTemplateContext(user UserDetail, links []string, usageURL string, supportURL string, profileTitle string, token string, vpnInfo ...map[string]any) pongo2.Context {
 	var dataLimit any
 	if user.DataLimit != nil && *user.DataLimit > 0 {
 		dataLimit = *user.DataLimit
@@ -3740,31 +3911,64 @@ func subscriptionTemplateContext(user UserDetail, links []string, usageURL strin
 		vpn = vpnInfo[0]
 	}
 	placeholder, _ := vpn["placeholder"].(bool)
+	onlineCount := user.OnlineCount
+	if value, ok := vpn["online_count"].(int64); ok {
+		onlineCount = value
+	}
+	announce, _ := vpn["announce"].(string)
+	announceURL, _ := vpn["announce_url"].(string)
+	webPushPublicKey, _ := vpn["web_push_public_key"].(string)
+	webPushBaseURL, _ := vpn["web_push_base_url"].(string)
+	if webPushBaseURL == "" && strings.HasSuffix(usageURL, "/usage") {
+		webPushBaseURL = strings.TrimSuffix(usageURL, "/usage") + "/push"
+	}
+	webPushSWURL := "/rebecca-sub-sw.js"
+	webPushManifestURL := ""
+	if webPushBaseURL != "" {
+		webPushSWURL = webPushBaseURL + "/sw.js"
+		webPushManifestURL = webPushBaseURL + "/manifest.webmanifest"
+	}
 	context := pongo2.Context{
 		"user": map[string]any{
-			"username":                  user.Username,
-			"status":                    user.Status,
-			"status_class":              subscriptionStatusClass(user.Status),
-			"data_limit":                dataLimit,
-			"used_traffic":              user.UsedTraffic,
-			"data_limit_reset_strategy": resetStrategy,
-			"expire":                    expire,
-			"created_at":                user.CreatedAt,
-			"online_at":                 user.OnlineAt,
-			"links":                     links,
-			"subscription_url":          user.SubscriptionURL,
-			"subscription_urls":         user.SubscriptionURLs,
-			"service_id":                user.ServiceID,
-			"service_name":              user.ServiceName,
-			"placeholder":               placeholder,
+			"username":                   user.Username,
+			"status":                     user.Status,
+			"status_class":               subscriptionStatusClass(user.Status),
+			"data_limit":                 dataLimit,
+			"used_traffic":               user.UsedTraffic,
+			"data_limit_reset_strategy":  resetStrategy,
+			"expire":                     expire,
+			"created_at":                 user.CreatedAt,
+			"online_at":                  user.OnlineAt,
+			"online_count":               onlineCount,
+			"announce":                   announce,
+			"announce_url":               announceURL,
+			"links":                      links,
+			"subscription_url":           user.SubscriptionURL,
+			"subscription_urls":          user.SubscriptionURLs,
+			"service_id":                 user.ServiceID,
+			"service_name":               user.ServiceName,
+			"placeholder":                placeholder,
+			"subscription_profile_title": profileTitle,
+			"profile_title":              profileTitle,
+			"brand_name":                 profileTitle,
 		},
-		"links":             links,
-		"links_text":        legacyTemplateStringList(links),
-		"usage_url":         usageURL,
-		"support_url":       supportURL,
-		"token":             token,
-		"current_timestamp": time.Now().UTC().Unix(),
-		"remaining_days":    subscriptionRemainingDaysInt(user.Expire),
+		"links":                      links,
+		"links_text":                 legacyTemplateStringList(links),
+		"announce":                   announce,
+		"announce_url":               announceURL,
+		"usage_url":                  usageURL,
+		"support_url":                supportURL,
+		"subscription_profile_title": profileTitle,
+		"profile_title":              profileTitle,
+		"brand_name":                 profileTitle,
+		"token":                      token,
+		"current_timestamp":          time.Now().UTC().Unix(),
+		"remaining_days":             subscriptionRemainingDaysInt(user.Expire),
+		"web_push_enabled":           webPushPublicKey != "",
+		"web_push_public_key":        webPushPublicKey,
+		"web_push_base_url":          webPushBaseURL,
+		"web_push_sw_url":            webPushSWURL,
+		"web_push_manifest_url":      webPushManifestURL,
 	}
 	for _, key := range []string{"openvpn", "wireguard", "amneziawg", "l2tp", "pptp", "ikev2", "anyconnect", "sstp", "gre"} {
 		if value, ok := vpn[key]; ok {
@@ -4128,8 +4332,7 @@ func clashVMessProxy(name string, parsed *url.URL) (map[string]any, bool) {
 	}
 	query := url.Values{}
 	query.Set("security", security)
-	query.Set("path", jsonvalue.String(payload["path"]))
-	query.Set("host", jsonvalue.String(payload["host"]))
+	setVMessTransport(query, payload)
 	query.Set("sni", jsonvalue.FirstNonEmpty(payload["sni"], payload["host"]))
 	query.Set("fp", jsonvalue.String(payload["fp"]))
 	query.Set("cs", jsonvalue.FirstNonEmpty(payload["cs"], payload["cipherSuites"]))

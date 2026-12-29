@@ -1,4 +1,27 @@
 import { ALPN_OPTION, UTLS_FINGERPRINT } from "utils/outbound";
+import { sniffingDestinationsFor, supportsSniffing } from "./inboundCapabilities";
+import { generateWireguardKeypair } from "./wireguard";
+import { pruneNulls } from "./xrayRawFields";
+import {
+	upgradeFinalMaskLayers,
+	finalMaskValidationError,
+	getFinalMaskCapabilities,
+} from "./finalmask";
+import {
+	awgExtraFromSettings,
+	awgExtraToSettings,
+	awgHeaderValue,
+	isAwgHeader,
+} from "./awgFields";
+import {
+	buildXhttpDownload,
+	createDefaultXhttpDownload,
+	flattenXhttpExtra,
+	validateXhttpDownload,
+	type XhttpDownloadErrorKey,
+	type XhttpDownloadForm,
+	xhttpDownloadFromRaw,
+} from "./xhttpDownload";
 
 export type Protocol =
 	| "vmess"
@@ -6,6 +29,7 @@ export type Protocol =
 	| "trojan"
 	| "shadowsocks"
 	| "hysteria"
+	| "masque"
 	| "ssh"
 	| "mtproto"
 	| "web"
@@ -19,7 +43,10 @@ export type Protocol =
 	| "ikev2"
 	| "anyconnect"
 	| "http"
-	| "socks";
+	| "mixed"
+	| "tunnel"
+	| "tun"
+	| "wireguard-xray";
 export type StreamNetwork =
 	| "tcp"
 	| "ws"
@@ -30,7 +57,9 @@ export type StreamNetwork =
 	| "httpupgrade"
 	| "splithttp"
 	| "xhttp"
-	| "hysteria";
+	| "hysteria"
+	| "masque"
+	| "xdrive";
 export type StreamSecurity = "none" | "tls" | "reality";
 
 export type RawInbound = {
@@ -47,6 +76,7 @@ export type RawInbound = {
 	downlink?: number;
 	usage_coefficient?: number;
 	validation_error?: string;
+	compatibility_warning?: string;
 };
 
 export const getInboundTraffic = (inbound: RawInbound) => {
@@ -81,6 +111,15 @@ export type TlsCertificateForm = {
 	oneTimeLoading: boolean;
 	usage: string;
 	buildChain: boolean;
+};
+
+export type WireguardPeerForm = {
+	publicKey: string;
+	privateKey: string;
+	preSharedKey: string;
+	allowedIPs: string;
+	keepAlive: string;
+	comment: string;
 };
 
 export type ProxyAccountForm = {
@@ -142,6 +181,8 @@ export type SockoptFormValues = {
 
 export type InboundFormValues = {
 	tag: string;
+	note?: string;
+	tags?: string[];
 	listen: string;
 	port: string;
 	protocol: Protocol;
@@ -350,6 +391,13 @@ export type InboundFormValues = {
 	xhttpXmuxHMaxRequestTimes: string;
 	xhttpXmuxHMaxReusableSecs: string;
 	xhttpXmuxHKeepAlivePeriod: string;
+	xhttpDownload: XhttpDownloadForm;
+	xhttpRawSettings: Record<string, any>;
+	xhttpH2Params: string;
+	finalmaskRaw: Record<string, any>;
+	streamRaw: Record<string, any>;
+	hysteriaMasqueradeXForwarded: boolean;
+	vlessTestseed: string;
 
 	// vless extras
 	vlessSelectedAuth: string;
@@ -363,11 +411,42 @@ export type InboundFormValues = {
 	httpAccounts: ProxyAccountForm[];
 	httpAllowTransparent: boolean;
 
-	// SOCKS inbound
+	// Mixed (SOCKS/HTTP) inbound
 	socksAuth: "password" | "noauth";
 	socksAccounts: ProxyAccountForm[];
 	socksUdpEnabled: boolean;
 	socksUdpIp: string;
+
+	// MASQUE inbound
+	masqueAddress: string;
+	masqueMtu: string;
+	masquePath: string;
+
+	// Tunnel inbound
+	tunnelRewriteAddress: string;
+	tunnelRewritePort: string;
+	tunnelPortMap: string;
+	tunnelAllowedNetwork: "tcp" | "udp" | "tcp,udp";
+	tunnelFollowRedirect: boolean;
+
+	// TUN inbound
+	tunName: string;
+	tunDesc: string;
+	tunMtu: string;
+	tunGateway: string;
+	tunDns: string;
+	tunUserLevel: string;
+	tunAutoRoutingTable: string;
+	tunAutoOutboundsInterface: string;
+	tunAutoSystemDnsToGateway: "" | "true" | "false";
+	tunWfpBlockLeak: string;
+
+	// WireGuard (Xray) inbound
+	wgxSecretKey: string;
+	wgxMtu: string;
+	wgxNoKernelTun: boolean;
+	wgxDns: string;
+	wgxPeers: WireguardPeerForm[];
 
 	// OpenVPN virtual inbound
 	ovTransport: "udp" | "tcp";
@@ -415,6 +494,7 @@ export type InboundFormValues = {
 	awgH2: string;
 	awgH3: string;
 	awgH4: string;
+	awgExtra: Record<string, any>;
 
 	greLocalAddress: string;
 	greMTU: string;
@@ -544,6 +624,7 @@ export const protocolOptions: Protocol[] = [
 	"trojan",
 	"shadowsocks",
 	"hysteria",
+	"masque",
 	"ssh",
 	"mtproto",
 	"web",
@@ -557,8 +638,27 @@ export const protocolOptions: Protocol[] = [
 	"ikev2",
 	"anyconnect",
 	"http",
-	"socks",
+	"mixed",
+	"tunnel",
+	"tun",
+	"wireguard-xray",
 ];
+
+export const protocolLabel = (protocol: string): string =>
+	protocol === "wireguard-xray" ? "WIREGUARD(XRAY)" : protocol.toUpperCase();
+
+export const HOSTLESS_PROTOCOLS: Protocol[] = [
+	"http",
+	"mixed",
+	"tunnel",
+	"tun",
+	"wireguard-xray",
+];
+
+export const protocolSupportsHosts = (protocol: string): boolean =>
+	!HOSTLESS_PROTOCOLS.includes(protocol as Protocol) &&
+	protocol !== "mtproto" &&
+	protocol !== "web";
 export const shadowsocksNetworkOptions: InboundFormValues["shadowsocksNetwork"][] =
 	["tcp,udp", "tcp", "udp"];
 export const streamNetworks: StreamNetwork[] = [
@@ -572,6 +672,7 @@ export const streamNetworks: StreamNetwork[] = [
 	"splithttp",
 	"xhttp",
 	"hysteria",
+	"xdrive",
 ];
 export const streamSecurityOptions: StreamSecurity[] = [
 	"none",
@@ -714,11 +815,16 @@ const createDefaultSockopt = (): SockoptFormValues => ({
 
 const parsePort = (value: string): number | string => {
 	if (!value) return 0;
-	const numeric = Number(value);
+	const normalized = value
+		.split(",")
+		.map((part) => part.trim())
+		.filter(Boolean)
+		.join(",");
+	const numeric = Number(normalized);
 	if (!Number.isNaN(numeric) && numeric > 0) {
 		return numeric;
 	}
-	return value.trim();
+	return normalized;
 };
 
 const isValidPortText = (value: string): boolean => {
@@ -727,6 +833,48 @@ const isValidPortText = (value: string): boolean => {
 	const port = Number(cleaned);
 	return Number.isInteger(port) && port >= 1 && port <= 65535;
 };
+
+const MULTI_PORT_PROTOCOLS = new Set([
+	"vmess",
+	"vless",
+	"trojan",
+	"shadowsocks",
+	"hysteria",
+]);
+
+export const supportsMultiplePorts = (protocol: string): boolean =>
+	MULTI_PORT_PROTOCOLS.has(protocol);
+
+const ASCII_TAG_PROTOCOLS = new Set([
+	"ssh",
+	"mtproto",
+	"web",
+	"openvpn",
+	"wireguard",
+	"amneziawg",
+	"sstp",
+	"gre",
+	"l2tp",
+	"pptp",
+	"ikev2",
+	"anyconnect",
+]);
+
+export const inboundTagAllowsEmoji = (protocol: string): boolean =>
+	!ASCII_TAG_PROTOCOLS.has(protocol);
+
+const isValidPortList = (value: string): boolean => {
+	const parts = value.split(",").map((part) => part.trim());
+	if (!parts.every((part) => isValidPortText(part))) return false;
+	const ports = parts.map(Number);
+	return new Set(ports).size === ports.length;
+};
+
+export const inboundPortNumbers = (value: string): number[] =>
+	value
+		.split(",")
+		.map((part) => Number(part.trim()))
+		.filter((port) => Number.isInteger(port) && port > 0);
 
 const isHostPortTarget = (value: string): boolean => {
 	const cleaned = value.trim();
@@ -865,17 +1013,48 @@ const validatePacketSizeRange = (value: string): boolean => {
 };
 
 export type InboundFormValidationErrors = Partial<
-	Record<keyof InboundFormValues, string>
+	Record<keyof InboundFormValues | XhttpDownloadErrorKey, string>
 >;
+
+export const inboundFinalMaskCapabilities = (values: InboundFormValues) =>
+	getFinalMaskCapabilities({
+		protocol: values.protocol,
+		network: values.streamNetwork,
+		alpn: (values.tlsAlpn ?? []).join(","),
+		security: values.streamSecurity,
+		flow: values.vlessFlow,
+		proxyNetwork: values.shadowsocksNetwork,
+	});
 
 export const validateInboundFormFields = (
 	values: InboundFormValues,
 ): InboundFormValidationErrors => {
 	const errors: InboundFormValidationErrors = {};
+	if (values.protocol === "vless" && values.vlessTestseed.trim()) {
+		const seed = values.vlessTestseed.split(/[\s,]+/).filter(Boolean);
+		if (seed.length !== 4 || !seed.every((item) => /^\d+$/.test(item))) {
+			errors.vlessTestseed = "testseed needs exactly four whole numbers.";
+		}
+	}
+	if (values.protocol !== "hysteria") {
+		const maskError = finalMaskValidationError(
+			pruneNulls(values.finalmaskRaw ?? {}),
+			inboundFinalMaskCapabilities(values),
+		);
+		if (maskError) errors.finalmaskRaw = maskError;
+	}
 	if (!values.tag?.trim()) {
 		errors.tag = "Inbound tag is required.";
 	}
-	if (!isValidPortText(values.port ?? "")) {
+	const portText = values.port ?? "";
+	if (values.protocol === "tun") {
+		// TUN has no listener, so there is no port to validate.
+	} else if (supportsMultiplePorts(values.protocol)) {
+		if (!isValidPortList(portText)) {
+			errors.port =
+				"Enter one port, or several separated by commas such as 443,8443. Each must be between 1 and 65535, without repeats.";
+		}
+	} else if (!isValidPortText(portText)) {
 		errors.port = "Port must be a number between 1 and 65535.";
 	}
 	const usageCoefficient = Number(values.usageCoefficient);
@@ -885,6 +1064,68 @@ export const validateInboundFormFields = (
 		usageCoefficient > 100
 	) {
 		errors.usageCoefficient = "Usage coefficient must be between 0.01 and 100.";
+	}
+	if (values.protocol === "http" || values.protocol === "mixed") {
+		const accounts =
+			values.protocol === "http" ? values.httpAccounts : values.socksAccounts;
+		const needsAccounts =
+			values.protocol === "mixed" && values.socksAuth === "password";
+		const incomplete = accounts.some(
+			(account) => !!account.user.trim() !== !!account.pass.trim(),
+		);
+		const filled = accounts.filter(
+			(account) => account.user.trim() && account.pass.trim(),
+		);
+		if (incomplete) {
+			errors[values.protocol === "http" ? "httpAccounts" : "socksAccounts"] =
+				"Every account needs a user and a password.";
+		} else if (needsAccounts && !filled.length) {
+			errors.socksAccounts = "Password authentication needs at least one account.";
+		}
+	}
+	if (values.protocol === "tunnel") {
+		const hasPortMap = Object.keys(textToPortMap(values.tunnelPortMap)).length > 0;
+		if (
+			!values.tunnelRewriteAddress.trim() &&
+			!hasPortMap &&
+			!values.tunnelFollowRedirect
+		) {
+			errors.tunnelRewriteAddress =
+				"Set a target address, a port map entry or follow redirect.";
+		}
+		if (
+			values.tunnelRewritePort.trim() &&
+			!isValidPortText(values.tunnelRewritePort)
+		) {
+			errors.tunnelRewritePort = "Port must be a number between 1 and 65535.";
+		}
+	}
+	if (values.protocol === "masque") {
+		const mtu = values.masqueMtu.trim();
+		if (mtu && (!/^\d+$/.test(mtu) || Number(mtu) < 1280 || Number(mtu) > 65535)) {
+			errors.masqueMtu = "MTU must be between 1280 and 65535.";
+		}
+		const prefixes = splitLines(values.masqueAddress);
+		const isPrefix = (entry: string) => /^[0-9a-fA-F:.]+\/\d{1,3}$/.test(entry);
+		const v6 = prefixes.filter((entry) => entry.includes(":")).length;
+		if (!prefixes.every(isPrefix) || prefixes.length - v6 > 1 || v6 > 1) {
+			errors.masqueAddress =
+				"Use at most one IPv4 and one IPv6 prefix, such as 10.14.0.1/24.";
+		}
+	}
+	if (values.protocol === "tun") {
+		const mtu = Number(values.tunMtu);
+		if (!Number.isInteger(mtu) || mtu < 0) {
+			errors.tunMtu = "MTU must be a non-negative integer.";
+		}
+	}
+	if (values.protocol === "wireguard-xray") {
+		if (!isWireguardKeyText(values.wgxSecretKey)) {
+			errors.wgxSecretKey = "Secret key must be a 32-byte WireGuard key.";
+		}
+		if (values.wgxPeers.some((peer) => !isWireguardKeyText(peer.publicKey))) {
+			errors.wgxPeers = "Every peer needs a 32-byte public key.";
+		}
 	}
 	if (values.protocol === "pptp" && values.port.trim() !== "1723") {
 		errors.port = "PPTP port must be 1723.";
@@ -1196,6 +1437,16 @@ export const validateInboundFormFields = (
 			errors.xhttpXmuxMaxConnections =
 				"Max connections cannot be combined with max concurrency.";
 		}
+		if (
+			values.xhttpH2Params.trim() &&
+			!parseJsonObject(values.xhttpH2Params)
+		) {
+			errors.xhttpH2Params = "h2Params must be a JSON object.";
+		}
+		Object.assign(
+			errors,
+			validateXhttpDownload(values.xhttpDownload, values.xhttpMode),
+		);
 	}
 	if (values.protocol === "hysteria") {
 		if (values.streamNetwork !== "hysteria") {
@@ -1337,18 +1588,19 @@ export const validateInboundFormFields = (
 		validateWGNumber("wgPersistentKeepalive", "Persistent keepalive", 0, 3600);
 		if (values.protocol === "amneziawg") {
 			for (const [key, label, min, max] of [
-				["awgJc", "Jc", 1, 128],
-				["awgJmin", "Jmin", 1, 1280],
-				["awgJmax", "Jmax", 1, 1280],
-				["awgS1", "S1", 0, 65535],
-				["awgS2", "S2", 0, 65535],
-				["awgH1", "H1", 0, 2147483647],
-				["awgH2", "H2", 0, 2147483647],
-				["awgH3", "H3", 0, 2147483647],
-				["awgH4", "H4", 0, 2147483647],
+				["awgJc", "Jc", 0, 128],
+				["awgJmin", "Jmin", 0, 65535],
+				["awgJmax", "Jmax", 0, 65535],
+				["awgS1", "S1", 0, 1552],
+				["awgS2", "S2", 0, 1608],
 			] as const) {
 				const error = validateIntegerRange(values[key], label, min, max);
 				if (error) errors[key] = error;
+			}
+			for (const key of ["awgH1", "awgH2", "awgH3", "awgH4"] as const) {
+				if (values[key].trim() && !isAwgHeader(values[key])) {
+					errors[key] = "Use a number or a low-high range.";
+				}
 			}
 			if (Number(values.awgJmin) > Number(values.awgJmax)) {
 				errors.awgJmax = "Jmax must be greater than or equal to Jmin.";
@@ -1663,6 +1915,17 @@ const cleanObject = (value: Record<string, any>) => {
 	return value;
 };
 
+const parseJsonObject = (text: string) => {
+	try {
+		const parsed = JSON.parse(text);
+		return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+			? parsed
+			: undefined;
+	} catch {
+		return undefined;
+	}
+};
+
 const cleanOptionalObject = (value: Record<string, any>) => {
 	const cleaned = cleanObject(value);
 	return Object.keys(cleaned).length ? cleaned : undefined;
@@ -1747,6 +2010,53 @@ const createDefaultHeader = (): HeaderForm => ({
 	name: "",
 	value: "",
 });
+
+export const createDefaultWireguardPeer = (): WireguardPeerForm => {
+	const keys = generateWireguardKeypair();
+	return {
+		publicKey: keys.publicKey,
+		privateKey: keys.privateKey,
+		preSharedKey: "",
+		allowedIPs: "",
+		keepAlive: "",
+		comment: "",
+	};
+};
+
+const createRandomProxyAccount = (): ProxyAccountForm => ({
+	user: randomLowerAndNum(8),
+	pass: randomLowerAndNum(12),
+});
+
+const portMapToText = (value: unknown): string =>
+	value && typeof value === "object" && !Array.isArray(value)
+		? Object.entries(value as Record<string, unknown>)
+				.map(([port, target]) => `${port}=${target}`)
+				.join("\n")
+		: "";
+
+const textToPortMap = (value: string): Record<string, string> => {
+	const map: Record<string, string> = {};
+	for (const line of value.split("\n")) {
+		const index = line.indexOf("=");
+		if (index < 1) continue;
+		const port = line.slice(0, index).trim();
+		const target = line.slice(index + 1).trim();
+		if (port && target) map[port] = target;
+	}
+	return map;
+};
+
+const isWireguardKeyText = (value: string): boolean => {
+	const text = value.trim();
+	if (/^[0-9a-fA-F]{64}$/.test(text)) return true;
+	try {
+		const normalized = text.replace(/-/g, "+").replace(/_/g, "/");
+		return atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")).length === 32;
+	} catch {
+		return false;
+	}
+};
 
 const accountToForm = (
 	account: Record<string, any> | undefined,
@@ -1899,16 +2209,7 @@ export const createDefaultInboundForm = (
 	webACMEEmail: "",
 	webSecret: randomHex(),
 	webSiteUpstream: "",
-	sniffingEnabled:
-		protocol !== "openvpn" &&
-		protocol !== "wireguard" &&
-		protocol !== "l2tp" &&
-		protocol !== "pptp" &&
-		protocol !== "ikev2" &&
-		protocol !== "anyconnect" &&
-		protocol !== "ssh" &&
-		protocol !== "mtproto" &&
-		protocol !== "web",
+	sniffingEnabled: supportsSniffing(protocol),
 	sniffingDestinations: ["http", "tls"],
 	sniffingRouteOnly: false,
 	sniffingMetadataOnly: false,
@@ -2039,16 +2340,47 @@ export const createDefaultInboundForm = (
 	xhttpXmuxHMaxRequestTimes: "",
 	xhttpXmuxHMaxReusableSecs: "",
 	xhttpXmuxHKeepAlivePeriod: "",
+	xhttpDownload: createDefaultXhttpDownload(),
+	xhttpRawSettings: {},
+	xhttpH2Params: "",
+	finalmaskRaw: {},
+	streamRaw: {},
+	hysteriaMasqueradeXForwarded: false,
+	vlessTestseed: "",
 	vlessSelectedAuth: "",
 	sockoptEnabled: false,
 	sockopt: createDefaultSockopt(),
 	sockoptRawSettings: {},
-	httpAccounts: [createDefaultProxyAccount()],
+	httpAccounts: [createRandomProxyAccount()],
 	httpAllowTransparent: false,
-	socksAuth: "noauth",
-	socksAccounts: [createDefaultProxyAccount()],
+	socksAuth: protocol === "mixed" ? "password" : "noauth",
+	socksAccounts: [createRandomProxyAccount()],
 	socksUdpEnabled: false,
-	socksUdpIp: "",
+	socksUdpIp: "127.0.0.1",
+	masqueAddress: "10.14.0.1/24\nfd14::1/64",
+	masqueMtu: "",
+	masquePath: "/.well-known/masque/ip/*/*/",
+	tunnelRewriteAddress: "",
+	tunnelRewritePort: "",
+	tunnelPortMap: "",
+	tunnelAllowedNetwork: "tcp,udp",
+	tunnelFollowRedirect: false,
+	tunName: "xray0",
+	tunDesc: "",
+	tunMtu: "1500",
+	tunGateway: "",
+	tunDns: "",
+	tunUserLevel: "0",
+	tunAutoRoutingTable: "",
+	tunAutoOutboundsInterface: "auto",
+	tunAutoSystemDnsToGateway: "",
+	tunWfpBlockLeak: "",
+	wgxSecretKey:
+		protocol === "wireguard-xray" ? generateWireguardKeypair().privateKey : "",
+	wgxMtu: "1420",
+	wgxNoKernelTun: false,
+	wgxDns: "",
+	wgxPeers: [],
 	ovTransport: "udp",
 	ovTunnelPort: "",
 	ovIPv4Pool: "10.66.0.0/16",
@@ -2092,6 +2424,7 @@ export const createDefaultInboundForm = (
 	awgH2: "234567891",
 	awgH3: "345678912",
 	awgH4: "456789123",
+	awgExtra: awgExtraFromSettings({}),
 	greLocalAddress: "",
 	greMTU: "1476",
 	greTTL: "64",
@@ -2221,6 +2554,8 @@ const formToFallback = (fallback: FallbackForm) => {
 	return cleanObject(payload);
 };
 
+const PASSTHROUGH_NETWORKS = ["xdrive"];
+
 export const rawInboundToFormValues = (raw: RawInbound): InboundFormValues => {
 	const protocol = protocolOptions.includes(raw.protocol as Protocol)
 		? (raw.protocol as Protocol)
@@ -2234,7 +2569,12 @@ export const rawInboundToFormValues = (raw: RawInbound): InboundFormValues => {
 		protocol === "sstp" ||
 		protocol === "gre";
 	const sniffing = raw.sniffing ?? {};
-	const stream = raw.streamSettings ?? {};
+	const stream = raw.streamSettings?.xhttpSettings
+		? {
+				...raw.streamSettings,
+				xhttpSettings: flattenXhttpExtra(raw.streamSettings.xhttpSettings),
+			}
+		: (raw.streamSettings ?? {});
 	const tlsSettings = stream.tlsSettings ?? {};
 	const tlsSettingsMeta =
 		tlsSettings && typeof tlsSettings.settings === "object"
@@ -2606,7 +2946,7 @@ export const rawInboundToFormValues = (raw: RawInbound): InboundFormValues => {
 			stream?.tcpSettings?.header?.request?.headers?.Host,
 		),
 		tcpHttpPath: Array.isArray(stream?.tcpSettings?.header?.request?.path)
-			? stream.tcpSettings.header.request.path[0]
+			? (stream.tcpSettings.header.request.path[0] ?? "")
 			: base.tcpHttpPath,
 		grpcServiceName: stream?.grpcSettings?.serviceName ?? base.grpcServiceName,
 		grpcAuthority: stream?.grpcSettings?.authority ?? base.grpcAuthority,
@@ -2767,6 +3107,25 @@ export const rawInboundToFormValues = (raw: RawInbound): InboundFormValues => {
 		xhttpXmuxHKeepAlivePeriod: toInputValue(
 			stream?.xhttpSettings?.xmux?.hKeepAlivePeriod,
 		),
+		xhttpDownload: xhttpDownloadFromRaw(
+			stream?.xhttpSettings?.downloadSettings,
+		),
+		xhttpRawSettings: stream.xhttpSettings ?? {},
+		finalmaskRaw: upgradeFinalMaskLayers(
+			JSON.parse(JSON.stringify(stream.finalmask ?? {})),
+		),
+		streamRaw: PASSTHROUGH_NETWORKS.includes(stream.network ?? "")
+			? JSON.parse(JSON.stringify(stream))
+			: {},
+		hysteriaMasqueradeXForwarded: Boolean(
+			stream.hysteriaSettings?.masquerade?.xForwarded,
+		),
+		vlessTestseed: Array.isArray(settings.testseed)
+			? settings.testseed.join(", ")
+			: "",
+		xhttpH2Params: stream.xhttpSettings?.h2Params
+			? JSON.stringify(stream.xhttpSettings.h2Params, null, 2)
+			: "",
 		vlessSelectedAuth: settings.selectedAuth ?? base.vlessSelectedAuth,
 		sockoptEnabled: Boolean(stream?.sockopt),
 		sockopt: (() => {
@@ -2812,23 +3171,83 @@ export const rawInboundToFormValues = (raw: RawInbound): InboundFormValues => {
 				? settings.allowTransparent
 				: base.httpAllowTransparent,
 		socksAuth:
-			protocol === "socks" && settings.auth === "password"
+			protocol === "mixed" && settings.auth === "password"
 				? "password"
-				: base.socksAuth,
+				: protocol === "mixed" && settings.auth === "noauth"
+					? "noauth"
+					: base.socksAuth,
 		socksAccounts:
-			protocol === "socks" && Array.isArray(settings.accounts)
+			protocol === "mixed" && Array.isArray(settings.accounts)
 				? settings.accounts.map((item: Record<string, any>) =>
 						accountToForm(item),
 					)
 				: base.socksAccounts,
 		socksUdpEnabled:
-			protocol === "socks" && typeof settings.udp === "boolean"
+			protocol === "mixed" && typeof settings.udp === "boolean"
 				? settings.udp
 				: base.socksUdpEnabled,
 		socksUdpIp:
-			protocol === "socks" && settings.ip !== undefined && settings.ip !== null
+			protocol === "mixed" && settings.ip !== undefined && settings.ip !== null
 				? String(settings.ip)
 				: base.socksUdpIp,
+		masqueAddress:
+			protocol === "masque" && parseStringList(settings.address).length
+				? joinLines(parseStringList(settings.address))
+				: base.masqueAddress,
+		masqueMtu: protocol === "masque" ? toInputValue(settings.mtu) : base.masqueMtu,
+		masquePath:
+			protocol === "masque" && stream.masqueSettings?.path
+				? String(stream.masqueSettings.path)
+				: base.masquePath,
+		tunnelRewriteAddress:
+			protocol === "tunnel" ? String(settings.rewriteAddress ?? "") : base.tunnelRewriteAddress,
+		tunnelRewritePort:
+			protocol === "tunnel" ? toInputValue(settings.rewritePort) : base.tunnelRewritePort,
+		tunnelPortMap:
+			protocol === "tunnel" ? portMapToText(settings.portMap) : base.tunnelPortMap,
+		tunnelAllowedNetwork:
+			protocol === "tunnel" && ["tcp", "udp", "tcp,udp"].includes(settings.allowedNetwork)
+				? settings.allowedNetwork
+				: base.tunnelAllowedNetwork,
+		tunnelFollowRedirect:
+			protocol === "tunnel" ? Boolean(settings.followRedirect) : base.tunnelFollowRedirect,
+		tunName: protocol === "tun" ? String(settings.name ?? base.tunName) : base.tunName,
+		tunDesc: protocol === "tun" ? String(settings.desc ?? "") : base.tunDesc,
+		tunMtu: protocol === "tun" ? toInputValue(settings.mtu) || base.tunMtu : base.tunMtu,
+		tunGateway: protocol === "tun" ? joinLines(parseStringList(settings.gateway)) : base.tunGateway,
+		tunDns: protocol === "tun" ? joinLines(parseStringList(settings.dns)) : base.tunDns,
+		tunUserLevel: protocol === "tun" ? toInputValue(settings.userLevel) || base.tunUserLevel : base.tunUserLevel,
+		tunAutoRoutingTable:
+			protocol === "tun" ? joinLines(parseStringList(settings.autoSystemRoutingTable)) : base.tunAutoRoutingTable,
+		tunAutoOutboundsInterface:
+			protocol === "tun"
+				? String(settings.autoOutboundsInterface ?? base.tunAutoOutboundsInterface)
+				: base.tunAutoOutboundsInterface,
+		tunAutoSystemDnsToGateway:
+			protocol === "tun" && typeof settings.autoSystemDnsToGateway === "boolean"
+				? settings.autoSystemDnsToGateway
+					? "true"
+					: "false"
+				: base.tunAutoSystemDnsToGateway,
+		tunWfpBlockLeak:
+			protocol === "tun" ? joinLines(parseStringList(settings.autoSystemWfpBlockLeak)) : base.tunWfpBlockLeak,
+		wgxSecretKey:
+			protocol === "wireguard-xray" ? String(settings.secretKey ?? "") : base.wgxSecretKey,
+		wgxMtu: protocol === "wireguard-xray" ? toInputValue(settings.mtu) || base.wgxMtu : base.wgxMtu,
+		wgxNoKernelTun:
+			protocol === "wireguard-xray" ? Boolean(settings.noKernelTun) : base.wgxNoKernelTun,
+		wgxDns: protocol === "wireguard-xray" ? String(settings.dns ?? "") : base.wgxDns,
+		wgxPeers:
+			protocol === "wireguard-xray" && Array.isArray(settings.peers)
+				? settings.peers.map((peer: Record<string, any>) => ({
+						publicKey: String(peer.publicKey ?? ""),
+						privateKey: String(peer.privateKey ?? ""),
+						preSharedKey: String(peer.preSharedKey ?? ""),
+						allowedIPs: joinLines(parseStringList(peer.allowedIPs)),
+						keepAlive: toInputValue(peer.keepAlive),
+						comment: String(peer.comment ?? ""),
+					}))
+				: base.wgxPeers,
 		ovTransport:
 			protocol === "openvpn" && settings.transport === "tcp"
 				? "tcp"
@@ -2982,21 +3401,24 @@ export const rawInboundToFormValues = (raw: RawInbound): InboundFormValues => {
 			protocol === "amneziawg" ? toInputValue(settings.s1 ?? 77) : base.awgS1,
 		awgS2:
 			protocol === "amneziawg" ? toInputValue(settings.s2 ?? 90) : base.awgS2,
+		awgExtra: awgExtraFromSettings(
+			protocol === "amneziawg" ? settings : {},
+		),
 		awgH1:
 			protocol === "amneziawg"
-				? toInputValue(settings.h1 ?? 123456789)
+				? String(settings.h1 ?? 123456789)
 				: base.awgH1,
 		awgH2:
 			protocol === "amneziawg"
-				? toInputValue(settings.h2 ?? 234567891)
+				? String(settings.h2 ?? 234567891)
 				: base.awgH2,
 		awgH3:
 			protocol === "amneziawg"
-				? toInputValue(settings.h3 ?? 345678912)
+				? String(settings.h3 ?? 345678912)
 				: base.awgH3,
 		awgH4:
 			protocol === "amneziawg"
-				? toInputValue(settings.h4 ?? 456789123)
+				? String(settings.h4 ?? 456789123)
 				: base.awgH4,
 		greLocalAddress:
 			protocol === "gre"
@@ -3409,6 +3831,18 @@ const headersFromFormSingleValue = (
 	return Object.keys(record).length ? record : undefined;
 };
 
+export const parseHeaderPairs = (text: string): HeaderForm[] | undefined => {
+	const input = text.trim();
+	const pair = /([^\s=]+)=(?:"([^"]*)"|(\S+))\s*/y;
+	const headers: HeaderForm[] = [];
+	while (pair.lastIndex < input.length) {
+		const match = pair.exec(input);
+		if (!match) return undefined;
+		headers.push({ name: match[1], value: match[2] ?? match[3] });
+	}
+	return headers.length ? headers : undefined;
+};
+
 const getHeaderValue = (
 	headers: Record<string, string | string[]> | undefined,
 	headerName: string,
@@ -3434,6 +3868,58 @@ const omitHeader = (
 		next[name] = value;
 	}
 	return Object.keys(next).length ? next : undefined;
+};
+
+const XHTTP_FORM_KEYS = new Set([
+	"path", "host", "headers", "mode", "xmux",
+	"scMaxBufferedPosts", "scMaxEachPostBytes", "scMinPostsIntervalMs", "scStreamUpServerSecs",
+	"xPaddingBytes", "xPaddingObfsMode", "xPaddingKey", "xPaddingHeader", "xPaddingPlacement", "xPaddingMethod",
+	"noSSEHeader", "noGRPCHeader", "uplinkHTTPMethod", "uplinkChunkSize", "serverMaxHeaderBytes",
+	"sessionIDPlacement", "sessionIDKey", "sessionIDTable", "sessionIDLength", "sessionPlacement", "sessionKey",
+	"seqPlacement", "seqKey", "uplinkDataPlacement", "uplinkDataKey",
+	"downloadSettings", "h2Params",
+]);
+
+const HYSTERIA_QUIC_KEYS = new Set([
+	"congestion", "bbrProfile", "debug", "brutalUp", "brutalDown", "udpHop",
+	"maxIdleTimeout", "keepAlivePeriod", "disablePathMTUDiscovery", "maxIncomingStreams",
+	"initStreamReceiveWindow", "maxStreamReceiveWindow", "initConnectionReceiveWindow", "maxConnectionReceiveWindow",
+]);
+
+
+const mergeFinalmask = (
+	built: Record<string, any> | undefined,
+	original: any,
+	managed: boolean,
+	quicEnabled: boolean,
+): Record<string, any> | undefined => {
+	if (!original || typeof original !== "object") return built;
+	if (!managed) return original;
+	const merged: Record<string, any> = { ...(built ?? {}) };
+	for (const [key, value] of Object.entries(original)) {
+		if (key !== "udp" && key !== "quicParams" && !(key in merged)) merged[key] = value;
+	}
+	const originalUdp: any[] = Array.isArray(original.udp) ? original.udp : [];
+	if (originalUdp.some((mask) => mask?.type !== "salamander")) {
+		const formMasks: any[] = [...(built?.udp ?? [])];
+		const udp: any[] = [];
+		for (const mask of originalUdp) {
+			if (mask?.type !== "salamander") udp.push(mask);
+			else if (formMasks.length) udp.push(formMasks.shift());
+		}
+		udp.push(...formMasks);
+		merged.udp = udp;
+	}
+	const quic = original.quicParams;
+	if (quicEnabled && quic && typeof quic === "object") {
+		const extras = Object.fromEntries(
+			Object.entries(quic).filter(([key]) => !HYSTERIA_QUIC_KEYS.has(key)),
+		);
+		if (Object.keys(extras).length) {
+			merged.quicParams = { ...(built?.quicParams ?? {}), ...extras };
+		}
+	}
+	return merged;
 };
 
 const buildStreamSettings = (
@@ -3549,12 +4035,12 @@ const buildStreamSettings = (
 			acceptProxyProtocol: values.httpupgradeAcceptProxyProtocol || undefined,
 			path: values.httpupgradePath,
 			host: values.httpupgradeHost,
-			headers: headersFromForm(values.httpupgradeHeaders),
+			headers: headersFromFormSingleValue(values.httpupgradeHeaders),
 		});
 	}
 
 	if (values.streamNetwork === "splithttp") {
-		const headers = headersFromForm(values.splithttpHeaders);
+		const headers = headersFromFormSingleValue(values.splithttpHeaders);
 		const splithttpSettings = cleanObject({
 			path: shouldIncludeValue(
 				values.splithttpPath,
@@ -3669,9 +4155,17 @@ const buildStreamSettings = (
 		}
 	}
 
+	if (values.streamNetwork === "masque") {
+		stream.masqueSettings = {
+			...(initial?.streamSettings?.masqueSettings ?? {}),
+			path: values.masquePath.trim() || "/.well-known/masque/ip/*/*/",
+		};
+	}
+
 	if (values.streamNetwork === "xhttp") {
 		const mode = values.xhttpMode;
-		const headers = headersFromForm(values.xhttpHeaders);
+		const sendsPackets = ["", "auto", "packet-up"].includes(mode);
+		const headers = headersFromFormSingleValue(values.xhttpHeaders);
 		const xhttpSettings = cleanObject({
 			path: shouldIncludeValue(values.xhttpPath, defaults.xhttpPath, initial, [
 				"streamSettings",
@@ -3689,7 +4183,7 @@ const buildStreamSettings = (
 				: undefined,
 			headers: headers || undefined,
 			scMaxBufferedPosts:
-				mode === "packet-up" &&
+				mode !== "stream-one" &&
 				shouldIncludeValue(
 					values.xhttpScMaxBufferedPosts,
 					defaults.xhttpScMaxBufferedPosts,
@@ -3699,7 +4193,7 @@ const buildStreamSettings = (
 					? parseOptionalNumber(values.xhttpScMaxBufferedPosts)
 					: undefined,
 			scMaxEachPostBytes:
-				mode === "packet-up" &&
+				sendsPackets &&
 				shouldIncludeValue(
 					values.xhttpScMaxEachPostBytes,
 					defaults.xhttpScMaxEachPostBytes,
@@ -3709,7 +4203,7 @@ const buildStreamSettings = (
 					? values.xhttpScMaxEachPostBytes?.trim() || undefined
 					: undefined,
 			scMinPostsIntervalMs:
-				mode === "packet-up" &&
+				sendsPackets &&
 				shouldIncludeValue(
 					values.xhttpScMinPostsIntervalMs,
 					defaults.xhttpScMinPostsIntervalMs,
@@ -3743,7 +4237,7 @@ const buildStreamSettings = (
 				? values.xhttpNoSSEHeader || undefined
 				: undefined,
 			noGRPCHeader:
-				["stream-up", "stream-one"].includes(mode) &&
+				mode !== "packet-up" &&
 				shouldIncludeValue(
 					values.xhttpNoGRPCHeader,
 					defaults.xhttpNoGRPCHeader,
@@ -3896,6 +4390,18 @@ const buildStreamSettings = (
 				hKeepAlivePeriod: parseOptionalNumber(values.xhttpXmuxHKeepAlivePeriod),
 			}),
 		});
+		for (const [key, value] of Object.entries(values.xhttpRawSettings ?? {})) {
+			if (!XHTTP_FORM_KEYS.has(key) && value !== undefined) {
+				xhttpSettings[key] = value;
+			}
+		}
+		const download = buildXhttpDownload(
+			values.xhttpDownload,
+			values.xhttpPath,
+		);
+		if (download) xhttpSettings.downloadSettings = download;
+		const h2Params = parseJsonObject(values.xhttpH2Params);
+		if (h2Params) xhttpSettings.h2Params = h2Params;
 		if (Object.keys(xhttpSettings).length) {
 			stream.xhttpSettings = xhttpSettings;
 		}
@@ -3912,6 +4418,10 @@ const buildStreamSettings = (
 					url:
 						values.hysteriaMasqueradeType === "proxy"
 							? values.hysteriaMasqueradeUrl.trim() || undefined
+							: undefined,
+					xForwarded:
+						values.hysteriaMasqueradeType === "proxy"
+							? values.hysteriaMasqueradeXForwarded || undefined
 							: undefined,
 					rewriteHost:
 						values.hysteriaMasqueradeType === "proxy"
@@ -4013,7 +4523,7 @@ const buildStreamSettings = (
 		tlsPayload.minVersion = values.tlsMinVersion || undefined;
 		tlsPayload.maxVersion = values.tlsMaxVersion || undefined;
 		tlsPayload.cipherSuites =
-			values.protocol === "hysteria"
+			values.protocol === "hysteria" || values.protocol === "masque"
 				? undefined
 				: values.tlsCipherSuites || undefined;
 		tlsPayload.rejectUnknownSni = values.tlsRejectUnknownSni;
@@ -4104,14 +4614,31 @@ const buildStreamSettings = (
 		stream.sockopt = sockoptPayload;
 	}
 
-	return cleanObject(stream);
+	const finalmask = mergeFinalmask(
+		stream.finalmask,
+		pruneNulls(values.finalmaskRaw ?? {}),
+		values.streamNetwork === "hysteria",
+		Boolean(values.hysteriaQuicParams?.enabled),
+	);
+	if (finalmask && Object.keys(finalmask).length) {
+		stream.finalmask = finalmask;
+	}
+
+	if (PASSTHROUGH_NETWORKS.includes(values.streamNetwork)) {
+		for (const key of [`${values.streamNetwork}Settings`, "address", "port"]) {
+			const original = values.streamRaw?.[key];
+			if (original !== undefined && original !== null) stream[key] = original;
+		}
+	}
+
+	return pruneNulls(cleanObject(stream));
 };
 
 const buildSettings = (values: InboundFormValues): Record<string, any> => {
 	const base: Record<string, any> = {};
 
 	if (
-		["vmess", "vless", "trojan", "shadowsocks", "hysteria"].includes(
+		["vmess", "vless", "trojan", "shadowsocks", "hysteria", "masque"].includes(
 			values.protocol,
 		)
 	) {
@@ -4124,6 +4651,12 @@ const buildSettings = (values: InboundFormValues): Record<string, any> => {
 			break;
 		case "vless":
 			base.decryption = values.vlessDecryption || "none";
+			if (values.vlessTestseed.trim()) {
+				base.testseed = values.vlessTestseed
+					.split(/[\s,]+/)
+					.filter(Boolean)
+					.map(Number);
+			}
 			if (values.vlessEncryption) {
 				base.encryption = values.vlessEncryption;
 			}
@@ -4185,7 +4718,7 @@ const buildSettings = (values: InboundFormValues): Record<string, any> => {
 			}
 			break;
 		}
-		case "socks": {
+		case "mixed": {
 			base.auth = values.socksAuth;
 			if (values.socksAuth === "password") {
 				const accounts = values.socksAccounts
@@ -4196,9 +4729,53 @@ const buildSettings = (values: InboundFormValues): Record<string, any> => {
 				}
 			}
 			base.udp = values.socksUdpEnabled;
-			if (values.socksUdpEnabled && values.socksUdpIp.trim()) {
-				base.ip = values.socksUdpIp.trim();
-			}
+			base.ip = values.socksUdpIp.trim() || "127.0.0.1";
+			break;
+		}
+		case "masque":
+			base.address = splitLines(values.masqueAddress);
+			base.mtu = parseOptionalNumber(values.masqueMtu);
+			break;
+		case "tunnel": {
+			base.rewriteAddress = values.tunnelRewriteAddress.trim() || undefined;
+			base.rewritePort = parseOptionalNumber(values.tunnelRewritePort);
+			base.portMap = textToPortMap(values.tunnelPortMap);
+			base.allowedNetwork = values.tunnelAllowedNetwork;
+			base.followRedirect = values.tunnelFollowRedirect;
+			break;
+		}
+		case "tun": {
+			base.name = values.tunName.trim() || "xray0";
+			base.desc = values.tunDesc.trim() || undefined;
+			base.mtu = parseOptionalNumber(values.tunMtu) ?? 1500;
+			base.gateway = splitLines(values.tunGateway);
+			base.dns = splitLines(values.tunDns);
+			base.userLevel = parseOptionalNumber(values.tunUserLevel) ?? 0;
+			base.autoSystemRoutingTable = splitLines(values.tunAutoRoutingTable);
+			base.autoOutboundsInterface =
+				values.tunAutoOutboundsInterface.trim() || "auto";
+			base.autoSystemDnsToGateway =
+				values.tunAutoSystemDnsToGateway === ""
+					? undefined
+					: values.tunAutoSystemDnsToGateway === "true";
+			base.autoSystemWfpBlockLeak = splitLines(values.tunWfpBlockLeak);
+			break;
+		}
+		case "wireguard-xray": {
+			base.mtu = parseOptionalNumber(values.wgxMtu);
+			base.secretKey = values.wgxSecretKey.trim();
+			base.peers = values.wgxPeers.map((peer) =>
+				cleanObject({
+					privateKey: peer.privateKey.trim(),
+					publicKey: peer.publicKey.trim(),
+					preSharedKey: peer.preSharedKey.trim(),
+					allowedIPs: splitLines(peer.allowedIPs),
+					keepAlive: parseOptionalNumber(peer.keepAlive),
+					comment: peer.comment.trim(),
+				}),
+			);
+			base.noKernelTun = values.wgxNoKernelTun;
+			base.dns = values.wgxDns.trim() || undefined;
 			break;
 		}
 		case "openvpn":
@@ -4254,10 +4831,11 @@ const buildSettings = (values: InboundFormValues): Record<string, any> => {
 				base.jmax = parseOptionalNumber(values.awgJmax);
 				base.s1 = parseOptionalNumber(values.awgS1);
 				base.s2 = parseOptionalNumber(values.awgS2);
-				base.h1 = parseOptionalNumber(values.awgH1);
-				base.h2 = parseOptionalNumber(values.awgH2);
-				base.h3 = parseOptionalNumber(values.awgH3);
-				base.h4 = parseOptionalNumber(values.awgH4);
+				base.h1 = awgHeaderValue(values.awgH1);
+				base.h2 = awgHeaderValue(values.awgH2);
+				base.h3 = awgHeaderValue(values.awgH3);
+				base.h4 = awgHeaderValue(values.awgH4);
+				Object.assign(base, awgExtraToSettings(values.awgExtra));
 			}
 			break;
 		case "sstp":
@@ -4411,8 +4989,7 @@ export const buildInboundPayload = (
 	options?: BuildInboundOptions,
 ): RawInbound => {
 	const supportsStream =
-		values.protocol !== "http" &&
-		values.protocol !== "socks" &&
+		!HOSTLESS_PROTOCOLS.includes(values.protocol) &&
 		values.protocol !== "openvpn" &&
 		values.protocol !== "wireguard" &&
 		values.protocol !== "amneziawg" &&
@@ -4446,27 +5023,26 @@ export const buildInboundPayload = (
 	if (streamSettings) {
 		payload.streamSettings = streamSettings;
 	}
+	if (values.protocol === "tun") {
+		payload.port = 0;
+		payload.listen = undefined;
+	}
+	if (values.protocol === "tunnel" || values.protocol === "wireguard-xray") {
+		const sockopt = options?.initial?.streamSettings?.sockopt;
+		if (sockopt && typeof sockopt === "object") {
+			payload.streamSettings = { sockopt };
+		}
+	}
 
-	if (
-		values.protocol === "openvpn" ||
-		values.protocol === "wireguard" ||
-		values.protocol === "amneziawg" ||
-		values.protocol === "sstp" ||
-		values.protocol === "gre" ||
-		values.protocol === "l2tp" ||
-		values.protocol === "pptp" ||
-		values.protocol === "ikev2" ||
-		values.protocol === "anyconnect" ||
-		values.protocol === "ssh" ||
-		values.protocol === "mtproto" ||
-		values.protocol === "web"
-	) {
+	if (!supportsSniffing(values.protocol)) {
 		delete payload.sniffing;
 	} else if (values.sniffingEnabled) {
 		const initial = options?.initial ?? null;
 		const sniffing = cleanObject({
 			enabled: true,
-			destOverride: values.sniffingDestinations,
+			destOverride: values.sniffingDestinations.filter((destination) =>
+				sniffingDestinationsFor(values).includes(destination),
+			),
 			ipsExcluded: splitLines(values.sniffingIpsExcluded),
 			domainsExcluded: splitLines(values.sniffingDomainsExcluded),
 			routeOnly:

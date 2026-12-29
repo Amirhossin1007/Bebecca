@@ -23,6 +23,7 @@ import (
 	adminapp "github.com/rebeccapanel/rebecca/internal/app/admin"
 	backupapp "github.com/rebeccapanel/rebecca/internal/app/backup"
 	certificateapp "github.com/rebeccapanel/rebecca/internal/app/certificates"
+	"github.com/rebeccapanel/rebecca/internal/app/labels"
 	nodeapp "github.com/rebeccapanel/rebecca/internal/app/node"
 	"github.com/rebeccapanel/rebecca/internal/app/nodecontroller"
 	settingsapp "github.com/rebeccapanel/rebecca/internal/app/settings"
@@ -40,6 +41,7 @@ func testAdminServer(t *testing.T) (*Server, *sql.DB) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	statements := []string{
+		`CREATE TABLE admin_host_preferences (admin_id INTEGER NOT NULL, host_id INTEGER NOT NULL, remark TEXT NULL, sort INTEGER DEFAULT 0, enabled BOOLEAN DEFAULT 1, PRIMARY KEY (admin_id, host_id))`,
 		`CREATE TABLE auth_secrets (id INTEGER PRIMARY KEY, admin_secret_key TEXT, secret_key TEXT)`,
 		`CREATE TABLE admins (
 			id INTEGER PRIMARY KEY,
@@ -85,6 +87,7 @@ func testAdminServer(t *testing.T) (*Server, *sql.DB) {
 			otp_attempts INTEGER NOT NULL DEFAULT 0,
 			revoked_at DATETIME NULL
 		)`,
+		`CREATE TABLE mcp_tokens (id INTEGER PRIMARY KEY, admin_id INTEGER)`,
 		`CREATE TABLE admin_api_keys (
 			id INTEGER PRIMARY KEY,
 			admin_id INTEGER NOT NULL,
@@ -148,27 +151,52 @@ func testAdminServer(t *testing.T) (*Server, *sql.DB) {
 			id INTEGER PRIMARY KEY,
 			tag TEXT NOT NULL UNIQUE,
 			uplink INTEGER NOT NULL DEFAULT 0,
-			downlink INTEGER NOT NULL DEFAULT 0
+			downlink INTEGER NOT NULL DEFAULT 0,
+			usage_coefficient REAL NOT NULL DEFAULT 1
 		)`,
 		`CREATE TABLE hosts (
 			id INTEGER PRIMARY KEY,
 			remark TEXT NOT NULL,
 			address TEXT NOT NULL,
+			dns_primary TEXT NOT NULL DEFAULT '1.1.1.1',
+			dns_secondary TEXT NOT NULL DEFAULT '8.8.8.8',
+			address_options TEXT NULL,
+			address_selection_mode TEXT NOT NULL DEFAULT 'random',
+			address_ttl_seconds INTEGER NULL,
 			port INTEGER NULL,
 			path TEXT NULL,
 			sni TEXT NULL,
+			sni_options TEXT NULL,
+			sni_selection_mode TEXT NOT NULL DEFAULT 'random',
+			sni_ttl_seconds INTEGER NULL,
 			host TEXT NULL,
+			host_options TEXT NULL,
+			host_selection_mode TEXT NOT NULL DEFAULT 'random',
+			host_ttl_seconds INTEGER NULL,
 			security TEXT NOT NULL DEFAULT 'inbound_default',
 			alpn TEXT NOT NULL DEFAULT 'none',
 			fingerprint TEXT NOT NULL DEFAULT 'none',
+			verify_peer_cert_by_name TEXT NULL,
+			pinned_peer_cert_sha256 TEXT NULL,
+			host_encryption TEXT NULL,
 			inbound_tag TEXT NOT NULL,
 			allowinsecure INTEGER NULL,
 			is_disabled INTEGER NULL DEFAULT 0,
 			mux_enable INTEGER NOT NULL DEFAULT 0,
 			fragment_setting TEXT NULL,
 			noise_setting TEXT NULL,
+			finalmask TEXT NULL,
+			xray_json_template TEXT, client_settings TEXT NULL,
 			random_user_agent INTEGER NOT NULL DEFAULT 0,
 			use_sni_as_host INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE service_composite_hosts (
+			id INTEGER PRIMARY KEY, service_id INTEGER, name TEXT, sort INTEGER, strategy TEXT,
+			fallback_host_id INTEGER, monitoring TEXT, show_members_in_xray INTEGER, other_clients TEXT
+		)`,
+		`CREATE TABLE service_composite_host_members (
+			composite_id INTEGER, host_id INTEGER, sort INTEGER, mode TEXT, options TEXT,
+			PRIMARY KEY (composite_id, host_id)
 		)`,
 		`CREATE TABLE service_hosts (
 			service_id INTEGER NOT NULL,
@@ -288,6 +316,7 @@ func testAdminServer(t *testing.T) (*Server, *sql.DB) {
 			t.Fatalf("exec %q: %v", statement, err)
 		}
 	}
+	createLabelTables(t, db)
 
 	repo := adminapp.NewRepository(db, "sqlite")
 	warpRepo := warpapp.NewRepository(db, "sqlite")
@@ -298,6 +327,7 @@ func testAdminServer(t *testing.T) (*Server, *sql.DB) {
 		},
 		db:             db,
 		dialect:        "sqlite",
+		labels:         labels.NewStore(db, "sqlite"),
 		adminRepo:      repo,
 		adminAuth:      adminapp.NewAuthenticator(repo),
 		nodeController: nodecontroller.NewController(nodecontroller.NewRepository(db, "sqlite")),

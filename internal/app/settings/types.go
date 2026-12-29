@@ -16,33 +16,35 @@ type PanelSettingsUpdate struct {
 }
 
 type RuntimeSettings struct {
-	DashboardPath        string `json:"dashboard_path"`
-	RecordNodeUsage      bool   `json:"record_node_usage"`
-	RecordNodeUserUsages bool   `json:"record_node_user_usages"`
-	SubscriptionReadOnly bool   `json:"subscription_read_only"`
-	APIDocsEnabled       bool   `json:"api_docs_enabled"`
-	PHPMyAdminEnabled    bool   `json:"phpmyadmin_enabled"`
-	PHPMyAdminPort       int    `json:"phpmyadmin_port"`
-	PHPMyAdminPath       string `json:"phpmyadmin_path"`
-	PHPMyAdminPublicURL  string `json:"phpmyadmin_public_url"`
-	PHPMyAdminLoginMode  string `json:"phpmyadmin_login_mode"`
-	PHPMyAdminUsername   string `json:"phpmyadmin_username"`
-	PHPMyAdminPassword   string `json:"phpmyadmin_password"`
+	DashboardPath         string `json:"dashboard_path"`
+	RecordNodeUsage       bool   `json:"record_node_usage"`
+	RecordNodeUserUsages  bool   `json:"record_node_user_usages"`
+	SubscriptionReadOnly  bool   `json:"subscription_read_only"`
+	APIDocsEnabled        bool   `json:"api_docs_enabled"`
+	UserSpeedLimitEnabled bool   `json:"user_speed_limit_enabled"`
+	PHPMyAdminEnabled     bool   `json:"phpmyadmin_enabled"`
+	PHPMyAdminPort        int    `json:"phpmyadmin_port"`
+	PHPMyAdminPath        string `json:"phpmyadmin_path"`
+	PHPMyAdminPublicURL   string `json:"phpmyadmin_public_url"`
+	PHPMyAdminLoginMode   string `json:"phpmyadmin_login_mode"`
+	PHPMyAdminUsername    string `json:"phpmyadmin_username"`
+	PHPMyAdminPassword    string `json:"phpmyadmin_password"`
 }
 
 type RuntimeSettingsUpdate struct {
-	DashboardPath        *string `json:"dashboard_path,omitempty"`
-	RecordNodeUsage      *bool   `json:"record_node_usage,omitempty"`
-	RecordNodeUserUsages *bool   `json:"record_node_user_usages,omitempty"`
-	SubscriptionReadOnly *bool   `json:"subscription_read_only,omitempty"`
-	APIDocsEnabled       *bool   `json:"api_docs_enabled,omitempty"`
-	PHPMyAdminEnabled    *bool   `json:"phpmyadmin_enabled,omitempty"`
-	PHPMyAdminPort       *int    `json:"phpmyadmin_port,omitempty"`
-	PHPMyAdminPath       *string `json:"phpmyadmin_path,omitempty"`
-	PHPMyAdminPublicURL  *string `json:"phpmyadmin_public_url,omitempty"`
-	PHPMyAdminLoginMode  *string `json:"phpmyadmin_login_mode,omitempty"`
-	PHPMyAdminUsername   *string `json:"phpmyadmin_username,omitempty"`
-	PHPMyAdminPassword   *string `json:"phpmyadmin_password,omitempty"`
+	DashboardPath         *string `json:"dashboard_path,omitempty"`
+	RecordNodeUsage       *bool   `json:"record_node_usage,omitempty"`
+	RecordNodeUserUsages  *bool   `json:"record_node_user_usages,omitempty"`
+	SubscriptionReadOnly  *bool   `json:"subscription_read_only,omitempty"`
+	APIDocsEnabled        *bool   `json:"api_docs_enabled,omitempty"`
+	UserSpeedLimitEnabled *bool   `json:"user_speed_limit_enabled,omitempty"`
+	PHPMyAdminEnabled     *bool   `json:"phpmyadmin_enabled,omitempty"`
+	PHPMyAdminPort        *int    `json:"phpmyadmin_port,omitempty"`
+	PHPMyAdminPath        *string `json:"phpmyadmin_path,omitempty"`
+	PHPMyAdminPublicURL   *string `json:"phpmyadmin_public_url,omitempty"`
+	PHPMyAdminLoginMode   *string `json:"phpmyadmin_login_mode,omitempty"`
+	PHPMyAdminUsername    *string `json:"phpmyadmin_username,omitempty"`
+	PHPMyAdminPassword    *string `json:"phpmyadmin_password,omitempty"`
 }
 
 type SubscriptionSettings struct {
@@ -62,12 +64,17 @@ type SubscriptionSettings struct {
 	SingBoxSubscriptionTemplate    string              `json:"singbox_subscription_template"`
 	SingBoxSettingsTemplate        string              `json:"singbox_settings_template"`
 	MuxTemplate                    string              `json:"mux_template"`
+	TemplateDefaults               map[string]bool     `json:"template_defaults"`
+	SubscriptionAnnounce           string              `json:"subscription_announce"`
+	SubscriptionAnnounceURL        string              `json:"subscription_announce_url"`
 	SubscriptionPath               string              `json:"subscription_path"`
 	SubscriptionAliases            []string            `json:"subscription_aliases"`
 	SubscriptionPorts              []int               `json:"subscription_ports"`
 	ClientRoutingRules             []ClientRoutingRule `json:"client_routing_rules"`
 	SubscriptionPlaceholderEnabled bool                `json:"subscription_placeholder_enabled"`
 	SubscriptionPlaceholderRemark  string              `json:"subscription_placeholder_remark"`
+	SubscriptionWebPushEnabled     bool                `json:"subscription_web_push_enabled"`
+	XrayJSONFormat                 string              `json:"xray_json_format"`
 }
 
 type SubscriptionSettingsUpdate struct {
@@ -87,12 +94,17 @@ type SubscriptionSettingsUpdate struct {
 	SingBoxSubscriptionTemplate    *string              `json:"singbox_subscription_template,omitempty"`
 	SingBoxSettingsTemplate        *string              `json:"singbox_settings_template,omitempty"`
 	MuxTemplate                    *string              `json:"mux_template,omitempty"`
+	TemplateDefaults               *map[string]bool     `json:"template_defaults,omitempty"`
+	SubscriptionAnnounce           *string              `json:"subscription_announce,omitempty"`
+	SubscriptionAnnounceURL        *string              `json:"subscription_announce_url,omitempty"`
 	SubscriptionPath               *string              `json:"subscription_path,omitempty"`
 	SubscriptionAliases            *[]string            `json:"subscription_aliases,omitempty"`
 	SubscriptionPorts              *[]int               `json:"subscription_ports,omitempty"`
 	ClientRoutingRules             *[]ClientRoutingRule `json:"client_routing_rules,omitempty"`
 	SubscriptionPlaceholderEnabled *bool                `json:"subscription_placeholder_enabled,omitempty"`
 	SubscriptionPlaceholderRemark  *string              `json:"subscription_placeholder_remark,omitempty"`
+	SubscriptionWebPushEnabled     *bool                `json:"subscription_web_push_enabled,omitempty"`
+	XrayJSONFormat                 *string              `json:"xray_json_format,omitempty"`
 }
 
 type AdminSubscriptionSettings struct {
@@ -139,4 +151,5 @@ type TemplateContent struct {
 	ResolvedPath    *string `json:"resolved_path"`
 	AdminID         *int64  `json:"admin_id"`
 	Content         string  `json:"content"`
+	UseDefault      bool    `json:"use_default"`
 }

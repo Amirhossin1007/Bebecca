@@ -1,5 +1,6 @@
+import type { NodeTransportUpdate } from "components/NodeControlTransport";
 import { useEffect } from "react";
-import { useQuery, useQueryClient } from "react-query";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { fetch, reportAPIError, useAPIRequestErrors } from "service/http";
 import { getAPIWebSocketURL } from "utils/websocket";
 import { z } from "zod";
@@ -24,7 +25,7 @@ const configSchema = z
 					return z.NEVER;
 				}
 			}),
-		z.record(z.any()),
+		z.record(z.string(), z.any()),
 		z.null(),
 	])
 	.nullish();
@@ -100,6 +101,9 @@ export const NodeSchema = z
 		applied_revision: z.number().optional(),
 		capabilities: z.array(z.string()).optional(),
 		message: z.string().nullable().optional(),
+		sync_error: z.string().nullable().optional(),
+		sync_error_detail: z.string().nullable().optional(),
+		sync_error_attempts: z.number().optional(),
 		usage_coefficient: z
 			.number()
 			.or(z.string().transform((v) => parseFloat(v))),
@@ -132,7 +136,7 @@ export const NodeSchema = z
 			.optional()
 			.or(z.string().transform((v) => parseFloat(v))),
 		proxy_username: z.string().nullable().optional(),
-		proxy_password: z.string().nullable().optional(),
+		proxy_has_password: z.boolean().optional(),
 		certificate: z.string().optional(),
 		certificate_key: z.string().optional(),
 		certificate_token: z.string().optional(),
@@ -182,6 +186,11 @@ export const NodeSchema = z
 	});
 
 export type NodeType = z.infer<typeof NodeSchema>;
+export type NodeMutationPayload = Partial<NodeType> & {
+	control_port?: number;
+	proxy_password?: string;
+	transport?: NodeTransportUpdate;
+};
 type NodeServiceUpdateRequest = NodeType & {
 	channel?: string;
 	version?: string;
@@ -214,13 +223,13 @@ export const getNodeDefaultValues = (): NodeType => ({
 	proxy_host: null,
 	proxy_port: null,
 	proxy_username: null,
-	proxy_password: null,
+	proxy_has_password: false,
 	xray_config: null,
 	sing_config: null,
 	hysteria_config: null,
 });
 
-export const FetchNodesQueryKey = "fetch-nodes-query-key";
+export const FetchNodesQueryKey = ["fetch-nodes-query-key"] as const;
 
 const liveMetricKeys: Array<keyof NodeType> = [
 	"cpu_usage_percent",
@@ -237,7 +246,12 @@ const liveMetricKeys: Array<keyof NodeType> = [
 
 const liveNodeKeys: Array<keyof NodeType> = [
 	"status",
+	"agent_status",
+	"xray_status",
 	"message",
+	"sync_error",
+	"sync_error_detail",
+	"sync_error_attempts",
 	"xray_version",
 	"node_service_version",
 	"node_install_mode",
@@ -251,10 +265,10 @@ const liveNodeKeys: Array<keyof NodeType> = [
 
 export type NodeStore = {
 	nodes: NodeType[];
-	addNode: (node: NodeType) => Promise<NodeType>;
+	addNode: (node: NodeMutationPayload) => Promise<NodeType>;
 	fetchNodes: () => Promise<NodeType[]>;
 	fetchNodesUsage: (query: FilterUsageType) => Promise<any>;
-	updateNode: (node: NodeType) => Promise<NodeType>;
+	updateNode: (node: NodeMutationPayload) => Promise<NodeType>;
 	regenerateNodeCertificate: (node: NodeType) => Promise<NodeType>;
 	reconnectNode: (node: NodeType) => Promise<unknown>;
 	restartNodeService: (node: NodeType) => Promise<unknown>;
@@ -305,7 +319,7 @@ export const useNodesQuery = (options?: { enabled?: boolean }) => {
 			});
 		},
 		refetchOnWindowFocus: false,
-		keepPreviousData: true,
+		placeholderData: keepPreviousData,
 		enabled: options?.enabled ?? true,
 	});
 };

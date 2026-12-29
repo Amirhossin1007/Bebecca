@@ -2,12 +2,11 @@ package nodecontroller
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"net"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,9 +17,10 @@ import (
 	"github.com/rebeccapanel/rebecca/internal/app/nodeclient"
 	outboundsubapp "github.com/rebeccapanel/rebecca/internal/app/outboundsub"
 	"github.com/rebeccapanel/rebecca/internal/app/xrayconfig"
+	"github.com/rebeccapanel/rebecca/internal/controltransport"
 	nodev1 "github.com/rebeccapanel/rebecca/internal/proto/node/v1"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/connectivity"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 type Controller struct {
@@ -28,17 +28,20 @@ type Controller struct {
 	outboundSubs       outboundsubapp.Service
 	nodeLocks          *sync.Map
 	nodeClients        *sync.Map
+	directDialLocks    *sync.Map
 	metricsCache       *sync.Map
 	healthFailures     *sync.Map
 	runtimeDiagnostics *sync.Map
 	runtimeConfigPrep  chan struct{}
 	inboundSpeeds      *inboundSpeedTracker
+	control            *ControlManager
 }
 
 const (
 	maxConcurrentSingleNodeOperations  = 8
 	maxConcurrentRuntimeUserOperations = 32
 	nodeHealthFailureThreshold         = 3
+	healthFailureRecordTimeout         = 10 * time.Second
 	maxNodeOperationID                 = int64(1<<63 - 1)
 )
 
@@ -48,6 +51,7 @@ func NewController(repo Repository) Controller {
 		outboundSubs:       outboundsubapp.NewService(repo.db, repo.dialect),
 		nodeLocks:          &sync.Map{},
 		nodeClients:        &sync.Map{},
+		directDialLocks:    &sync.Map{},
 		metricsCache:       &sync.Map{},
 		healthFailures:     &sync.Map{},
 		runtimeDiagnostics: &sync.Map{},
@@ -57,7 +61,7 @@ func NewController(repo Repository) Controller {
 }
 
 func (c Controller) recordHealthFailure(ctx context.Context, nodeID int64, err error) int32 {
-	if err == nil || nodeID <= 0 {
+	if err == nil || nodeID <= 0 || errors.Is(err, errDirectConnectionChanged) {
 		return 0
 	}
 	if c.healthFailures == nil {
@@ -72,6 +76,15 @@ func (c Controller) recordHealthFailure(ctx context.Context, nodeID int64, err e
 		_ = c.repo.SetDegraded(ctx, nodeID, err.Error())
 	}
 	return failures
+}
+
+func (c Controller) recordHealthFailureIfCurrent(ctx context.Context, node NodeRow, client *nodeclient.Client, nodeID int64, err error) {
+	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), healthFailureRecordTimeout)
+	defer cancel()
+	if release, current := c.lockCurrentTransportResult(recordCtx, node, client); current {
+		c.recordHealthFailure(recordCtx, nodeID, err)
+		release()
+	}
 }
 
 func (c Controller) clearHealthFailures(nodeID int64) {
@@ -111,10 +124,20 @@ func (c Controller) lockNode(nodeID int64) func() {
 }
 
 func (c Controller) lockNodeContext(ctx context.Context, nodeID int64) (func(), error) {
-	if c.nodeLocks == nil {
+	return lockNodeSlot(ctx, c.nodeLocks, nodeID)
+}
+
+func lockNodeSlot(ctx context.Context, slots *sync.Map, nodeID int64) (func(), error) {
+	if slots == nil {
 		return func() {}, nil
 	}
-	value, _ := c.nodeLocks.LoadOrStore(nodeID, make(chan struct{}, 1))
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	value, ok := slots.Load(nodeID)
+	if !ok {
+		value, _ = slots.LoadOrStore(nodeID, make(chan struct{}, 1))
+	}
 	slot := value.(chan struct{})
 	select {
 	case slot <- struct{}{}:
@@ -143,7 +166,9 @@ func (c Controller) Connect(ctx context.Context, req Request) (RuntimeResult, er
 	}
 	client, node, err := c.dial(ctx, req.NodeID)
 	if err != nil {
-		_ = c.repo.SetError(ctx, req.NodeID, err.Error())
+		if !errors.Is(err, errDirectConnectionChanged) {
+			_ = c.repo.SetError(ctx, req.NodeID, err.Error())
+		}
 		return RuntimeResult{}, friendlyNodeError("connect", req.NodeID, err)
 	}
 	supersededIDs, err := c.fullSyncOperationIDs(ctx, node.ID)
@@ -157,6 +182,9 @@ func (c Controller) Connect(ctx context.Context, req Request) (RuntimeResult, er
 		return RuntimeResult{}, friendlyNodeError("connect", req.NodeID, err)
 	}
 	state := connect.GetRuntime()
+	if version := state.GetCoreVersion(); version != "" {
+		node.XrayVersion = version
+	}
 	configJSON := strings.TrimSpace(req.ConfigJSON)
 	if configJSON == "" {
 		configJSON, err = c.buildRuntimeConfig(ctx, node)
@@ -178,7 +206,7 @@ func (c Controller) Connect(ctx context.Context, req Request) (RuntimeResult, er
 		_ = c.repo.SetError(ctx, req.NodeID, err.Error())
 		return RuntimeResult{}, friendlyNodeError("sync", req.NodeID, err)
 	}
-	state = syncRes.GetRuntime()
+	state = acknowledgedRuntime(syncRes.GetRuntime(), syncReq)
 	result, err := c.finishRuntime(ctx, node, state, "connected")
 	if err != nil {
 		return RuntimeResult{}, err
@@ -238,7 +266,7 @@ func (c Controller) restartNow(ctx context.Context, req Request) (RuntimeResult,
 		_ = c.repo.SetError(ctx, req.NodeID, err.Error())
 		return RuntimeResult{}, friendlyNodeError("restart", req.NodeID, err)
 	}
-	result, err := c.finishRuntime(ctx, node, res.GetRuntime(), res.GetMessage())
+	result, err := c.finishRuntime(ctx, node, acknowledgedRuntime(res.GetRuntime(), runtimeReq), res.GetMessage())
 	if err != nil {
 		return RuntimeResult{}, err
 	}
@@ -260,18 +288,23 @@ func (c Controller) fullSyncOperationIDs(ctx context.Context, nodeID int64) ([]i
 func (c Controller) Health(ctx context.Context, req Request) (RuntimeResult, error) {
 	client, node, err := c.dial(ctx, req.NodeID)
 	if err != nil {
-		c.recordHealthFailure(ctx, req.NodeID, err)
+		c.recordHealthFailureIfCurrent(ctx, node, client, req.NodeID, err)
 		return RuntimeResult{}, friendlyNodeError("health", req.NodeID, err)
 	}
 
 	res, err := client.Control().Health(ctx, &nodev1.HealthRequest{IncludeMetrics: true})
 	if err != nil {
-		c.recordHealthFailure(ctx, req.NodeID, err)
+		c.recordHealthFailureIfCurrent(ctx, node, client, req.NodeID, err)
 		return RuntimeResult{}, friendlyNodeError("health", req.NodeID, err)
 	}
+	release, current := c.lockCurrentTransportResult(ctx, node, client)
+	if !current {
+		return RuntimeResult{}, status.Error(codes.Unavailable, "control connection changed while collecting health")
+	}
+	defer release()
 	c.clearHealthFailures(req.NodeID)
 	result := runtimeResult(node, res.GetRuntime(), res.GetMetrics())
-	if err := c.repo.SetConnected(ctx, node.ID, result.XrayVersion, result.Message); err != nil {
+	if err := c.markNodeConnected(ctx, node, result.XrayVersion, result.Message); err != nil {
 		return RuntimeResult{}, err
 	}
 	if err := c.reconcileRuntimeState(ctx, client, node.ID, res.GetRuntime(), &result); err != nil {
@@ -285,18 +318,23 @@ func (c Controller) Health(ctx context.Context, req Request) (RuntimeResult, err
 func (c Controller) Metrics(ctx context.Context, req Request) (RuntimeResult, error) {
 	client, node, err := c.dial(ctx, req.NodeID)
 	if err != nil {
-		c.recordHealthFailure(ctx, req.NodeID, err)
+		c.recordHealthFailureIfCurrent(ctx, node, client, req.NodeID, err)
 		return RuntimeResult{}, friendlyNodeError("metrics", req.NodeID, err)
 	}
 
 	res, err := client.Runtime().Metrics(ctx, &nodev1.MetricsRequest{IncludeRuntime: true})
 	if err != nil {
-		c.recordHealthFailure(ctx, req.NodeID, err)
+		c.recordHealthFailureIfCurrent(ctx, node, client, req.NodeID, err)
 		return RuntimeResult{}, friendlyNodeError("metrics", req.NodeID, err)
 	}
+	release, current := c.lockCurrentTransportResult(ctx, node, client)
+	if !current {
+		return RuntimeResult{}, status.Error(codes.Unavailable, "control connection changed while collecting health")
+	}
+	defer release()
 	c.clearHealthFailures(req.NodeID)
 	result := runtimeResult(node, res.GetRuntime(), res)
-	if err := c.repo.SetConnected(ctx, node.ID, result.XrayVersion, result.Message); err != nil {
+	if err := c.markNodeConnected(ctx, node, result.XrayVersion, result.Message); err != nil {
 		return RuntimeResult{}, err
 	}
 	if err := c.reconcileRuntimeState(ctx, client, node.ID, res.GetRuntime(), &result); err != nil {
@@ -315,13 +353,14 @@ func (c Controller) RecoverNodes(ctx context.Context, req RecoverNodesRequest) (
 	result := RecoverNodesResult{Checked: len(nodeIDs)}
 	for _, nodeID := range nodeIDs {
 		metricsCtx, cancel := WithDefaultTimeout(ctx)
-		// A failed health poll is not a request to replace the live runtime.
-		// Restore control-plane health only; pending changes stay in the queue.
 		_, err := c.Health(metricsCtx, Request{NodeID: nodeID})
 		cancel()
 		if err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("node %d: %v", nodeID, err))
 			continue
+		}
+		if err := c.repo.QueueSyncConfig(ctx, &nodeID, nil); err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("node %d: %v", nodeID, err))
 		}
 		result.Recovered++
 	}
@@ -465,14 +504,34 @@ func boundedLogLineLimit(maxLines int) uint32 {
 	return uint32(maxLines)
 }
 
+const backlogCollapseThreshold = 50
+const notStartedSyncInterval = 5 * time.Minute
+
+var notStartedSyncAt sync.Map
+
+func notStartedSyncDue(nodeID int64, now time.Time) bool {
+	if last, ok := notStartedSyncAt.Load(nodeID); ok && now.Sub(last.(time.Time)) < notStartedSyncInterval {
+		return false
+	}
+	notStartedSyncAt.Store(nodeID, now)
+	return true
+}
+
 func (c Controller) ProcessQueue(ctx context.Context, req ProcessOperationsRequest) (ProcessOperationsResult, error) {
-	if err := c.repo.RecoverStaleOperations(ctx, 2*time.Minute); err != nil {
-		return ProcessOperationsResult{}, err
+	if !req.ConfigOnly && !req.GlobalOnly && req.NodeID <= 0 {
+		if err := c.Maintain(ctx); err != nil {
+			return ProcessOperationsResult{}, err
+		}
 	}
-	if err := c.repo.QueueLaggingNodeSyncs(ctx); err != nil {
-		return ProcessOperationsResult{}, err
+	var operations []OperationRow
+	var err error
+	if req.ConfigOnly {
+		operations, err = c.repo.PendingConfigOperations(ctx, req.Limit)
+	} else if req.GlobalOnly {
+		operations, err = c.repo.PendingGlobalOperations(ctx, req.Limit)
+	} else {
+		operations, err = c.repo.PendingOperations(ctx, req.NodeID, req.Limit)
 	}
-	operations, err := c.repo.PendingOperations(ctx, req.NodeID, req.Limit)
 	if err != nil {
 		return ProcessOperationsResult{}, err
 	}
@@ -500,14 +559,6 @@ func (c Controller) ProcessQueue(ctx context.Context, req ProcessOperationsReque
 		}
 		groups[idx].operations = append(groups[idx].operations, operation)
 	}
-	userResult, err := c.applyRuntimeUserOperationBatch(ctx, runtimeUserOperations)
-	result.Processed += userResult.Processed
-	result.Done += userResult.Done
-	result.Retrying += userResult.Retrying
-	result.Failed += userResult.Failed
-	if err != nil {
-		return result, err
-	}
 	if err := c.processOrderedOperationGroups(ctx, groups, blockedNodes, &result, maxConcurrentSingleNodeOperations); err != nil {
 		return result, err
 	}
@@ -516,7 +567,45 @@ func (c Controller) ProcessQueue(ctx context.Context, req ProcessOperationsReque
 			return result, err
 		}
 	}
+	userResult, err := c.applyRuntimeUserOperationBatch(ctx, runtimeUserOperations)
+	result.Processed += userResult.Processed
+	result.Done += userResult.Done
+	result.Retrying += userResult.Retrying
+	result.Failed += userResult.Failed
+	if err != nil {
+		return result, err
+	}
 	return result, nil
+}
+
+func (c Controller) Maintain(ctx context.Context) error {
+	if err := retryOnLockConflict(ctx, func() error { return c.repo.RecoverStaleOperations(ctx, 2*time.Minute) }); err != nil {
+		return err
+	}
+	if err := retryOnLockConflict(ctx, func() error {
+		dropped, err := c.repo.CompactBacklogs(ctx, backlogCollapseThreshold)
+		if err == nil && dropped > 0 {
+			logging.Infof(logging.ComponentNode, "operation queue dropped %d user operations of nodes that are not connected; a full sync replaces them on connect", dropped)
+		}
+		return err
+	}); err != nil {
+		return err
+	}
+	if err := retryOnLockConflict(ctx, func() error { return c.repo.QueueLaggingNodeSyncs(ctx) }); err != nil {
+		return err
+	}
+	return retryOnLockConflict(ctx, func() error {
+		_, err := c.repo.PruneFinishedOperations(ctx, 0, 1000)
+		return err
+	})
+}
+
+func (c Controller) NodesWithOpenOperations(ctx context.Context) ([]int64, bool, error) {
+	return c.repo.NodesWithOpenOperations(ctx)
+}
+
+func (c Controller) EscalateToFullSync(ctx context.Context, nodeID int64) error {
+	return c.repo.QueueSyncConfig(ctx, &nodeID, nil)
 }
 
 type operationGroup struct {
@@ -612,6 +701,19 @@ func cloneBlockedNodes(blockedNodes map[int64]bool) map[int64]bool {
 	return clone
 }
 
+const hostActionMaxAttempts = 5
+
+// Host actions (runtime or geo updates, service restarts, proxy setup) change the machine, not the
+// user or config state of a node. One that keeps failing must neither hold back the user and
+// config operations queued behind it nor be retried forever.
+func isHostActionOperation(operationType string) bool {
+	switch operationType {
+	case "update_runtime", "update_geo", "restart_service", "update_service", "reboot_host", "apply_tor_proxy", "configure_windscribe", "configure_psiphon":
+		return true
+	}
+	return false
+}
+
 func (c Controller) processSingleOperation(ctx context.Context, operation OperationRow, blockedNodes map[int64]bool, result *ProcessOperationsResult) error {
 	if operation.NodeID.Valid && blockedNodes[operation.NodeID.Int64] {
 		return nil
@@ -629,6 +731,16 @@ func (c Controller) processSingleOperation(ctx context.Context, operation Operat
 		if isPermanentOperationError(err) {
 			_ = c.repo.MarkOperationFailed(ctx, operation.ID, err.Error())
 			result.Failed++
+			return nil
+		}
+		if isHostActionOperation(operation.OperationType) {
+			if operation.Attempts+1 >= hostActionMaxAttempts {
+				_ = c.repo.MarkOperationFailed(ctx, operation.ID, err.Error())
+				result.Failed++
+			} else {
+				_ = c.repo.MarkOperationRetrying(ctx, operation.ID, err.Error())
+				result.Retrying++
+			}
 			return nil
 		}
 		_ = c.repo.MarkOperationRetrying(ctx, operation.ID, err.Error())
@@ -867,7 +979,7 @@ func (c Controller) applyOperation(ctx context.Context, operation OperationRow, 
 			}
 			return err
 		}
-		_, err = c.finishRuntime(ctx, node, res.GetRuntime(), res.GetMessage())
+		_, err = c.finishRuntime(ctx, node, acknowledgedRuntime(res.GetRuntime(), runtimeReq), res.GetMessage())
 		return err
 	case "update_runtime", "update_geo", "restart_service", "update_service", "reboot_host", "apply_tor_proxy", "configure_windscribe", "configure_psiphon":
 		var req Request
@@ -987,7 +1099,8 @@ func operationContext(parent context.Context, operation OperationRow) (context.C
 
 func isPermanentOperationError(err error) bool {
 	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "unsupported node operation") ||
+	return (status.Code(err) == codes.Aborted && strings.Contains(message, "host operation")) ||
+		strings.Contains(message, "unsupported node operation") ||
 		strings.Contains(message, "config_json is required") ||
 		strings.Contains(message, "invalid character") ||
 		strings.Contains(message, "node update required for safe user reconciliation") ||
@@ -1003,67 +1116,31 @@ func (c Controller) dial(ctx context.Context, nodeID int64) (*nodeclient.Client,
 	if node.Status == "disabled" || node.Status == "limited" {
 		return nil, NodeRow{}, fmt.Errorf("node is %s", node.Status)
 	}
-	tlsRow, err := c.repo.TLS(ctx)
-	if err != nil {
-		return nil, NodeRow{}, err
-	}
-	cert := firstNonEmpty(node.Certificate, tlsRow.Certificate)
-	key := firstNonEmpty(node.CertificateKey, tlsRow.Key)
-	tlsConfig, err := nodeclient.LoadClientTLSFromPEM(nodeclient.PEMTLSConfig{
-		ClientCertPEM: cert,
-		ClientKeyPEM:  key,
-		ServerCertPEM: cert,
-	})
-	if err != nil {
-		return nil, NodeRow{}, err
-	}
-	addresses := NodeGRPCAddressCandidates(node.Address, node.Port, node.APIPort)
-	cacheKey := fmt.Sprintf("%s:%x", strings.Join(addresses, ","), sha256.Sum256([]byte(cert+key)))
-	if c.nodeClients != nil {
-		if value, ok := c.nodeClients.Load(nodeID); ok {
-			cached := value.(cachedNodeClient)
-			state := cached.client.State()
-			if cached.key == cacheKey && state != connectivity.TransientFailure && state != connectivity.Shutdown {
-				if cached.client.HandshakeDue(nodeHandshakeRefreshInterval) {
-					refreshNodeHandshake(ctx, cached.client)
-				}
-				return cached.client, node, nil
-			}
-			c.nodeClients.Delete(nodeID)
-			_ = cached.client.Close()
+	if c.control != nil {
+		transport, err := loadTransport(ctx, c.repo.db, nodeID)
+		if err != nil {
+			return nil, node, err
 		}
-	}
-	errors := make([]string, 0, len(addresses))
-	for _, address := range addresses {
-		attemptCtx, cancel := withNodeDialAttemptTimeout(ctx)
-		client, err := nodeclient.Dial(attemptCtx, address, tlsConfig, grpc.WithBlock())
-		cancel()
-		if err == nil {
-			// The dial deadline only covers transport setup. Reusing that context
-			// for Hello makes a slow TLS handshake leave no time for the first RPC.
-			helloCtx, helloCancel := withNodeDialAttemptTimeout(ctx)
-			hello, helloErr := client.Control().Hello(helloCtx, &nodev1.HelloRequest{MasterId: "rebecca-master"})
-			helloCancel()
-			if helloErr != nil {
-				_ = client.Close()
-				err = helloErr
-			} else {
-				client.SetHandshake(hello.GetNodeVersion(), hello.GetRuntime().GetCapabilities())
+		node.TransportGeneration = transport.ActiveGeneration
+		if transport.ActiveDirection == controltransport.Reverse {
+			if transport.IdentityRevoked {
+				return nil, node, status.Error(codes.FailedPrecondition, "reverse node identity is revoked")
 			}
-		}
-		if err == nil {
-			if c.nodeClients != nil {
-				actual, loaded := c.nodeClients.LoadOrStore(nodeID, cachedNodeClient{key: cacheKey, client: client})
-				if loaded {
-					_ = client.Close()
-					client = actual.(cachedNodeClient).client
-				}
+			if !c.ControlListenerBound() {
+				return nil, node, ErrControlNotConfigured
+			}
+			client := c.control.hub().client(nodeID, transport.ActiveGeneration)
+			if client == nil {
+				return nil, node, c.transportDialError(nodeID, transport.ActiveGeneration)
+			}
+			if client.HandshakeDue(nodeHandshakeRefreshInterval) {
+				refreshNodeHandshake(ctx, client)
 			}
 			return client, node, nil
 		}
-		errors = append(errors, address+": "+err.Error())
 	}
-	return nil, node, fmt.Errorf("node gRPC dial failed: %s", strings.Join(errors, "; "))
+	client, err := c.dialDirect(ctx, node, false)
+	return client, node, err
 }
 
 func refreshNodeHandshake(ctx context.Context, client *nodeclient.Client) {
@@ -1077,9 +1154,16 @@ func refreshNodeHandshake(ctx context.Context, client *nodeclient.Client) {
 	client.SetHandshake(hello.GetNodeVersion(), hello.GetRuntime().GetCapabilities())
 }
 
-type cachedNodeClient struct {
-	key    string
-	client *nodeclient.Client
+func (c Controller) markNodeConnected(ctx context.Context, node NodeRow, version, message string) error {
+	if node.TransportGeneration != 0 {
+		// Once a new node has served an authenticated management request, its
+		// installation command can no longer replace the working certificate.
+		if _, err := c.repo.db.ExecContext(ctx, `UPDATE node_control_transports SET direct_install_pending=0
+			WHERE node_id=? AND direct_install_pending=1`, node.ID); err != nil {
+			return err
+		}
+	}
+	return c.repo.SetConnected(ctx, node.ID, version, message)
 }
 
 func (c Controller) finishRuntime(ctx context.Context, node NodeRow, state *nodev1.RuntimeState, message string) (RuntimeResult, error) {
@@ -1087,7 +1171,7 @@ func (c Controller) finishRuntime(ctx context.Context, node NodeRow, state *node
 	if strings.TrimSpace(message) != "" {
 		result.Message = message
 	}
-	if err := c.repo.SetConnected(ctx, node.ID, result.XrayVersion, result.Message); err != nil {
+	if err := c.markNodeConnected(ctx, node, result.XrayVersion, result.Message); err != nil {
 		return RuntimeResult{}, err
 	}
 	if err := c.reconcileRuntimeState(ctx, nil, node.ID, state, &result); err != nil {
@@ -1105,6 +1189,11 @@ func (c Controller) reconcileRuntimeState(ctx context.Context, client *nodeclien
 	if err := c.repo.SetRuntimeState(ctx, nodeID, state); err != nil {
 		return err
 	}
+	if state.GetConnected() && !state.GetStarted() && notStartedSyncDue(nodeID, time.Now()) {
+		if err := c.repo.QueueSyncConfig(ctx, &nodeID, nil); err != nil {
+			return err
+		}
+	}
 	desired, err := c.repo.DesiredRevision(ctx, nodeID)
 	if err != nil {
 		return err
@@ -1118,6 +1207,16 @@ func (c Controller) reconcileRuntimeState(ctx context.Context, client *nodeclien
 	}
 	result.DesiredRevision = desired
 	return nil
+}
+
+// A node builds the runtime state of its reply before it records the revision it just applied, so
+// the state of a successful sync reports the previous revision. Taking it at face value leaves the
+// node one revision behind and queues another sync every maintenance pass.
+func acknowledgedRuntime(runtime *nodev1.RuntimeState, req *nodev1.RuntimeConfigRequest) *nodev1.RuntimeState {
+	if runtime != nil && req != nil && req.GetDesiredRevision() > runtime.GetAppliedRevision() {
+		runtime.AppliedRevision = req.GetDesiredRevision()
+	}
+	return runtime
 }
 
 func (c Controller) prepareRuntimeRevision(ctx context.Context, client *nodeclient.Client, nodeID int64, req *nodev1.RuntimeConfigRequest) error {
@@ -1233,7 +1332,7 @@ func NodeGRPCAddressCandidates(address string, servicePort int, apiPort int) []s
 	ports := NodeGRPCPortCandidates(servicePort, apiPort)
 	result := make([]string, 0, len(ports))
 	for _, port := range ports {
-		result = append(result, net.JoinHostPort(strings.TrimSpace(address), strconv.Itoa(port)))
+		result = append(result, controltransport.JoinEndpoint(strings.TrimSpace(address), port))
 	}
 	return result
 }
@@ -1242,7 +1341,7 @@ func NodeGRPCPortCandidates(servicePort int, apiPort int) []int {
 	seen := map[int]bool{}
 	result := make([]int, 0, 2)
 	add := func(port int) {
-		if port <= 0 || seen[port] {
+		if port <= 0 || port > 65535 || seen[port] {
 			return
 		}
 		seen[port] = true

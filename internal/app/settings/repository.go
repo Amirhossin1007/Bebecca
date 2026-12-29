@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
+
+const maxSubscriptionAnnounceLength = 128
 
 const (
 	defaultSubscriptionType              = "key"
@@ -34,7 +36,7 @@ const (
 	defaultSingBoxSettingsTemplate       = "singbox/settings.json"
 	defaultMuxTemplate                   = "mux/default.json"
 	defaultSubscriptionPath              = "sub"
-	defaultClientRoutingRules            = `[{"pattern":"^([Cc]lash-verge|[Cc]lash[-\\.]?[Mm]eta|[Ff][Ll][Cc]lash|[Mm]ihomo)","result":"clash-meta"},{"pattern":"(?i)^clash\\s*mi|(?i)^clashmi","result":"clash-mi"},{"pattern":"^([Cc]lash|[Ss]tash)","result":"clash"},{"pattern":"(?i)^karing","result":"karing"},{"pattern":"(?i)^hiddifynextx?","result":"hiddify"},{"pattern":"^(SFA|SFI|SFM|SFT)","result":"sing-box"},{"pattern":"(?i)^v2raytun","result":"v2raytun"},{"pattern":"(?i)^shadowrocket","result":"shadowrocket"},{"pattern":"(?i)^(nekobox|nekoboxforandroid)","result":"nekobox"},{"pattern":"(?i)^passwall","result":"passwall"},{"pattern":"(?i)^thron(e)?","result":"throne"},{"pattern":"^(SS|SSR|SSD|SSS|Outline|Shadowsocks|SSconf)","result":"outline"},{"pattern":"^v2rayN/(?:6\\.[4-9]\\d*|[7-9]\\.\\d+|[1-9]\\d{1,}\\.\\d+)","result":"v2ray-json"},{"pattern":"(?i)^v2rayng/\\d+\\.\\d+","result":"v2ray-json"},{"pattern":"^Happ/(?:1\\.63\\.[1-9]|1\\.6[4-9]\\d*|1\\.[7-9]\\d*|[2-9]\\.\\d+)","result":"happ"},{"pattern":"(?i)^incy","result":"incy"},{"pattern":"^Streisand","result":"v2ray-json"}]`
+	defaultClientRoutingRules            = `[{"pattern":"^([Cc]lash-verge|[Cc]lash[-\\.]?[Mm]eta|[Ff][Ll][Cc]lash|[Mm]ihomo)","result":"clash-meta"},{"pattern":"(?i)^clash\\s*mi|(?i)^clashmi","result":"clash-mi"},{"pattern":"^([Cc]lash|[Ss]tash)","result":"clash"},{"pattern":"(?i)^karing","result":"karing"},{"pattern":"(?i)^hiddifynextx?","result":"hiddify"},{"pattern":"^(SFA|SFI|SFM|SFT)","result":"sing-box"},{"pattern":"(?i)^v2raytun","result":"v2raytun"},{"pattern":"(?i)^shadowrocket","result":"shadowrocket"},{"pattern":"(?i)^(nekobox|nekoboxforandroid)","result":"nekobox"},{"pattern":"(?i)^passwall","result":"passwall"},{"pattern":"(?i)^thron(e)?","result":"throne"},{"pattern":"^(SS|SSR|SSD|SSS|Outline|Shadowsocks|SSconf)","result":"outline"},{"pattern":"^v2rayN/(?:6\\.[4-9]\\d*|[7-9]\\.\\d+|[1-9]\\d{1,}\\.\\d+)","result":"v2ray-json"},{"pattern":"(?i)^v2rayng/(1\\.|2\\.[0-2]\\.)","result":"v2ray-json-legacy"},{"pattern":"(?i)^v2rayng/\\d+\\.\\d+","result":"v2ray-json"},{"pattern":"^Happ/(?:1\\.63\\.[1-9]|1\\.6[4-9]\\d*|1\\.[7-9]\\d*|[2-9]\\.\\d+)","result":"happ"},{"pattern":"(?i)^incy","result":"incy"},{"pattern":"^Streisand","result":"v2ray-json"}]`
 )
 
 var allowedSubscriptionTypes = map[string]bool{
@@ -137,7 +139,7 @@ func (r Repository) UpdateRuntimeSettings(ctx context.Context, raw map[string]js
 			add(key, strings.TrimSpace(rawStringDefault(value, "")))
 		case "phpmyadmin_password":
 			add(key, rawStringDefault(value, ""))
-		case "record_node_usage", "record_node_user_usages", "subscription_read_only", "api_docs_enabled":
+		case "record_node_usage", "record_node_user_usages", "subscription_read_only", "api_docs_enabled", "user_speed_limit_enabled":
 			add(key, rawBoolDefault(value, false))
 		case "phpmyadmin_enabled":
 			add(key, rawBoolDefault(value, false))
@@ -201,6 +203,8 @@ func (r Repository) UpdateSubscriptionSettings(ctx context.Context, raw map[stri
 				remark = defaultSubscriptionPlaceholderRemark
 			}
 			add(key, remark)
+		case "subscription_web_push_enabled":
+			add(key, rawBoolDefault(value, false))
 		case "subscription_path":
 			add(key, normalizePath(rawStringDefault(value, "")))
 		case "subscription_aliases":
@@ -228,6 +232,33 @@ func (r Repository) UpdateSubscriptionSettings(ctx context.Context, raw map[stri
 				rules = []ClientRoutingRule{}
 			}
 			encoded, _ := json.Marshal(rules)
+			add(key, string(encoded))
+		case "xray_json_format":
+			format := strings.ToLower(strings.TrimSpace(rawStringDefault(value, "")))
+			if format != "flat" && format != "legacy" {
+				return SubscriptionSettings{}, fmt.Errorf("xray_json_format must be flat or legacy")
+			}
+			add(key, format)
+		case "subscription_announce":
+			announce := strings.TrimSpace(rawStringDefault(value, ""))
+			if utf8.RuneCountInString(announce) > maxSubscriptionAnnounceLength {
+				return SubscriptionSettings{}, fmt.Errorf("subscription_announce must be %d characters or less", maxSubscriptionAnnounceLength)
+			}
+			add(key, announce)
+		case "subscription_announce_url":
+			add(key, strings.TrimSpace(rawStringDefault(value, "")))
+		case templateDefaultsKey:
+			var incoming map[string]any
+			if err := json.Unmarshal(value, &incoming); err != nil || incoming == nil {
+				return SubscriptionSettings{}, fmt.Errorf("template_defaults must be an object")
+			}
+			var currentRaw sql.NullString
+			_ = r.db.QueryRowContext(ctx, `SELECT template_defaults FROM subscription_settings ORDER BY id DESC LIMIT 1`).Scan(&currentRaw)
+			merged := decodeTemplateDefaults(currentRaw.String)
+			for key, flag := range templateDefaultsFromMap(incoming) {
+				merged[key] = flag
+			}
+			encoded, _ := json.Marshal(merged)
 			add(key, string(encoded))
 		case "custom_templates_directory":
 			if string(value) == "null" {
@@ -337,7 +368,8 @@ SELECT
 	COALESCE(phpmyadmin_public_url, ''),
 	COALESCE(phpmyadmin_login_mode, 'rebecca'),
 	COALESCE(phpmyadmin_username, ''),
-	COALESCE(phpmyadmin_password, '')
+	COALESCE(phpmyadmin_password, ''),
+	COALESCE(user_speed_limit_enabled, 1)
 FROM settings
 WHERE id = 1
 LIMIT 1`).Scan(
@@ -353,6 +385,7 @@ LIMIT 1`).Scan(
 		&result.PHPMyAdminLoginMode,
 		&result.PHPMyAdminUsername,
 		&result.PHPMyAdminPassword,
+		&result.UserSpeedLimitEnabled,
 	)
 	if err != nil {
 		return RuntimeSettings{}, err
@@ -466,13 +499,15 @@ subscription_aliases,
 subscription_ports,
 COALESCE(client_routing_rules, '[]'),
 COALESCE(subscription_placeholder_enabled, 0),
-COALESCE(subscription_placeholder_remark, '')
+COALESCE(subscription_placeholder_remark, ''),
+COALESCE(subscription_web_push_enabled, 0)
 FROM subscription_settings ORDER BY id DESC LIMIT 1`)
 	var result SubscriptionSettings
 	var customDir sql.NullString
 	var aliasesRaw, portsRaw, clientRoutingRulesRaw sql.NullString
 	var placeholderEnabled sql.NullBool
 	var placeholderRemark sql.NullString
+	var webPushEnabled sql.NullBool
 	if err := row.Scan(
 		&result.SubscriptionURLPrefix,
 		&result.SubscriptionProfileTitle,
@@ -496,6 +531,7 @@ FROM subscription_settings ORDER BY id DESC LIMIT 1`)
 		&clientRoutingRulesRaw,
 		&placeholderEnabled,
 		&placeholderRemark,
+		&webPushEnabled,
 	); err != nil {
 		return SubscriptionSettings{}, err
 	}
@@ -506,6 +542,7 @@ FROM subscription_settings ORDER BY id DESC LIMIT 1`)
 	if placeholderRemark.Valid {
 		result.SubscriptionPlaceholderRemark = placeholderRemark.String
 	}
+	result.SubscriptionWebPushEnabled = webPushEnabled.Valid && webPushEnabled.Bool
 	result.SubscriptionURLPrefix = normalizePrefix(result.SubscriptionURLPrefix)
 	result.SubscriptionSupportURL = normalizeSupportURL(result.SubscriptionSupportURL)
 	result.SubscriptionPath = normalizePath(result.SubscriptionPath)
@@ -513,6 +550,20 @@ FROM subscription_settings ORDER BY id DESC LIMIT 1`)
 	result.SubscriptionPorts = decodeIntArray(portsRaw.String)
 	if clientRoutingRulesRaw.Valid && clientRoutingRulesRaw.String != "" {
 		_ = json.Unmarshal([]byte(clientRoutingRulesRaw.String), &result.ClientRoutingRules)
+	}
+	var defaultsRaw sql.NullString
+	if err := r.db.QueryRowContext(ctx, `SELECT template_defaults FROM subscription_settings ORDER BY id DESC LIMIT 1`).Scan(&defaultsRaw); err != nil {
+		defaultsRaw = sql.NullString{}
+	}
+	result.TemplateDefaults = completeTemplateDefaults(decodeTemplateDefaults(defaultsRaw.String))
+	var announceRaw, announceURLRaw sql.NullString
+	if err := r.db.QueryRowContext(ctx, `SELECT subscription_announce, subscription_announce_url FROM subscription_settings ORDER BY id DESC LIMIT 1`).Scan(&announceRaw, &announceURLRaw); err == nil {
+		result.SubscriptionAnnounce = strings.TrimSpace(announceRaw.String)
+		result.SubscriptionAnnounceURL = strings.TrimSpace(announceURLRaw.String)
+	}
+	var jsonFormatRaw sql.NullString
+	if err := r.db.QueryRowContext(ctx, `SELECT xray_json_format FROM subscription_settings ORDER BY id DESC LIMIT 1`).Scan(&jsonFormatRaw); err == nil {
+		result.XrayJSONFormat = strings.TrimSpace(jsonFormatRaw.String)
 	}
 	applySubscriptionDefaults(&result)
 	return result, nil
@@ -550,9 +601,10 @@ subscription_ports,
 client_routing_rules,
 subscription_placeholder_enabled,
 subscription_placeholder_remark,
+subscription_web_push_enabled,
 created_at,
 updated_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		"",
 		defaultSubscriptionProfileTitle,
 		defaultSubscriptionSupportURL,
@@ -575,6 +627,7 @@ updated_at
 		defaultClientRoutingRules,
 		false,
 		defaultSubscriptionPlaceholderRemark,
+		false,
 		now,
 		now,
 	)
@@ -695,39 +748,31 @@ func (r Repository) ReadTemplateContent(ctx context.Context, templateKey string,
 	if err != nil {
 		return TemplateContent{}, err
 	}
+	globalSelection := selection
 	if adminID != nil {
-		if content, ok, err := r.readTemplateSelection(templateKey, adminID, selection, true); err != nil || ok {
-			return content, err
-		}
-		globalSelection, err := r.templateSelection(ctx, templateKey, nil)
+		globalSelection, err = r.templateSelection(ctx, templateKey, nil)
 		if err != nil {
 			return TemplateContent{}, err
 		}
-		if content, ok, err := r.readTemplateSelection(templateKey, nil, globalSelection, true); err != nil || ok {
+	}
+	if !selection.UseDefault {
+		if content, ok, err := r.readCustomTemplate(templateKey, adminID, selection); err != nil || ok {
 			return content, err
 		}
-		if content, ok, err := r.readTemplateSelection(templateKey, adminID, selection, false); err != nil || ok {
-			return content, err
+		if adminID != nil {
+			if content, ok, err := r.readCustomTemplate(templateKey, nil, globalSelection); err != nil || ok {
+				return content, err
+			}
 		}
-		return r.emptyTemplateContent(templateKey, globalSelection, nil), nil
 	}
-	if content, ok, err := r.readTemplateSelection(templateKey, adminID, selection, true); err != nil || ok {
-		return content, err
+	if content, ok := r.readEmbeddedTemplate(templateKey, adminID, selection, globalSelection); ok {
+		return content, nil
 	}
-	if content, ok, err := r.readTemplateSelection(templateKey, adminID, selection, false); err != nil || ok {
-		return content, err
-	}
-	return r.emptyTemplateContent(templateKey, selection, adminID), nil
+	return r.emptyTemplateContent(templateKey, globalSelection, adminID), nil
 }
 
-func (r Repository) readTemplateSelection(templateKey string, adminID *int64, selection templateSelection, customOnly bool) (TemplateContent, bool, error) {
-	var path string
-	var err error
-	if customOnly {
-		path, err = resolveCustomTemplatePath(selection.TemplateName, selection.CustomDirectory, adminID)
-	} else {
-		path, err = resolveAppTemplatePath(selection.TemplateName)
-	}
+func (r Repository) readCustomTemplate(templateKey string, adminID *int64, selection templateSelection) (TemplateContent, bool, error) {
+	path, err := resolveCustomTemplatePath(selection.TemplateName, selection.CustomDirectory, adminID)
 	if err != nil {
 		if errors.Is(err, ErrTemplateNotFound) {
 			return TemplateContent{}, false, nil
@@ -750,8 +795,24 @@ func (r Repository) readTemplateSelection(templateKey string, adminID *int64, se
 	}, true, nil
 }
 
+func (r Repository) readEmbeddedTemplate(templateKey string, adminID *int64, selection templateSelection, globalSelection templateSelection) (TemplateContent, bool) {
+	name, content, ok := embeddedTemplateContent(selection.TemplateName, globalSelection.TemplateName, templateDefaultNames[templateKey])
+	if !ok {
+		return TemplateContent{}, false
+	}
+	resolved := "templates/" + name
+	return TemplateContent{
+		TemplateKey:  templateKey,
+		TemplateName: name,
+		ResolvedPath: &resolved,
+		AdminID:      adminID,
+		Content:      content,
+		UseDefault:   true,
+	}, true
+}
+
 func (r Repository) emptyTemplateContent(templateKey string, selection templateSelection, adminID *int64) TemplateContent {
-	resolved := displayTemplatePath(filepath.Join(appTemplateBasePath(), selection.TemplateName), selection.TemplateName, selection.CustomDirectory)
+	resolved := displayTemplatePath("", selection.TemplateName, nil)
 	return TemplateContent{
 		TemplateKey:     templateKey,
 		TemplateName:    selection.TemplateName,
@@ -759,12 +820,14 @@ func (r Repository) emptyTemplateContent(templateKey string, selection templateS
 		ResolvedPath:    &resolved,
 		AdminID:         adminID,
 		Content:         "",
+		UseDefault:      selection.UseDefault,
 	}
 }
 
 type templateSelection struct {
 	TemplateName    string
 	CustomDirectory *string
+	UseDefault      bool
 }
 
 func (r Repository) templateSelection(ctx context.Context, templateKey string, adminID *int64) (templateSelection, error) {
@@ -830,7 +893,21 @@ func (r Repository) templateSelectionTx(ctx context.Context, tx *sql.Tx, templat
 			custom = &trimmed
 		}
 	}
-	return templateSelection{TemplateName: templateName, CustomDirectory: custom}, nil
+	var defaultsRaw sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT template_defaults FROM subscription_settings ORDER BY id DESC LIMIT 1`).Scan(&defaultsRaw); err != nil {
+		defaultsRaw = sql.NullString{}
+	}
+	useDefault := completeTemplateDefaults(decodeTemplateDefaults(defaultsRaw.String))[templateKey]
+	if adminID != nil {
+		overrides, err := r.adminSubscriptionSettingsMapTx(ctx, tx, *adminID)
+		if err != nil {
+			return templateSelection{}, err
+		}
+		if flag, exists := adminTemplateDefaults(overrides)[templateKey]; exists {
+			useDefault = flag
+		}
+	}
+	return templateSelection{TemplateName: templateName, CustomDirectory: custom, UseDefault: useDefault}, nil
 }
 
 type subscriptionTemplateColumns struct {

@@ -41,6 +41,9 @@ func isManageableInboundProtocol(protocol string) bool {
 	if _, ok := auxiliaryInboundProtocols[protocol]; ok {
 		return true
 	}
+	if _, ok := xrayServiceInboundProtocols[protocol]; ok {
+		return true
+	}
 	return isVirtualTunnelProtocol(protocol)
 }
 
@@ -49,12 +52,22 @@ func IsAuxiliaryInboundProtocol(protocol string) bool {
 	return ok
 }
 
+// A GRE inbound uses IP protocol number 47 in the port field. The other
+// profiles below use the inbound or a fixed port in the client configuration.
+func SupportsHostPort(protocol string) bool {
+	switch normalizeProxyProtocol(protocol) {
+	case OVProtocol, L2TPProtocol, PPTPProtocol, IKEv2Protocol, GREProtocol:
+		return false
+	}
+	return true
+}
+
 func InboundSupportsHosts(protocol string) bool {
 	switch normalizeProxyProtocol(protocol) {
 	case "mtproto", "web":
 		return false
 	default:
-		return true
+		return !IsXrayServiceInboundProtocol(protocol)
 	}
 }
 
@@ -137,6 +150,8 @@ func normalizeAWGSettings(settings map[string]any) map[string]any {
 		}
 		if value, ok := normalizedOptionalInt(out[key], 0, maximum); ok {
 			out[key] = value
+		} else if from, to, ok := awgRange(jsonvalue.String(out[key])); ok && strings.HasPrefix(key, "h") {
+			out[key] = fmt.Sprintf("%d-%d", from, to)
 		} else {
 			out[key] = fallback
 		}
@@ -641,15 +656,8 @@ func validateVirtualTunnelInbound(tag string, inbound map[string]any) error {
 			}
 		}
 		if protocol == AWGProtocol {
-			if err := validateRemoteAccessNumbers(tag, protocol, rawSettings, []remoteAccessNumberRule{
-				{"jc", 1, 128}, {"jmin", 1, 1280}, {"jmax", 1, 1280},
-				{"s1", 0, 65535}, {"s2", 0, 65535},
-				{"h1", 0, 2147483647}, {"h2", 0, 2147483647}, {"h3", 0, 2147483647}, {"h4", 0, 2147483647},
-			}); err != nil {
+			if err := validateAWGSettings(tag, rawSettings); err != nil {
 				return err
-			}
-			if jsonvalue.Int(settings["jmin"]) > jsonvalue.Int(settings["jmax"]) {
-				return fmt.Errorf("invalid inbound %q: AmneziaWG jmin must not exceed jmax", tag)
 			}
 		}
 	}
@@ -967,6 +975,18 @@ func applyVirtualTunnelResolvedSettings(resolved ResolvedInbound, inbound map[st
 	}
 }
 
+var virtualTunnelTagPrefixes = []string{
+	"__rebecca_ov_tunnel__",
+	"__rebecca_wg_tunnel__",
+	"__rebecca_l2tp_tunnel__",
+	"__rebecca_pptp_tunnel__",
+	"__rebecca_ikev2_tunnel__",
+	"__rebecca_anyconnect_tunnel__",
+	"__rebecca_sstp_tunnel__",
+	"__rebecca_awg_tunnel__",
+	"__rebecca_gre_tunnel__",
+}
+
 func RuntimeTunnelTag(tag string) string {
 	return RuntimeTunnelTagForProtocol(OVProtocol, tag)
 }
@@ -974,27 +994,43 @@ func RuntimeTunnelTag(tag string) string {
 func RuntimeTunnelTagForProtocol(protocol string, tag string) string {
 	tag = strings.TrimSpace(tag)
 	prefix := "__rebecca_ov_tunnel"
-	if normalizeProxyProtocol(protocol) == WGProtocol {
+	switch normalizeProxyProtocol(protocol) {
+	case WGProtocol:
 		prefix = "__rebecca_wg_tunnel"
-	} else if normalizeProxyProtocol(protocol) == L2TPProtocol {
+	case L2TPProtocol:
 		prefix = "__rebecca_l2tp_tunnel"
-	} else if normalizeProxyProtocol(protocol) == PPTPProtocol {
+	case PPTPProtocol:
 		prefix = "__rebecca_pptp_tunnel"
-	} else if normalizeProxyProtocol(protocol) == IKEv2Protocol {
+	case IKEv2Protocol:
 		prefix = "__rebecca_ikev2_tunnel"
-	} else if normalizeProxyProtocol(protocol) == AnyConnectProtocol {
+	case AnyConnectProtocol:
 		prefix = "__rebecca_anyconnect_tunnel"
-	} else if normalizeProxyProtocol(protocol) == SSTPProtocol {
+	case SSTPProtocol:
 		prefix = "__rebecca_sstp_tunnel"
-	} else if normalizeProxyProtocol(protocol) == AWGProtocol {
+	case AWGProtocol:
 		prefix = "__rebecca_awg_tunnel"
-	} else if normalizeProxyProtocol(protocol) == GREProtocol {
+	case GREProtocol:
 		prefix = "__rebecca_gre_tunnel"
 	}
 	if tag == "" {
 		return prefix
 	}
 	return prefix + "__" + tag
+}
+
+// CanonicalInboundTag maps an internal Xray runtime tunnel inbound tag
+// (for example "__rebecca_awg_tunnel__MyAWG") back to the panel inbound tag.
+// Regular inbound tags are returned trimmed and unchanged.
+func CanonicalInboundTag(tag string) string {
+	tag = strings.TrimSpace(tag)
+	for _, prefix := range virtualTunnelTagPrefixes {
+		if rest, ok := strings.CutPrefix(tag, prefix); ok {
+			if rest = strings.TrimSpace(rest); rest != "" {
+				return rest
+			}
+		}
+	}
+	return tag
 }
 
 func TranslateVirtualTunnelInboundsForRuntime(raw map[string]any) map[string]any {
@@ -1021,7 +1057,7 @@ func TranslateVirtualTunnelInboundsForRuntime(raw map[string]any) map[string]any
 			continue
 		}
 		if !isVirtualTunnelProtocol(protocol) {
-			next = append(next, inbound)
+			next = append(next, runtimeXrayServiceInbound(inbound))
 			continue
 		}
 		originalTag := jsonvalue.String(inbound["tag"])

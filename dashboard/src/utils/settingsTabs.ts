@@ -2,7 +2,8 @@ export const integrationTabKeys = [
 	"panel",
 	"telegram",
 	"subscriptions",
-	"ssl",
+	"nodes",
+	"defaults",
 ] as const;
 
 export const parseSettingsHash = (value: string) => {
@@ -17,3 +18,5 @@ export const parseSettingsHash = (value: string) => {
 		index: index >= 0 ? index : 0,
 	};
 };
+
+export const nodeConnectivitySettingsPath = "/settings#nodes";

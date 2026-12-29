@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rebeccapanel/rebecca/internal/app/labels"
+	userapp "github.com/rebeccapanel/rebecca/internal/app/user"
 	"github.com/rebeccapanel/rebecca/internal/app/xrayconfig"
 )
 
@@ -26,10 +28,13 @@ func (s *Server) handleInboundsRoot(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.Method {
 	case http.MethodGet:
-		grouped, err := s.configRepo.GroupedInbounds(r.Context())
+		grouped, err := s.configRepo.GroupedInboundsWithMasks(r.Context(), userapp.SanitizeInboundFinalMask)
 		if err != nil {
 			writeInboundError(w, err)
 			return
+		}
+		if !canReadInboundSecrets(r) {
+			grouped = redactGroupedInbounds(grouped)
 		}
 		writeJSON(w, http.StatusOK, grouped)
 	case http.MethodPost:
@@ -110,6 +115,7 @@ func (s *Server) handleInboundPath(w http.ResponseWriter, r *http.Request) {
 			writeInboundError(w, err)
 			return
 		}
+		s.purgeLabels(r.Context(), labels.InboundRef(tag))
 		writeJSON(w, http.StatusOK, map[string]any{"detail": result.Detail})
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -154,6 +160,9 @@ func parseInboundTagPath(path string) (string, bool) {
 }
 
 func writeInboundError(w http.ResponseWriter, err error) {
+	if writeCompositeConflict(w, err) {
+		return
+	}
 	detail := err.Error()
 	lowered := strings.ToLower(detail)
 	var syntaxErr *json.SyntaxError

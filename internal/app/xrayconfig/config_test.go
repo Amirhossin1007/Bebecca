@@ -89,6 +89,26 @@ func TestParseValidConfigResolvesInbounds(t *testing.T) {
 	}
 }
 
+func TestRawRequestHostMigrationPreservesInheritedList(t *testing.T) {
+	for _, network := range []string{"tcp", "raw"} {
+		for _, raw := range []any{"one.test", []any{"one.test", "two.test"}, []string{"one.test", "two.test"}} {
+			headers := map[string]any{"Host": raw}
+			stream := map[string]any{
+				"network": network,
+				NetworkSettingsKey(network): map[string]any{
+					"header": map[string]any{"request": map[string]any{"headers": headers}},
+				},
+			}
+			want := stringList(raw)
+			migrateStreamSettings(stream, false)
+			migrateStreamSettings(stream, false)
+			if !isList(headers["Host"]) || !reflect.DeepEqual(stringList(headers["Host"]), want) {
+				t.Fatalf("%s: inherited Host changed from %#v to %#v", network, raw, headers["Host"])
+			}
+		}
+	}
+}
+
 func TestParseMigratesWebSocketHostAndNormalizesLog(t *testing.T) {
 	cfg, err := Parse(testConfig(), Options{})
 	if err != nil {
@@ -1590,6 +1610,39 @@ func TestTranslateVirtualInboundsToRuntimeTunnel(t *testing.T) {
 	}
 }
 
+func TestCanonicalInboundTagRoundTripsAllVirtualTunnelProtocols(t *testing.T) {
+	protocols := []string{
+		OVProtocol, WGProtocol, L2TPProtocol, PPTPProtocol,
+		IKEv2Protocol, AnyConnectProtocol, SSTPProtocol, AWGProtocol, GREProtocol,
+	}
+	for _, protocol := range protocols {
+		for _, tag := range []string{
+			protocol + "-edge",
+			"AmneziaWG (Nord US T)",
+			"tag__with__double_underscores",
+		} {
+			runtimeTag := RuntimeTunnelTagForProtocol(protocol, tag)
+			if got := CanonicalInboundTag(runtimeTag); got != tag {
+				t.Fatalf("CanonicalInboundTag(%q) = %q, want %q", runtimeTag, got, tag)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{in: "  __rebecca_awg_tunnel__MyAWG  ", want: "MyAWG"},
+		{in: "vless-reality", want: "vless-reality"},
+		{in: "  vless-reality  ", want: "vless-reality"},
+		{in: "__rebecca_awg_tunnel__", want: "__rebecca_awg_tunnel__"},
+		{in: "", want: ""},
+	} {
+		if got := CanonicalInboundTag(tc.in); got != tc.want {
+			t.Fatalf("CanonicalInboundTag(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestAdditionalProxyInboundValidationAndRuntimeTranslation(t *testing.T) {
 	ssh := map[string]any{"tag": "ssh", "port": 2222, "protocol": "ssh", "settings": map[string]any{"user_limit": 2, "idle_timeout": 300}}
 	mt := map[string]any{"tag": "telegram", "port": 8443, "protocol": "mtproto", "settings": map[string]any{
@@ -2089,5 +2142,28 @@ func TestNormalizePayloadForXrayVersionDropsNonIPWireGuardRemoteDNS(t *testing.T
 	}
 	if got := mapValue(listOfMaps(legacy["outbounds"])[0]["settings"])["remoteDNS"]; !reflect.DeepEqual(got, []any{"1.1.1.1", "local"}) {
 		t.Fatalf("legacy WireGuard remoteDNS changed: %#v", got)
+	}
+}
+
+func TestNormalizeFallbackALPNExpandsListsIntoOneFallbackPerProtocol(t *testing.T) {
+	inbound := map[string]any{"settings": map[string]any{"fallbacks": []any{
+		map[string]any{"dest": "127.0.0.1:2087", "path": "/", "alpn": []any{"h2", "http/1.1"}},
+		map[string]any{"dest": "127.0.0.1:80", "alpn": "h2"},
+		map[string]any{"dest": "127.0.0.1:81", "alpn": []any{}},
+	}}}
+	normalizeFallbackALPN(inbound)
+	fallbacks := inbound["settings"].(map[string]any)["fallbacks"].([]any)
+	if len(fallbacks) != 4 {
+		t.Fatalf("expected 4 fallbacks, got %v", fallbacks)
+	}
+	first, second := fallbacks[0].(map[string]any), fallbacks[1].(map[string]any)
+	if first["alpn"] != "h2" || second["alpn"] != "http/1.1" || second["dest"] != "127.0.0.1:2087" || second["path"] != "/" {
+		t.Fatalf("unexpected expansion: %v %v", first, second)
+	}
+	if fallbacks[2].(map[string]any)["alpn"] != "h2" {
+		t.Fatalf("string alpn must be kept: %v", fallbacks[2])
+	}
+	if _, ok := fallbacks[3].(map[string]any)["alpn"]; ok {
+		t.Fatalf("empty alpn list must be dropped: %v", fallbacks[3])
 	}
 }

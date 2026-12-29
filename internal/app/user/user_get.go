@@ -10,7 +10,21 @@ import (
 )
 
 func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail, error) {
-	row, err := r.userDetailRow(ctx, strings.TrimSpace(req.Username))
+	return r.userGet(ctx, req, true)
+}
+
+func (r Repository) userGet(ctx context.Context, req UserGetRequest, includeLinks bool) (UserDetail, error) {
+	if req.UserID == 0 && req.ResolveLegacyUsername {
+		id, err := legacyUserID(ctx, r.db, req.Username)
+		if err != nil {
+			return UserDetail{}, err
+		}
+		if id == 0 {
+			return UserDetail{}, clientError(404, "User not found")
+		}
+		req.UserID = id
+	}
+	row, err := r.userDetailRow(ctx, req.UserID, strings.TrimSpace(req.Username))
 	if err != nil {
 		return UserDetail{}, err
 	}
@@ -26,14 +40,6 @@ func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail
 	row.Proxies = proxiesMap(proxies)
 	row.ExcludedInbounds = map[string][]string{}
 
-	inboundsByTag, inboundOrder, err := r.ResolvedInboundsByTag(ctx)
-	if err != nil {
-		return UserDetail{}, err
-	}
-	hosts, err := r.hosts(ctx)
-	if err != nil {
-		return UserDetail{}, err
-	}
 	row.Inbounds = map[string][]string{}
 
 	nextPlans, err := r.nextPlansByUser(ctx, []int64{row.ID})
@@ -43,16 +49,6 @@ func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail
 	row.NextPlans = []NextPlan{}
 	if plans, ok := nextPlans[row.ID]; ok {
 		row.NextPlans = plans
-	}
-
-	if row.ServiceID != nil {
-		orders, err := r.serviceHostOrders(ctx, []int64{*row.ServiceID})
-		if err != nil {
-			return UserDetail{}, err
-		}
-		row.ServiceHostOrders = intOrders(orders[*row.ServiceID])
-	} else {
-		row.ServiceHostOrders = map[int64]int{}
 	}
 
 	settings, err := r.subscriptionSettings(ctx)
@@ -73,11 +69,13 @@ func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail
 	}
 	subscription, err := BuildSubscriptionLinks(
 		SubscriptionLinkRequest{
-			Username:      row.Username,
-			CredentialKey: row.CredentialKey,
-			Subadress:     row.Subadress,
-			AdminID:       row.AdminID,
-			RequestOrigin: req.RequestOrigin,
+			UserID:               row.ID,
+			subscriptionRevision: row.subscriptionRevision,
+			Username:             row.Username,
+			CredentialKey:        row.CredentialKey,
+			Subadress:            row.Subadress,
+			AdminID:              row.AdminID,
+			RequestOrigin:        req.RequestOrigin,
 		},
 		settings,
 		admin,
@@ -94,11 +92,8 @@ func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail
 		}
 	}
 
-	masks, err := r.uuidMasks(ctx)
-	if err != nil {
-		return UserDetail{}, err
-	}
 	configUser := ConfigLinkUser{
+		RuntimeUsername:      row.RuntimeUsername,
 		ID:                   row.ID,
 		Username:             row.Username,
 		Status:               row.Status,
@@ -107,26 +102,33 @@ func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail
 		Expire:               row.Expire,
 		OnHoldExpireDuration: row.OnHoldExpireDuration,
 		ServiceID:            row.ServiceID,
+		AdminID:              row.AdminID,
 		CredentialKey:        row.CredentialKey,
 		Proxies:              proxies,
 		Inbounds:             row.Inbounds,
-		ServiceHostOrders:    int64Orders(row.ServiceHostOrders),
-		ServerIP:             r.configServerIP(ctx),
 	}
-	serviceFlowConfigured := false
-	if serviceFlows, err := r.serviceFlows(ctx); err != nil {
-		return UserDetail{}, err
-	} else if serviceFlows != nil && row.ServiceID != nil {
-		configUser.Flow, serviceFlowConfigured = serviceFlows[*row.ServiceID]
-	}
-	if row.Flow != nil && !serviceFlowConfigured {
+	if row.Flow != nil {
 		configUser.Flow = *row.Flow
 	}
-	configUser.Hosts = hosts
-	if err := r.populateWGAddresses(ctx, &configUser, inboundsByTag); err != nil {
+	// Build subscription links only after access and placeholder checks.
+	// Keep the authenticated credentials, service and original proxy order.
+	if !includeLinks {
+		if row.ServiceID != nil {
+			orders, err := r.serviceHostOrders(ctx, []int64{*row.ServiceID})
+			if err != nil {
+				return UserDetail{}, err
+			}
+			configUser.ServiceHostOrders = orders[*row.ServiceID]
+		}
+		row.ServiceHostOrders = intOrders(configUser.ServiceHostOrders)
+		row.configUser = &configUser
+		return row, nil
+	}
+	if err := r.loadConfigLinkInputs(ctx, &configUser, false); err != nil {
 		return UserDetail{}, err
 	}
-	links, err := BuildConfigLinks(configUser, inboundsByTag, inboundOrder, hosts, masks, false)
+	row.ServiceHostOrders = intOrders(configUser.ServiceHostOrders)
+	links, err := r.buildConfigLinks(ctx, configUser, false)
 	if err != nil {
 		return UserDetail{}, err
 	}
@@ -134,11 +136,13 @@ func (r Repository) UserGet(ctx context.Context, req UserGetRequest) (UserDetail
 	return row, nil
 }
 
-func (r Repository) userDetailRow(ctx context.Context, username string) (UserDetail, error) {
+func (r Repository) userDetailRow(ctx context.Context, id int64, username string) (UserDetail, error) {
 	baseQuery := `SELECT
 	u.id,
 	u.username,
+	COALESCE(u.runtime_username, u.username),
 	u.credential_key,
+	u.subscription_revision,
 	u.status,
 	COALESCE(u.used_traffic, 0),
 	COALESCE(u.used_traffic, 0) + COALESCE((SELECT SUM(used_traffic_at_reset) FROM user_usage_logs WHERE user_id = u.id), 0),
@@ -173,12 +177,14 @@ LIMIT 1`
 	var credentialKey, resetStrategy, flow, note, telegramID, contactNumber, userAgent, subadress sql.NullString
 	var expire, dataLimit, holdDuration, autoDelete, serviceID, adminID sql.NullInt64
 	var serviceName, adminUsername sql.NullString
-	scan := func(where string) error {
+	scan := func(where string, target any) error {
 		query := fmt.Sprintf(baseQuery, where)
-		return r.db.QueryRowContext(ctx, query, username, "deleted").Scan(
+		return r.db.QueryRowContext(ctx, query, target, "deleted").Scan(
 			&row.ID,
 			&row.Username,
+			&row.RuntimeUsername,
 			&credentialKey,
+			&row.subscriptionRevision,
 			&row.Status,
 			&row.UsedTraffic,
 			&row.LifetimeUsedTraffic,
@@ -205,13 +211,18 @@ LIMIT 1`
 			&adminUsername,
 		)
 	}
-	err := scan("u.username = ?")
-	if err == sql.ErrNoRows {
-		err = scan("LOWER(u.username) = LOWER(?)")
+	var err error
+	if id > 0 {
+		err = scan("u.id = ?", id)
+	} else {
+		err = scan("u.username = ?", username)
+		if err == sql.ErrNoRows {
+			err = scan("u.username IN (SELECT x.username FROM users x WHERE LOWER(x.username) = LOWER(?))", username)
+		}
 	}
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return UserDetail{}, fmt.Errorf("User not found")
+			return UserDetail{}, clientError(404, "User not found")
 		}
 		return UserDetail{}, err
 	}
@@ -267,14 +278,6 @@ func intOrders(values map[int64]int64) map[int64]int {
 	result := make(map[int64]int, len(values))
 	for key, value := range values {
 		result[key] = int(value)
-	}
-	return result
-}
-
-func int64Orders(values map[int64]int) map[int64]int64 {
-	result := make(map[int64]int64, len(values))
-	for key, value := range values {
-		result[key] = int64(value)
 	}
 	return result
 }

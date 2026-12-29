@@ -1,31 +1,23 @@
-import {
-	Badge,
-	Box,
-	Button,
-	Collapse,
-	Divider,
-	Flex,
-	FormControl,
-	FormLabel,
-	HStack,
-	IconButton,
-	Input,
-	SimpleGrid,
-	Stack,
-	Switch,
-	Text,
-	Textarea,
-} from "@chakra-ui/react";
-import {
-	ArrowDownIcon,
-	ArrowUpIcon,
-	PlusIcon,
-	TrashIcon,
-} from "@heroicons/react/24/outline";
+import { GenerateButton } from "components/InboundsManager/GenerateButton";
+import { randomPassword } from "utils/generators";
+import { toneClass } from "lib/tone";
+import { Field, FieldLabel } from "components/ui/field";
+import { Input } from "components/ui/input";
+import { Switch } from "components/ui/switch";
+import { Button } from "components/ui/button";
+import { Textarea } from "components/ui/textarea";
+import { Collapsible, CollapsibleContent } from "components/ui/collapsible";
+import { Badge } from "components/ui/badge";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+
+import { cn } from "lib/cn";
 import type { FC, ReactNode } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+	clientQuicFieldAllowed,
+	isFirstUdpMask,
+	sanitizeFinalMask,
 	type FinalMaskCapabilities,
 	type FinalMaskLayer,
 	type FinalMaskObject,
@@ -87,6 +79,9 @@ const typeLabel = (type: string) =>
 		xdns: "XDNS",
 		xicmp: "XICMP",
 		realm: "Realm",
+		filter: "Source IP filter",
+		xmc: "XMC (Minecraft)",
+		udphop: "UDP hop",
 	})[type] ?? type;
 
 const typeDescription = (type: string) =>
@@ -100,6 +95,9 @@ const typeDescription = (type: string) =>
 		xdns: "Carry traffic through DNS domains and resolvers.",
 		xicmp: "Carry UDP traffic through ICMP endpoints.",
 		realm: "Route UDP traffic through a Realm endpoint.",
+		filter: "Allow or block clients by source IP.",
+		xmc: "Make the connection look like a Minecraft session.",
+		udphop: "Switch UDP ports or server IPs while connected.",
 	})[type] ?? "Configure this mask layer.";
 
 const TextField: FC<{
@@ -108,15 +106,10 @@ const TextField: FC<{
 	onChange: (value: string | undefined) => void;
 	placeholder?: string;
 }> = ({ label, value, onChange, placeholder }) => (
-	<FormControl>
-		<FormLabel fontSize="sm">{label}</FormLabel>
-		<Input
-			size="sm"
-			value={textValue(value)}
-			placeholder={placeholder}
-			onChange={(event) => onChange(optionalText(event.target.value))}
-		/>
-	</FormControl>
+	<Field>
+		<FieldLabel className="text-[0.875rem]">{label}</FieldLabel>
+		<Input placeholder={placeholder} value={textValue(value)} onChange={(event) => onChange(optionalText(event.target.value))} />
+	</Field>
 );
 
 const NumberField: FC<{
@@ -127,18 +120,10 @@ const NumberField: FC<{
 	max?: number;
 	placeholder?: string;
 }> = ({ label, value, onChange, min = 0, max, placeholder }) => (
-	<FormControl>
-		<FormLabel fontSize="sm">{label}</FormLabel>
-		<Input
-			size="sm"
-			type="number"
-			min={min}
-			max={max}
-			value={textValue(value)}
-			placeholder={placeholder}
-			onChange={(event) => onChange(optionalNumber(event.target.value))}
-		/>
-	</FormControl>
+	<Field>
+		<FieldLabel className="text-[0.875rem]">{label}</FieldLabel>
+		<Input type="number" placeholder={placeholder} min={min} max={max} value={textValue(value)} onChange={(event) => onChange(optionalNumber(event.target.value))} />
+	</Field>
 );
 
 const SelectField: FC<{
@@ -148,15 +133,15 @@ const SelectField: FC<{
 	onChange: (value: string | undefined) => void;
 	placeholder?: string;
 }> = ({ label, value, options, onChange, placeholder }) => (
-	<FormControl>
-		<FormLabel fontSize="sm">{label}</FormLabel>
+	<Field>
+		<FieldLabel className="text-[0.875rem]">{label}</FieldLabel>
 		<SearchableTagSelect
 			value={textValue(value)}
 			options={options}
 			placeholder={placeholder ?? String(label)}
 			onChange={(next) => onChange(optionalText(String(next)))}
 		/>
-	</FormControl>
+	</Field>
 );
 
 const BooleanField: FC<{
@@ -164,17 +149,12 @@ const BooleanField: FC<{
 	value: unknown;
 	onChange: (value: boolean) => void;
 }> = ({ label, value, onChange }) => (
-	<FormControl display="flex" alignItems="center" gap={2} w="auto">
-		<FormLabel fontSize="sm" mb={0} cursor="pointer">
+	<Field className="flex items-center gap-2 w-auto">
+		<FieldLabel className="text-[0.875rem] mb-0 cursor-pointer">
 			{label}
-		</FormLabel>
-		<Switch
-			size="sm"
-			aria-label={typeof label === "string" ? label : undefined}
-			isChecked={Boolean(value)}
-			onChange={(event) => onChange(event.target.checked)}
-		/>
-	</FormControl>
+		</FieldLabel>
+		<Switch aria-label={typeof label === "string" ? label : undefined} checked={Boolean(value)} onCheckedChange={(checked: boolean) => onChange(checked)} />
+	</Field>
 );
 
 const OrderButtons: FC<{
@@ -192,32 +172,11 @@ const OrderButtons: FC<{
 	disableUp = false,
 	disableDown = false,
 }) => (
-	<HStack spacing={1}>
-		<IconButton
-			size="xs"
-			variant="ghost"
-			aria-label="Move up"
-			icon={<ArrowUpIcon width={14} />}
-			isDisabled={index === 0 || disableUp}
-			onClick={() => onMove(index, index - 1)}
-		/>
-		<IconButton
-			size="xs"
-			variant="ghost"
-			aria-label="Move down"
-			icon={<ArrowDownIcon width={14} />}
-			isDisabled={index === length - 1 || disableDown}
-			onClick={() => onMove(index, index + 1)}
-		/>
-		<IconButton
-			size="xs"
-			variant="ghost"
-			colorScheme="red"
-			aria-label="Remove"
-			icon={<TrashIcon width={14} />}
-			onClick={onRemove}
-		/>
-	</HStack>
+	<div className="flex flex-row items-center gap-1">
+		<Button aria-label="Move up" disabled={index === 0 || disableUp} onClick={() => onMove(index, index - 1)} variant="ghost" size="xs" className="size-7 p-0">{<ArrowUp className="w-[14px]" />}</Button>
+		<Button aria-label="Move down" disabled={index === length - 1 || disableDown} onClick={() => onMove(index, index + 1)} variant="ghost" size="xs" className="size-7 p-0">{<ArrowDown className="w-[14px]" />}</Button>
+		<Button aria-label="Remove" onClick={onRemove} variant="ghost" size="xs" className="text-destructive hover:bg-destructive/10 size-7 p-0">{<Trash2 className="w-[14px]" />}</Button>
+	</div>
 );
 
 const moveItem = <T,>(items: T[], from: number, to: number) => {
@@ -228,15 +187,102 @@ const moveItem = <T,>(items: T[], from: number, to: number) => {
 	return next;
 };
 
-const UDP_FIRST_TYPES = new Set(["realm", "xicmp"]);
+const MaskHint: FC<{ name: string }> = ({ name }) => {
+	const { t } = useTranslation();
+	return (
+		<p className="text-xs text-muted-foreground">{t(`finalMaskHint.${name}`)}</p>
+	);
+};
 
-const normalizeUdpLayers = (layers: FinalMaskLayer[]) => {
-	const first = layers.find((layer) => UDP_FIRST_TYPES.has(layer.type));
+const Hinted: FC<{ name: string; children: ReactNode }> = ({
+	name,
+	children,
+}) => (
+	<div className="flex flex-col gap-1">
+		{children}
+		<MaskHint name={name} />
+	</div>
+);
+
+const PasswordField: FC<{
+	label: string;
+	value: unknown;
+	onChange: (value: unknown) => void;
+}> = (props) => (
+	<div className="flex flex-col gap-2">
+		<TextField {...props} />
+		<GenerateButton onClick={() => props.onChange(randomPassword())} />
+	</div>
+);
+
+const JsonField: FC<{
+	label: string;
+	value: unknown;
+	placeholder?: string;
+	onChange: (value: unknown) => void;
+}> = ({ label, value, placeholder, onChange }) => {
+	const [draft, setDraft] = useState<string | null>(null);
+	const text =
+		draft ?? (value === undefined ? "" : JSON.stringify(value, null, 2));
+	let invalid = false;
+	if (draft?.trim()) {
+		try {
+			JSON.parse(draft);
+		} catch {
+			invalid = true;
+		}
+	}
+	return (
+		<Field>
+			<FieldLabel className="text-[0.875rem]">{label}</FieldLabel>
+			<Textarea
+				rows={4}
+				dir="ltr"
+				aria-label={label}
+				aria-invalid={invalid}
+				placeholder={placeholder}
+				value={text}
+				onChange={(event) => {
+					const next = event.target.value;
+					setDraft(next);
+					if (!next.trim()) return onChange(undefined);
+					try {
+						onChange(JSON.parse(next));
+					} catch {}
+				}}
+				onBlur={() => {
+					if (!invalid) setDraft(null);
+				}}
+			/>
+		</Field>
+	);
+};
+
+const FilterSettings: FC<{
+	settings: FinalMaskSettings;
+	onChange: (value: FinalMaskSettings) => void;
+}> = ({ settings, onChange }) => (
+	<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+		{(["blockedSourceIPs", "allowedSourceIPs"] as const).map((key) => (
+			<Hinted key={key} name={key}>
+				<StringArrayField
+					label={key}
+					value={settings[key]}
+					placeholder="203.0.113.0/24"
+					onChange={(next) => onChange(setKey(settings, key, next))}
+				/>
+			</Hinted>
+		))}
+	</div>
+);
+
+const normalizeUdpLayers = (layers: FinalMaskLayer[], client?: boolean) => {
+	const first = layers.find((layer) => isFirstUdpMask(layer.type, client));
 	const sudoku = layers.find((layer) => layer.type === "sudoku");
 	return [
 		...(first ? [first] : []),
 		...layers.filter(
-			(layer) => !UDP_FIRST_TYPES.has(layer.type) && layer.type !== "sudoku",
+			(layer) => !isFirstUdpMask(layer.type, client) && layer.type !== "sudoku",
 		),
 		...(sudoku ? [sudoku] : []),
 	];
@@ -245,7 +291,9 @@ const normalizeUdpLayers = (layers: FinalMaskLayer[]) => {
 export const createFinalMaskLayer = (
 	direction: Direction,
 	type: string,
+	client?: boolean,
 ): FinalMaskLayer => {
+	if (client && type === "udphop") return { type, settings: { mode: "intervalRemote", interval: 30 } };
 	if (type === "fragment") {
 		return {
 			type,
@@ -283,25 +331,19 @@ const StringArrayField: FC<{
 	placeholder?: string;
 }> = ({ label, value, onChange, placeholder }) => {
 	return (
-		<FormControl>
-			<FormLabel fontSize="sm">{label}</FormLabel>
-			<Textarea
-				size="sm"
-				rows={3}
-				value={stringArray(value).join("\n")}
-				placeholder={placeholder}
-				onChange={(event) =>
+		<Field>
+			<FieldLabel className="text-[0.875rem]">{label}</FieldLabel>
+			<Textarea rows={3} placeholder={placeholder} value={stringArray(value).join("\n")} onChange={(event) =>
 					onChange(
 						event.target.value === ""
 							? undefined
 							: event.target.value.split(/\r?\n/),
 					)
-				}
-			/>
-			<Text mt={1} fontSize="xs" color="gray.500">
+				} />
+			<p className="mt-1 text-[0.75rem] text-gray-500">
 				One value per line.
-			</Text>
-		</FormControl>
+			</p>
+		</Field>
 	);
 };
 
@@ -314,46 +356,34 @@ const NumberArrayField: FC<{
 	const items = asArray(value).map((item) => Number(item) || 0);
 	const update = (next: number[]) => onChange(next.length ? next : undefined);
 	return (
-		<Stack spacing={2}>
-			<Flex align="center" justify="space-between" gap={2}>
-				<Text fontSize="sm" fontWeight="medium">
+		<div className="flex flex-col gap-2">
+			<div className="flex items-center justify-between gap-2">
+				<p className="text-[0.875rem] font-medium">
 					{label}
-				</Text>
-				<Button
-					size="xs"
-					variant="outline"
-					leftIcon={<PlusIcon width={13} />}
-					onClick={() => update([...items, 0])}
-				>
+				</p>
+				<Button onClick={() => update([...items, 0])} variant="outline" size="xs">{<Plus className="w-[13px]" />}
 					{t("add")}
 				</Button>
-			</Flex>
+			</div>
 			{items.map((item, index) => (
-				<HStack key={`${index}-${items.length}`} align="flex-start">
-					<Input
-						size="sm"
-						type="number"
-						min={0}
-						max={255}
-						value={item}
-						onChange={(event) => {
+				<div key={`${index}-${items.length}`} className="flex flex-row gap-2 items-start">
+					<Input type="number" min={0} max={255} value={item} onChange={(event) => {
 							const next = [...items];
 							next[index] = Math.max(
 								0,
 								Math.min(255, Number(event.target.value) || 0),
 							);
 							update(next);
-						}}
-					/>
+						}} />
 					<OrderButtons
 						index={index}
 						length={items.length}
 						onMove={(from, to) => update(moveItem(items, from, to))}
 						onRemove={() => update(items.filter((_, i) => i !== index))}
 					/>
-				</HStack>
+				</div>
 			))}
-		</Stack>
+		</div>
 	);
 };
 
@@ -363,22 +393,16 @@ const PemLinesField: FC<{
 	onChange: (value: string[] | undefined) => void;
 	placeholder?: string;
 }> = ({ label, value, onChange, placeholder }) => (
-	<FormControl>
-		<FormLabel fontSize="sm">{label}</FormLabel>
-		<Textarea
-			size="sm"
-			fontFamily="mono"
-			value={stringArray(value).join("\n")}
-			placeholder={placeholder}
-			onChange={(event) =>
+	<Field>
+		<FieldLabel className="text-[0.875rem]">{label}</FieldLabel>
+		<Textarea placeholder={placeholder} value={stringArray(value).join("\n")} onChange={(event) =>
 				onChange(
 					event.target.value === ""
 						? undefined
 						: event.target.value.split(/\r?\n/),
 				)
-			}
-		/>
-	</FormControl>
+			} className="font-mono" />
+	</Field>
 );
 
 type PacketEditorProps = {
@@ -409,8 +433,8 @@ const PacketEditor: FC<PacketEditorProps> = ({
 		onChange(next);
 	};
 	return (
-		<Stack spacing={3}>
-			<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+		<div className="flex flex-col gap-3">
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 				<SelectField
 					label="Content source"
 					value={source}
@@ -491,7 +515,7 @@ const PacketEditor: FC<PacketEditorProps> = ({
 						onChange={(next) => update("delay", next)}
 					/>
 				)}
-			</SimpleGrid>
+			</div>
 			{source === "packet" && packetType === "array" && (
 				<NumberArrayField
 					label="Packet bytes"
@@ -500,19 +524,14 @@ const PacketEditor: FC<PacketEditorProps> = ({
 				/>
 			)}
 			{source === "packet" && packetType !== "array" && (
-				<FormControl>
-					<FormLabel fontSize="sm">Packet</FormLabel>
-					<Textarea
-						size="sm"
-						fontFamily={packetType === "str" ? undefined : "mono"}
-						value={textValue(item.packet)}
-						onChange={(event) =>
+				<Field>
+					<FieldLabel className="text-[0.875rem]">Packet</FieldLabel>
+					<Textarea value={textValue(item.packet)} onChange={(event) =>
 							update("packet", optionalText(event.target.value))
-						}
-					/>
-				</FormControl>
+						} className={cn(packetType === "str" ? "" : "font-mono")} />
+				</Field>
 			)}
-		</Stack>
+		</div>
 	);
 };
 
@@ -528,39 +547,28 @@ const PacketListEditor: FC<{
 	const update = (next: FinalMaskSettings[]) =>
 		onChange(next.length ? next : undefined);
 	return (
-		<Stack spacing={2}>
-			<Flex align="center" justify="space-between" gap={2}>
-				<Text fontSize="sm" fontWeight="semibold">
+		<div className="flex flex-col gap-2">
+			<div className="flex items-center justify-between gap-2">
+				<p className="text-[0.875rem] font-semibold">
 					{label}
-				</Text>
-				<Button
-					size="xs"
-					variant="outline"
-					leftIcon={<PlusIcon width={13} />}
-					onClick={() => update([...items, {}])}
-				>
+				</p>
+				<Button onClick={() => update([...items, {}])} variant="outline" size="xs">{<Plus className="w-[13px]" />}
 					{t("add")}
 				</Button>
-			</Flex>
+			</div>
 			{items.map((item, index) => (
-				<Stack
-					key={`${index}-${items.length}`}
-					spacing={3}
-					borderWidth="1px"
-					borderRadius="md"
-					p={3}
-				>
-					<Flex align="center" justify="space-between">
-						<Text fontSize="xs" color="gray.500">
+				<div key={`${index}-${items.length}`} className="flex flex-col gap-3 border rounded-md p-3">
+					<div className="flex items-center justify-between">
+						<p className="text-[0.75rem] text-gray-500">
 							#{index + 1}
-						</Text>
+						</p>
 						<OrderButtons
 							index={index}
 							length={items.length}
 							onMove={(from, to) => update(moveItem(items, from, to))}
 							onRemove={() => update(items.filter((_, i) => i !== index))}
 						/>
-					</Flex>
+					</div>
 					<PacketEditor
 						value={item}
 						delay={delay}
@@ -571,9 +579,9 @@ const PacketListEditor: FC<{
 							update(next);
 						}}
 					/>
-				</Stack>
+				</div>
 			))}
-		</Stack>
+		</div>
 	);
 };
 
@@ -589,39 +597,28 @@ const TcpHeaderVariants: FC<{
 	const update = (next: FinalMaskSettings[][]) =>
 		onChange(next.length ? next : undefined);
 	return (
-		<Stack spacing={2}>
-			<Flex align="center" justify="space-between" gap={2}>
-				<Text fontSize="sm" fontWeight="semibold">
+		<div className="flex flex-col gap-2">
+			<div className="flex items-center justify-between gap-2">
+				<p className="text-[0.875rem] font-semibold">
 					{label}
-				</Text>
-				<Button
-					size="xs"
-					variant="outline"
-					leftIcon={<PlusIcon width={13} />}
-					onClick={() => update([...variants, [{}]])}
-				>
+				</p>
+				<Button onClick={() => update([...variants, [{}]])} variant="outline" size="xs">{<Plus className="w-[13px]" />}
 					{t("add")}
 				</Button>
-			</Flex>
+			</div>
 			{variants.map((variant, index) => (
-				<Stack
-					key={`${index}-${variants.length}`}
-					spacing={3}
-					borderWidth="1px"
-					borderRadius="md"
-					p={3}
-				>
-					<Flex align="center" justify="space-between">
-						<Text fontSize="xs" color="gray.500">
+				<div key={`${index}-${variants.length}`} className="flex flex-col gap-3 border rounded-md p-3">
+					<div className="flex items-center justify-between">
+						<p className="text-[0.75rem] text-gray-500">
 							Variant #{index + 1}
-						</Text>
+						</p>
 						<OrderButtons
 							index={index}
 							length={variants.length}
 							onMove={(from, to) => update(moveItem(variants, from, to))}
 							onRemove={() => update(variants.filter((_, i) => i !== index))}
 						/>
-					</Flex>
+					</div>
 					<PacketListEditor
 						label="Packet chunks"
 						value={variant}
@@ -632,22 +629,23 @@ const TcpHeaderVariants: FC<{
 							update(next);
 						}}
 					/>
-				</Stack>
+				</div>
 			))}
-		</Stack>
+		</div>
 	);
 };
 
 const HeaderCustomSettings: FC<{
+	client?: boolean;
 	direction: Direction;
 	settings: FinalMaskSettings;
 	onChange: (value: FinalMaskSettings) => void;
-}> = ({ direction, settings, onChange }) => {
+}> = ({ direction, settings, onChange, client }) => {
 	const update = (key: string, next: unknown) =>
 		onChange(setKey(settings, key, next));
 	if (direction === "tcp") {
 		return (
-			<Stack spacing={4}>
+			<div className="flex flex-col gap-4">
 				<TcpHeaderVariants
 					label="Client variants"
 					value={settings.clients}
@@ -658,16 +656,16 @@ const HeaderCustomSettings: FC<{
 					value={settings.servers}
 					onChange={(next) => update("servers", next)}
 				/>
-				<TcpHeaderVariants
+				{!client && (<TcpHeaderVariants
 					label="Error variants"
 					value={settings.errors}
 					onChange={(next) => update("errors", next)}
-				/>
-			</Stack>
+				/>)}
+			</div>
 		);
 	}
 	return (
-		<Stack spacing={4}>
+		<div className="flex flex-col gap-4">
 			<SelectField
 				label="Packet mode"
 				value={settings.mode}
@@ -688,7 +686,7 @@ const HeaderCustomSettings: FC<{
 				value={settings.server}
 				onChange={(next) => update("server", next)}
 			/>
-		</Stack>
+		</div>
 	);
 };
 
@@ -699,9 +697,9 @@ const SudokuSettings: FC<{
 	const update = (key: string, next: unknown) =>
 		onChange(setKey(settings, key, next));
 	return (
-		<Stack spacing={3}>
-			<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
-				<TextField
+		<div className="flex flex-col gap-3">
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+				<PasswordField
 					label="Password"
 					value={settings.password}
 					onChange={(next) => update("password", next)}
@@ -733,13 +731,13 @@ const SudokuSettings: FC<{
 					value={settings.paddingMax}
 					onChange={(next) => update("paddingMax", next)}
 				/>
-			</SimpleGrid>
+			</div>
 			<StringArrayField
 				label="Custom tables"
 				value={settings.customTables}
 				onChange={(next) => update("customTables", next)}
 			/>
-		</Stack>
+		</div>
 	);
 };
 
@@ -750,8 +748,8 @@ const FragmentSettings: FC<{
 	const update = (key: string, next: unknown) =>
 		onChange(setKey(settings, key, next));
 	return (
-		<Stack spacing={3}>
-			<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+		<div className="flex flex-col gap-3">
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 				<TextField
 					label="Packets"
 					value={settings.packets}
@@ -764,8 +762,8 @@ const FragmentSettings: FC<{
 					placeholder="3-6"
 					onChange={(next) => update("maxSplit", next)}
 				/>
-			</SimpleGrid>
-			<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
+			</div>
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<StringArrayField
 					label="Fragment lengths (bytes)"
 					value={settings.lengths}
@@ -778,8 +776,8 @@ const FragmentSettings: FC<{
 					placeholder="10-20"
 					onChange={(next) => update("delays", next)}
 				/>
-			</SimpleGrid>
-		</Stack>
+			</div>
+		</div>
 	);
 };
 
@@ -792,20 +790,15 @@ const CertificateList: FC<{
 	const update = (next: FinalMaskSettings[]) =>
 		onChange(next.length ? next : undefined);
 	return (
-		<Stack spacing={3}>
-			<Flex align="center" justify="space-between">
-				<Text fontSize="sm" fontWeight="semibold">
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center justify-between">
+				<p className="text-[0.875rem] font-semibold">
 					Certificates
-				</Text>
-				<Button
-					size="xs"
-					variant="outline"
-					leftIcon={<PlusIcon width={13} />}
-					onClick={() => update([...certificates, {}])}
-				>
+				</p>
+				<Button onClick={() => update([...certificates, {}])} variant="outline" size="xs">{<Plus className="w-[13px]" />}
 					{t("add")}
 				</Button>
-			</Flex>
+			</div>
 			{certificates.map((certificate, index) => {
 				const setCertificate = (key: string, nextValue: unknown) => {
 					const next = [...certificates];
@@ -813,17 +806,11 @@ const CertificateList: FC<{
 					update(next);
 				};
 				return (
-					<Stack
-						key={`${index}-${certificates.length}`}
-						spacing={3}
-						borderWidth="1px"
-						borderRadius="md"
-						p={3}
-					>
-						<Flex align="center" justify="space-between">
-							<Text fontSize="xs" color="gray.500">
+					<div key={`${index}-${certificates.length}`} className="flex flex-col gap-3 border rounded-md p-3">
+						<div className="flex items-center justify-between">
+							<p className="text-[0.75rem] text-gray-500">
 								Certificate #{index + 1}
-							</Text>
+							</p>
 							<OrderButtons
 								index={index}
 								length={certificates.length}
@@ -832,8 +819,8 @@ const CertificateList: FC<{
 									update(certificates.filter((_, i) => i !== index))
 								}
 							/>
-						</Flex>
-						<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+						</div>
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 							<NumberField
 								label="OCSP stapling interval (s)"
 								value={certificate.ocspStapling}
@@ -857,8 +844,8 @@ const CertificateList: FC<{
 								placeholder="/path/to/key.key"
 								onChange={(next) => setCertificate("keyFile", next)}
 							/>
-						</SimpleGrid>
-						<HStack spacing={6} flexWrap="wrap">
+						</div>
+						<div className="flex flex-row items-center gap-6 flex-wrap">
 							<BooleanField
 								label="One-time loading"
 								value={certificate.oneTimeLoading}
@@ -869,7 +856,7 @@ const CertificateList: FC<{
 								value={certificate.buildChain}
 								onChange={(next) => setCertificate("buildChain", next)}
 							/>
-						</HStack>
+						</div>
 						<PemLinesField
 							label="Certificate content"
 							value={certificate.certificate}
@@ -882,17 +869,18 @@ const CertificateList: FC<{
 							placeholder="-----BEGIN PRIVATE KEY-----"
 							onChange={(next) => setCertificate("key", next)}
 						/>
-					</Stack>
+					</div>
 				);
 			})}
-		</Stack>
+		</div>
 	);
 };
 
 const RealmTlsSettings: FC<{
+	client?: boolean;
 	value: unknown;
 	onChange: (value: FinalMaskSettings | undefined) => void;
-}> = ({ value, onChange }) => {
+}> = ({ value, onChange, client }) => {
 	const enabled =
 		typeof value === "object" && value !== null && !Array.isArray(value);
 	const settings = asRecord(value);
@@ -901,15 +889,15 @@ const RealmTlsSettings: FC<{
 	const update = (key: string, next: unknown) =>
 		onChange(setKey(compatibleSettings, key, next));
 	return (
-		<Stack spacing={3}>
+		<div className="flex flex-col gap-3">
 			<BooleanField
 				label="TLS configuration"
 				value={enabled}
 				onChange={(next) => onChange(next ? compatibleSettings : undefined)}
 			/>
-			<Collapse in={enabled} animateOpacity>
-				<Stack spacing={3} pt={1}>
-					<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+			<Collapsible open={enabled}><CollapsibleContent forceMount className="data-[state=closed]:hidden">
+				<div className="flex flex-col gap-3 pt-1">
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 						<TextField
 							label="Server name"
 							value={settings.serverName}
@@ -964,23 +952,23 @@ const RealmTlsSettings: FC<{
 							value={settings.pinnedPeerCertSha256}
 							onChange={(next) => update("pinnedPeerCertSha256", next)}
 						/>
-						<TextField
+						{!client && (<TextField
 							label="Master key log"
 							value={settings.masterKeyLog}
 							onChange={(next) => update("masterKeyLog", next)}
-						/>
-						<TextField
+						/>)}
+						{!client && (<TextField
 							label="ECH server keys"
 							value={settings.echServerKeys}
 							onChange={(next) => update("echServerKeys", next)}
-						/>
+						/>)}
 						<TextField
 							label="ECH config list"
 							value={settings.echConfigList}
 							onChange={(next) => update("echConfigList", next)}
 						/>
-					</SimpleGrid>
-					<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
+					</div>
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 						<StringArrayField
 							label="ALPN"
 							value={settings.alpn}
@@ -993,13 +981,13 @@ const RealmTlsSettings: FC<{
 							placeholder="X25519"
 							onChange={(next) => update("curvePreferences", next)}
 						/>
-					</SimpleGrid>
-					<HStack spacing={6} flexWrap="wrap">
-						<BooleanField
+					</div>
+					<div className="flex flex-row items-center gap-6 flex-wrap">
+						{!client && (<BooleanField
 							label="Reject unknown SNI"
 							value={settings.rejectUnknownSni}
 							onChange={(next) => update("rejectUnknownSni", next)}
-						/>
+						/>)}
 						<BooleanField
 							label="Disable system roots"
 							value={settings.disableSystemRoot}
@@ -1010,37 +998,92 @@ const RealmTlsSettings: FC<{
 							value={settings.enableSessionResumption}
 							onChange={(next) => update("enableSessionResumption", next)}
 						/>
-					</HStack>
-					<CertificateList
+					</div>
+					{!client && (<CertificateList
 						value={settings.certificates}
 						onChange={(next) => update("certificates", next)}
-					/>
-				</Stack>
-			</Collapse>
-		</Stack>
+					/>)}
+				</div>
+			</CollapsibleContent></Collapsible>
+		</div>
+	);
+};
+
+const RealmPortMapping: FC<{
+	value: unknown;
+	onChange: (value: FinalMaskSettings | undefined) => void;
+}> = ({ value, onChange }) => {
+	const mapping = asRecord(value);
+	const update = (key: string, next: unknown) => onChange(setKey(mapping, key, next));
+	return (
+		<div className="grid gap-3 md:grid-cols-2">
+			<Hinted name="portMapping">
+				<BooleanField label="Port mapping" value={mapping.enabled} onChange={(next) => update("enabled", next)} />
+			</Hinted>
+			{mapping.enabled === true && <>
+				<NumberField label="Timeout (s)" value={mapping.timeout} onChange={(next) => update("timeout", next)} />
+				<NumberField label="Lifetime (s)" value={mapping.lifetime} onChange={(next) => update("lifetime", next)} />
+			</>}
+		</div>
 	);
 };
 
 const UdpSettings: FC<{
+	client?: boolean;
+	inherited?: boolean;
 	type: string;
 	settings: FinalMaskSettings;
 	onChange: (value: FinalMaskSettings) => void;
 	allowGecko: boolean;
-}> = ({ type, settings, onChange, allowGecko }) => {
+}> = ({ type, settings, onChange, allowGecko, client, inherited }) => {
 	const update = (key: string, next: unknown) =>
 		onChange(setKey(settings, key, next));
 	switch (type) {
+		case "filter":
+			return <FilterSettings settings={settings} onChange={onChange} />;
+		case "udphop":
+			return (
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+					<Hinted name="hopMode">
+						<TextField
+							label="mode"
+							value={settings.mode}
+							placeholder="intervalremote"
+							onChange={(next) => update("mode", next)}
+						/>
+					</Hinted>
+					<Hinted name="hopInterval">
+						<TextField
+							label="interval"
+							value={settings.interval}
+							placeholder="30"
+							onChange={(next) => update("interval", next)}
+						/>
+					</Hinted>
+					<Hinted name="hopRemoteIPs">
+						<StringArrayField
+							label="remoteIPs"
+							value={settings.remoteIPs}
+							onChange={(next) => update("remoteIPs", next)}
+						/>
+					</Hinted>
+					<Hinted name="hopRemotePorts">
+						<TextField
+							label="remotePorts"
+							value={settings.remotePorts}
+							placeholder="20000-50000"
+							onChange={(next) => update("remotePorts", next)}
+						/>
+					</Hinted>
+				</div>
+			);
 		case "header-custom":
 			return (
-				<HeaderCustomSettings
-					direction="udp"
-					settings={settings}
-					onChange={onChange}
-				/>
+				<HeaderCustomSettings settings={settings} onChange={onChange} direction="udp" />
 			);
 		case "mkcp-legacy":
 			return (
-				<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 					<SelectField
 						label="Header"
 						value={settings.header}
@@ -1055,22 +1098,34 @@ const UdpSettings: FC<{
 						]}
 						onChange={(next) => update("header", next ?? "")}
 					/>
-					<TextField
-						label="Password / domain"
-						value={settings.value}
-						onChange={(next) => update("value", next)}
-					/>
-				</SimpleGrid>
+					<div className="flex flex-col gap-2">
+						<TextField
+							label="Password / domain"
+							value={settings.value}
+							onChange={(next) => update("value", next)}
+						/>
+						{!settings.header && (
+							<GenerateButton onClick={() => update("value", randomPassword())} />
+						)}
+					</div>
+				</div>
 			);
 		case "noise":
 			return (
-				<Stack spacing={3}>
+				<div className="flex flex-col gap-3">
 					<TextField
 						label="Reset interval (s)"
 						value={settings.reset}
 						placeholder="30-60"
 						onChange={(next) => update("reset", next)}
 					/>
+					{!client && (<Hinted name="noiseScript">
+						<TextField
+							label="script"
+							value={settings.script}
+							onChange={(next) => update("script", next)}
+						/>
+					</Hinted>)}
 					<PacketListEditor
 						label="Noise packets"
 						value={settings.noise}
@@ -1078,12 +1133,12 @@ const UdpSettings: FC<{
 						delay="range"
 						onChange={(next) => update("noise", next)}
 					/>
-				</Stack>
+				</div>
 			);
 		case "salamander":
 			return (
-				<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
-					<TextField
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+					<PasswordField
 						label="Password"
 						value={settings.password}
 						onChange={(next) => update("password", next)}
@@ -1096,30 +1151,42 @@ const UdpSettings: FC<{
 							onChange={(next) => update("packetSize", next)}
 						/>
 					)}
-				</SimpleGrid>
+				</div>
 			);
 		case "sudoku":
 			return <SudokuSettings settings={settings} onChange={onChange} />;
 		case "xdns":
 			return (
-				<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-					<StringArrayField
-						label="Domains"
-						value={settings.domains}
-						placeholder="t.example.com:txt"
-						onChange={(next) => update("domains", next)}
-					/>
-					<StringArrayField
-						label="Resolvers"
-						value={settings.resolvers}
-						placeholder="t.example.com+udp://8.8.8.8:53"
-						onChange={(next) => update("resolvers", next)}
-					/>
-				</SimpleGrid>
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+					{!inherited && (<Hinted name="xdnsDomains">
+						<JsonField
+							label="domains"
+							value={settings.domains}
+							placeholder='[{ "names": ["t.example.com"], "types": [16] }]'
+							onChange={(next) => update("domains", next)}
+						/>
+					</Hinted>)}
+					<Hinted name="xdnsResolvers">
+						<JsonField
+							label="resolvers"
+							value={settings.resolvers}
+							placeholder='[{ "addrs": ["udp://8.8.8.8:53"] }]'
+							onChange={(next) => update("resolvers", next)}
+						/>
+					</Hinted>
+					<Hinted name="extraPoll">
+						<NumberField
+							label="extraPoll"
+							value={settings.extraPoll}
+							max={3}
+							onChange={(next) => update("extraPoll", next)}
+						/>
+					</Hinted>
+				</div>
 			);
 		case "xicmp":
 			return (
-				<Stack spacing={3}>
+				<div className="flex flex-col gap-3">
 					<BooleanField
 						label="Datagram mode"
 						value={settings.dgram}
@@ -1131,28 +1198,53 @@ const UdpSettings: FC<{
 						placeholder="203.0.113.1"
 						onChange={(next) => update("ips", next)}
 					/>
-				</Stack>
+				</div>
 			);
 		case "realm":
 			return (
-				<Stack spacing={3}>
-					<TextField
+				<div className="flex flex-col gap-3">
+					{!inherited && (<TextField
 						label="Realm URL"
 						value={settings.url}
 						placeholder="realm://token@example.com/id"
 						onChange={(next) => update("url", next)}
-					/>
+					/>)}
 					<StringArrayField
 						label="STUN servers"
 						value={settings.stunServers}
 						placeholder="stun.example.com:3478"
 						onChange={(next) => update("stunServers", next)}
 					/>
+					{client ? <>
+						<Hinted name="ipMode">
+							<SelectField label="IP mode" value={settings.ipMode}
+								options={[{ value: "", label: "Default" }, "dual", "v4", "v6"]}
+								onChange={(next) => update("ipMode", next)}
+							/>
+						</Hinted>
+						<RealmPortMapping value={settings.portMapping} onChange={(next) => update("portMapping", next)} />
+					</> : <>
+						<Hinted name="ipMode">
+						<TextField
+							label="ipMode"
+							value={settings.ipMode}
+							onChange={(next) => update("ipMode", next)}
+						/>
+					</Hinted>
+					<Hinted name="portMapping">
+						<JsonField
+							label="portMapping"
+							value={settings.portMapping}
+							onChange={(next) => update("portMapping", next)}
+						/>
+					</Hinted>
+					</>}
 					<RealmTlsSettings
+						client={client}
 						value={settings.tlsConfig}
 						onChange={(next) => update("tlsConfig", next)}
 					/>
-				</Stack>
+				</div>
 			);
 		default:
 			return null;
@@ -1160,17 +1252,21 @@ const UdpSettings: FC<{
 };
 
 const LayerSettings: FC<{
+	client?: boolean;
+	inherited?: boolean;
 	direction: Direction;
 	layer: FinalMaskLayer;
 	onChange: (value: FinalMaskLayer) => void;
 	allowGecko: boolean;
-}> = ({ direction, layer, onChange, allowGecko }) => {
+}> = ({ direction, layer, onChange, allowGecko, client, inherited }) => {
 	const settings = asRecord(layer.settings);
 	const update = (next: FinalMaskSettings) =>
 		onChange({ ...layer, settings: next });
 	if (direction === "udp") {
 		return (
 			<UdpSettings
+				client={client}
+				inherited={inherited}
 				type={layer.type}
 				settings={settings}
 				onChange={update}
@@ -1179,13 +1275,37 @@ const LayerSettings: FC<{
 		);
 	}
 	switch (layer.type) {
+		case "filter":
+			return <FilterSettings settings={settings} onChange={update} />;
+		case "xmc":
+			return (
+				<div className="flex flex-col gap-3">
+					<Hinted name="xmcHostname">
+						<TextField
+							label="hostname"
+							value={settings.hostname}
+							onChange={(next) => update(setKey(settings, "hostname", next))}
+						/>
+					</Hinted>
+					{!client && (<Hinted name="xmcPassword">
+						<PasswordField
+							label="password"
+							value={settings.password}
+							onChange={(next) => update(setKey(settings, "password", next))}
+						/>
+					</Hinted>)}
+					{!client && (<Hinted name="xmcProfiles">
+						<JsonField
+							label="profiles"
+							value={settings.profiles}
+							onChange={(next) => update(setKey(settings, "profiles", next))}
+						/>
+					</Hinted>)}
+				</div>
+			);
 		case "header-custom":
 			return (
-				<HeaderCustomSettings
-					direction="tcp"
-					settings={settings}
-					onChange={update}
-				/>
+				<HeaderCustomSettings settings={settings} onChange={update} direction="tcp" client={client} />
 			);
 		case "fragment":
 			return <FragmentSettings settings={settings} onChange={update} />;
@@ -1197,45 +1317,47 @@ const LayerSettings: FC<{
 };
 
 const LayerCollection: FC<{
+	client?: boolean;
+	inherited?: FinalMaskLayer[];
 	direction: Direction;
 	types: string[];
 	value: FinalMaskLayer[];
 	onChange: (value: FinalMaskLayer[]) => void;
 	allowGecko?: boolean;
-}> = ({ direction, types, value, onChange, allowGecko = false }) => {
+}> = ({ direction, types, value, onChange, allowGecko = false, client, inherited = [] }) => {
+	const inheritedTypes = inherited.map((layer) => layer.type);
 	const { t } = useTranslation();
-	const firstUdpType = value.find((layer) => UDP_FIRST_TYPES.has(layer.type));
+	const firstUdpType = value.find((layer) => isFirstUdpMask(layer.type, client));
 	const availableTypes = types.filter(
-		(type) =>
-			direction !== "udp" ||
-			((!UDP_FIRST_TYPES.has(type) || !firstUdpType) &&
-				(type !== "sudoku" || !value.some((layer) => layer.type === "sudoku"))),
+		(type) => {
+			if (inheritedTypes.includes(type) &&
+				value.filter((layer) => layer.type === type).length >= inheritedTypes.filter((kind) => kind === type).length) return false;
+			return direction !== "udp" ||
+				((!isFirstUdpMask(type, client) || !firstUdpType) &&
+					(type !== "sudoku" || !value.some((layer) => layer.type === "sudoku")));
+		},
 	);
 	const [pendingType, setPendingType] = useState(availableTypes[0] ?? "");
 	const selectedType = availableTypes.includes(pendingType)
 		? pendingType
 		: (availableTypes[0] ?? "");
 	const emit = (layers: FinalMaskLayer[]) =>
-		onChange(direction === "udp" ? normalizeUdpLayers(layers) : layers);
+		onChange(direction === "udp" ? normalizeUdpLayers(layers, client) : layers);
 	return (
-		<Stack spacing={3}>
-			<Flex
-				align={{ base: "stretch", md: "center" }}
-				justify="space-between"
-				direction={{ base: "column", md: "row" }}
-				gap={2}
-			>
-				<Box>
-					<Text fontWeight="semibold">
+		<div className="flex flex-col gap-3">
+			<div className="flex-col md:flex-row flex items-stretch md:items-center justify-between gap-2">
+				<div>
+					<p className="font-semibold">
 						{direction === "tcp" ? "TCP connection masks" : "UDP packet masks"}
-					</Text>
-					<Text fontSize="xs" color="gray.500">
-						Add only what you need. Layer 1 runs closest to the original
-						traffic.
-					</Text>
-				</Box>
-				<HStack align="stretch">
-					<Box minW={{ base: "0", md: "190px" }} flex="1">
+					</p>
+					<p className="text-[0.75rem] text-gray-500">
+						{client && inheritedTypes.length > 0
+							? <>Inherited from inbound · <bdi dir="ltr">{inheritedTypes.map(typeLabel).join(" → ")}</bdi></>
+							: "Add only what you need. Layer 1 runs closest to the original traffic."}
+					</p>
+				</div>
+				<div className="flex flex-row gap-2 items-stretch">
+					<div className="min-w-0! md:min-w-[190px]! flex-1">
 						<SearchableTagSelect
 							value={selectedType}
 							options={availableTypes.map((type) => ({
@@ -1245,59 +1367,48 @@ const LayerCollection: FC<{
 							placeholder="Mask type"
 							onChange={(next) => setPendingType(String(next))}
 						/>
-					</Box>
-					<Button
-						size="sm"
-						leftIcon={<PlusIcon width={14} />}
-						isDisabled={!selectedType}
-						onClick={() =>
-							emit([...value, createFinalMaskLayer(direction, selectedType)])
-						}
-					>
+					</div>
+					<Button disabled={!selectedType} onClick={() =>
+							emit([...value, createFinalMaskLayer(direction, selectedType, client)])
+						} size="sm">{<Plus className="w-[14px]" />}
 						{t("add")}
 					</Button>
-				</HStack>
-			</Flex>
-			{value.length === 0 && (
-				<Box borderWidth="1px" borderStyle="dashed" borderRadius="lg" p={4}>
-					<Text fontSize="sm" fontWeight="medium">
+				</div>
+			</div>
+			{value.length === 0 && !inheritedTypes.length && (
+				<div className="border border-dashed rounded-lg p-4">
+					<p className="text-[0.875rem] font-medium">
 						No {direction.toUpperCase()} mask is active
-					</Text>
-					<Text mt={1} fontSize="xs" color="gray.500">
+					</p>
+					<p className="mt-1 text-[0.75rem] text-gray-500">
 						Choose a mask type above and select Add. Safe starter values are
 						filled in automatically.
-					</Text>
-				</Box>
+					</p>
+				</div>
 			)}
 			{value.map((layer, index) => (
-				<Stack
-					key={`${layer.type}-${index}-${value.length}`}
-					spacing={3}
-					borderWidth="1px"
-					borderRadius="lg"
-					p={3}
-				>
-					<Flex align="center" justify="space-between" gap={2}>
-						<HStack>
-							<Badge colorScheme={direction === "tcp" ? "blue" : "purple"}>
+				<div key={`${layer.type}-${index}-${value.length}`} className="flex flex-col gap-3 border rounded-lg p-3">
+					<div className="flex items-center justify-between gap-2">
+						<div className="flex flex-row items-center gap-2">
+							<Badge className={toneClass(direction === "tcp" ? "blue" : "purple")}>
 								#{index + 1}
 							</Badge>
-							<Text fontSize="sm" fontWeight="semibold">
+							<p className="text-[0.875rem] font-semibold">
 								{typeLabel(layer.type)}
-							</Text>
-						</HStack>
+							</p>
+						</div>
 						<OrderButtons
 							index={index}
 							length={value.length}
 							disableUp={
 								direction === "udp" &&
-								(UDP_FIRST_TYPES.has(layer.type) ||
+								(isFirstUdpMask(layer.type, client) ||
 									layer.type === "sudoku" ||
 									(index === 1 && Boolean(firstUdpType)))
 							}
 							disableDown={
 								direction === "udp" &&
-								(UDP_FIRST_TYPES.has(layer.type) ||
+								(isFirstUdpMask(layer.type, client) ||
 									layer.type === "sudoku" ||
 									(index === value.length - 2 &&
 										value[value.length - 1]?.type === "sudoku"))
@@ -1307,12 +1418,14 @@ const LayerCollection: FC<{
 								emit(value.filter((_, itemIndex) => itemIndex !== index))
 							}
 						/>
-					</Flex>
-					<Divider />
-					<Text fontSize="xs" color="gray.500">
+					</div>
+					<hr className="w-full border-0 border-b border-panel-border! opacity-60" />
+					<p className="text-[0.75rem] text-gray-500">
 						{typeDescription(layer.type)}
-					</Text>
+					</p>
 					<LayerSettings
+						client={client}
+						inherited={inheritedTypes.includes(layer.type)}
 						direction={direction}
 						layer={layer}
 						allowGecko={allowGecko}
@@ -1322,9 +1435,9 @@ const LayerCollection: FC<{
 							emit(next);
 						}}
 					/>
-				</Stack>
+				</div>
 			))}
-		</Stack>
+		</div>
 	);
 };
 
@@ -1378,11 +1491,13 @@ const QUIC_NUMBER_FIELDS: Array<{
 ];
 
 const QuicParamsEditor: FC<{
+	capabilities: FinalMaskCapabilities;
 	value: unknown;
 	onChange: (value: FinalMaskSettings | undefined) => void;
 	allowUdpHop: boolean;
 	allowNegotiatedBrutal: boolean;
-}> = ({ value, onChange, allowUdpHop, allowNegotiatedBrutal }) => {
+}> = ({ value, onChange, allowUdpHop, allowNegotiatedBrutal, capabilities }) => {
+	const { t } = useTranslation();
 	const enabled =
 		typeof value === "object" && value !== null && !Array.isArray(value);
 	const params = asRecord(value);
@@ -1398,6 +1513,10 @@ const QuicParamsEditor: FC<{
 			: configuredCongestion;
 	const update = (key: string, next: unknown) => {
 		const updated = setKey(params, key, next);
+		if (capabilities.client && key === "congestion" && !["brutal", "force-brutal"].includes(textValue(next))) {
+			delete updated.brutalUp;
+			delete updated.brutalDisableLossCompensation;
+		}
 		if (
 			!allowUdpHop &&
 			typeof asRecord(updated.udpHop).ports === "string" &&
@@ -1413,21 +1532,25 @@ const QuicParamsEditor: FC<{
 		}
 		onChange(updated);
 	};
+	const flags = [
+		"brutalDisableLossCompensation",
+		"disableChromeParrot",
+		"disableGSO",
+		"disableStatelessReset",
+	].filter((key) => clientQuicFieldAllowed(key, capabilities) &&
+		(!capabilities.client || key !== "brutalDisableLossCompensation" || ["brutal", "force-brutal"].includes(congestion)));
 	const updateHop = (key: string, next: unknown) =>
 		update("udpHop", setKey(udpHop, key, next));
 	return (
-		<Stack spacing={3}>
-			<Flex align="center" justify="space-between" gap={2}>
-				<Box>
-					<Text fontWeight="semibold">QUIC parameters</Text>
-					<Text fontSize="xs" color="gray.500">
-						Used by Hysteria and XHTTP H3.
-					</Text>
-				</Box>
-				<Switch
-					aria-label="Enable QUIC parameters"
-					isChecked={enabled}
-					onChange={(event) => {
+		<div className="flex flex-col gap-3">
+			<div className="flex items-center justify-between gap-2">
+				<div>
+					<p className="font-semibold">QUIC parameters</p>
+					<p className="text-[0.75rem] text-gray-500">
+						{capabilities.client ? "Used by Hysteria, XHTTP H3 and MASQUE H3." : "Used by Hysteria and XHTTP H3."}
+					</p>
+				</div>
+				<Switch aria-label="Enable QUIC parameters" checked={enabled} onCheckedChange={(checked: boolean) => {
 						const activeHop = Boolean(
 							typeof udpHop.ports === "string" && udpHop.ports.trim(),
 						);
@@ -1435,13 +1558,12 @@ const QuicParamsEditor: FC<{
 							allowUdpHop || !activeHop
 								? params
 								: setKey(params, "udpHop", undefined);
-						onChange(event.target.checked ? compatible : undefined);
-					}}
-				/>
-			</Flex>
-			<Collapse in={enabled} animateOpacity>
-				<Stack spacing={3} pt={1}>
-					<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+						onChange(checked ? compatible : undefined);
+					}} />
+			</div>
+			<Collapsible open={enabled}><CollapsibleContent forceMount className="data-[state=closed]:hidden">
+				<div className="flex flex-col gap-3 pt-1">
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 						<SelectField
 							label="Congestion control"
 							value={congestion}
@@ -1474,7 +1596,7 @@ const QuicParamsEditor: FC<{
 							/>
 						)}
 						{allowNegotiatedBrutal &&
-							["brutal", "force-brutal"].includes(congestion) && (
+							(capabilities.client || ["brutal", "force-brutal"].includes(congestion)) && (
 								<TextField
 									label="Brutal download rate"
 									value={params.brutalDown}
@@ -1482,8 +1604,8 @@ const QuicParamsEditor: FC<{
 									onChange={(next) => update("brutalDown", next)}
 								/>
 							)}
-					</SimpleGrid>
-					<HStack spacing={6} flexWrap="wrap">
+					</div>
+					<div className="flex flex-row items-center gap-6 flex-wrap">
 						<BooleanField
 							label="Debug logging"
 							value={params.debug}
@@ -1494,6 +1616,14 @@ const QuicParamsEditor: FC<{
 							value={params.disablePathMTUDiscovery}
 							onChange={(next) => update("disablePathMTUDiscovery", next)}
 						/>
+						{flags.map((key) => (
+							<BooleanField
+								key={key}
+								label={key}
+								value={params[key]}
+								onChange={(next) => update(key, next)}
+							/>
+						))}
 						{allowUdpHop && (
 							<BooleanField
 								label="UDP port hopping"
@@ -1501,9 +1631,16 @@ const QuicParamsEditor: FC<{
 								onChange={(next) => update("udpHop", next ? udpHop : undefined)}
 							/>
 						)}
-					</HStack>
+					</div>
+					<ul className="flex flex-col gap-1 text-xs text-muted-foreground">
+						{flags.map((key) => (
+							<li key={key}>
+								<code dir="ltr">{key}</code>: {t(`xrayFields.hint.${key}`)}
+							</li>
+						))}
+					</ul>
 					{allowUdpHop && udpHopEnabled && (
-						<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 							<TextField
 								label="Hop ports"
 								value={udpHop.ports}
@@ -1516,10 +1653,10 @@ const QuicParamsEditor: FC<{
 								placeholder="5-10"
 								onChange={(next) => updateHop("interval", next)}
 							/>
-						</SimpleGrid>
+						</div>
 					)}
-					<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
-						{QUIC_NUMBER_FIELDS.map((field) => (
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+						{QUIC_NUMBER_FIELDS.filter((field) => clientQuicFieldAllowed(field.key, capabilities)).map((field) => (
 							<NumberField
 								key={field.key}
 								label={field.label}
@@ -1530,10 +1667,10 @@ const QuicParamsEditor: FC<{
 								onChange={(next) => update(field.key, next)}
 							/>
 						))}
-					</SimpleGrid>
-				</Stack>
-			</Collapse>
-		</Stack>
+					</div>
+				</div>
+			</CollapsibleContent></Collapsible>
+		</div>
 	);
 };
 
@@ -1544,9 +1681,10 @@ export const FinalMaskEditor: FC<FinalMaskEditorProps> = ({
 }) => {
 	const { t } = useTranslation();
 	if (!capabilities.supported) return null;
-	const current = value ?? {};
+	const client = capabilities.client;
+	const current = (client ? sanitizeFinalMask(value, capabilities) : value) ?? {};
 	const hasExclusiveUdp = Array.isArray(current.udp)
-		? current.udp.some((layer) => UDP_FIRST_TYPES.has(layer.type))
+		? current.udp.some((layer) => isFirstUdpMask(layer.type, client))
 		: false;
 	const allowNegotiatedBrutal = capabilities.allowNegotiatedBrutal;
 	const updateSection = (direction: Direction, layers: FinalMaskLayer[]) => {
@@ -1555,7 +1693,7 @@ export const FinalMaskEditor: FC<FinalMaskEditorProps> = ({
 		else delete next[direction];
 		if (
 			direction === "udp" &&
-			layers.some((layer) => UDP_FIRST_TYPES.has(layer.type)) &&
+			layers.some((layer) => isFirstUdpMask(layer.type, client)) &&
 			typeof next.quicParams === "object" &&
 			next.quicParams !== null &&
 			!Array.isArray(next.quicParams) &&
@@ -1575,39 +1713,29 @@ export const FinalMaskEditor: FC<FinalMaskEditorProps> = ({
 		onChange(next);
 	};
 	return (
-		<Stack spacing={4}>
-			<Box borderWidth="1px" borderRadius="lg" p={3}>
-				<Text fontSize="xs" color="gray.500">
+		<div className="flex flex-col gap-4">
+			<div className="border rounded-lg p-3">
+				<p className="text-[0.75rem] text-gray-500">
 					{t("hostsDialog.finalMaskHint")}
-				</Text>
-			</Box>
-			<Stack spacing={5}>
+				</p>
+			</div>
+			<div className="flex flex-col gap-5">
 				{capabilities.tcp && (
-					<LayerCollection
-						direction="tcp"
-						types={capabilities.tcpTypes}
-						value={Array.isArray(current.tcp) ? current.tcp : []}
-						onChange={(layers) => updateSection("tcp", layers)}
-					/>
+					<LayerCollection client={client} inherited={capabilities.inherited?.tcp} types={capabilities.tcpTypes} value={Array.isArray(current.tcp) ? current.tcp : []} onChange={(layers) => updateSection("tcp", layers)} direction="tcp" />
 				)}
 				{capabilities.udp && (
-					<LayerCollection
-						direction="udp"
-						types={capabilities.udpTypes}
-						value={Array.isArray(current.udp) ? current.udp : []}
-						allowGecko={capabilities.quic}
-						onChange={(layers) => updateSection("udp", layers)}
-					/>
+					<LayerCollection client={client} inherited={capabilities.inherited?.udp} types={capabilities.udpTypes} value={Array.isArray(current.udp) ? current.udp : []} allowGecko={capabilities.quic} onChange={(layers) => updateSection("udp", layers)} direction="udp" />
 				)}
 				{capabilities.quic && (
 					<QuicParamsEditor
+						capabilities={capabilities}
 						value={current.quicParams}
-						allowUdpHop={!hasExclusiveUdp}
+						allowUdpHop={!hasExclusiveUdp && (!client || !!current.quicParams?.udpHop)}
 						allowNegotiatedBrutal={allowNegotiatedBrutal}
 						onChange={updateQuic}
 					/>
 				)}
-			</Stack>
-		</Stack>
+			</div>
+		</div>
 	);
 };

@@ -3,6 +3,8 @@ package externalapps
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,13 +36,36 @@ func prepareExternalAppHost(ctx context.Context) error {
 const externalAppNodeBin = "/opt/rebecca/node/current/bin"
 
 func prepareExternalAppNodeHost(ctx context.Context) error {
+	return prepareExternalAppNodeHostVersion(ctx, 0)
+}
+
+func prepareExternalAppNodeHostVersion(ctx context.Context, minMajor int) error {
 	binary := "/usr/local/bin/rebecca"
 	if _, err := os.Stat(binary); err != nil {
 		binary = "rebecca"
 	}
-	output, err := runExternalAppCommand(ctx, 15*time.Minute, binary, "prepare-external-app-node-hosting")
+	args := []string{"prepare-external-app-node-hosting"}
+	if minMajor > 20 {
+		args = append(args, strconv.Itoa(minMajor))
+	}
+	output, err := runExternalAppCommand(ctx, 15*time.Minute, binary, args...)
 	if err != nil {
 		return fmt.Errorf("prepare Node.js application host: %s", limitedExternalAppCommandOutput(output, err))
+	}
+	return nil
+}
+
+func prepareExternalAppPostgresHost(ctx context.Context, minMajor int) error {
+	if minMajor < 15 {
+		minMajor = 15
+	}
+	binary := "/usr/local/bin/rebecca"
+	if _, err := os.Stat(binary); err != nil {
+		binary = "rebecca"
+	}
+	output, err := runExternalAppCommand(ctx, 15*time.Minute, binary, "prepare-external-app-postgres-hosting", strconv.Itoa(minMajor))
+	if err != nil {
+		return fmt.Errorf("prepare PostgreSQL application host: %s", limitedExternalAppCommandOutput(output, err))
 	}
 	return nil
 }
@@ -118,9 +143,13 @@ func runExternalAppNodeCommand(ctx context.Context, record Record, timeout time.
 }
 
 func externalAppNodeUnit(record Record) string {
+	afterTarget := "network-online.target"
+	if record.Template == RebeccaSellBotTemplate {
+		afterTarget = "network-online.target postgresql.service"
+	}
 	return fmt.Sprintf(`[Unit]
 Description=Rebecca external Node.js application %s
-After=network-online.target
+After=%s
 Wants=network-online.target
 
 [Service]
@@ -147,7 +176,7 @@ TasksMax=256
 
 [Install]
 WantedBy=multi-user.target
-`, record.Domain, record.SystemUser, record.SystemUser, record.Root, record.Root, record.Port, externalAppNodeBin, externalAppNodeBin, record.Root)
+`, record.Domain, afterTarget, record.SystemUser, record.SystemUser, record.Root, record.Root, record.Port, externalAppNodeBin, externalAppNodeBin, record.Root)
 }
 
 func startExternalAppNode(ctx context.Context, record Record) error {
@@ -300,6 +329,10 @@ func externalAppPoolConfig(record Record, mirza bool) string {
 		// Telegram bot database backups use exec; all other process-spawning APIs stay disabled.
 		disabledFunctions = "passthru,shell_exec,system,proc_open,popen,pcntl_exec"
 	}
+	maxChildren := 2
+	if record.Template == "faoxima" || record.Template == AmoBotTemplate {
+		maxChildren = 6
+	}
 	return fmt.Sprintf(`[%s]
 user = %s
 group = %s
@@ -308,7 +341,7 @@ listen.owner = root
 listen.group = root
 listen.mode = 0600
 pm = ondemand
-pm.max_children = 2
+pm.max_children = %d
 pm.process_idle_timeout = 15s
 pm.max_requests = 500
 chdir = %s
@@ -329,7 +362,7 @@ php_admin_value[upload_tmp_dir] = %s/.tmp
 php_admin_value[upload_max_filesize] = 32M
 php_admin_value[post_max_size] = 32M
 php_admin_value[memory_limit] = 256M
-`, "rebecca-"+filepath.Base(record.Root), record.SystemUser, record.SystemUser, record.Socket, record.Root,
+`, "rebecca-"+filepath.Base(record.Root), record.SystemUser, record.SystemUser, record.Socket, maxChildren, record.Root,
 		disabledFunctions, record.Root, record.Root, record.Root, record.Root)
 }
 
@@ -474,33 +507,42 @@ func writeExternalAppSecretFile(root, name, value string, uid, gid int) error {
 type mirzaCronTask struct {
 	schedule string
 	path     string
+	dir      string
 }
 
 var mirzaCronTasks = []mirzaCronTask{
-	{"*/15 * * * *", "statusday.php"},
-	{"* * * * *", "croncard.php"},
-	{"* * * * *", "NoticationsService.php"},
-	{"*/5 * * * *", "payment_expire.php"},
-	{"* * * * *", "sendmessage.php"},
-	{"*/3 * * * *", "plisio.php"},
-	{"* * * * *", "activeconfig.php"},
-	{"* * * * *", "disableconfig.php"},
-	{"* * * * *", "iranpay1.php"},
-	{"0 */5 * * *", "backupbot.php"},
-	{"*/2 * * * *", "gift.php"},
-	{"*/30 * * * *", "expireagent.php"},
-	{"*/15 * * * *", "on_hold.php"},
-	{"*/2 * * * *", "configtest.php"},
-	{"*/15 * * * *", "uptime_node.php"},
-	{"*/15 * * * *", "uptime_panel.php"},
-	{"* * * * *", "lottery.php"},
+	{"*/15 * * * *", "statusday.php", ""},
+	{"* * * * *", "croncard.php", ""},
+	{"* * * * *", "NoticationsService.php", ""},
+	{"*/5 * * * *", "payment_expire.php", ""},
+	{"* * * * *", "sendmessage.php", ""},
+	{"*/3 * * * *", "plisio.php", ""},
+	{"* * * * *", "activeconfig.php", ""},
+	{"* * * * *", "disableconfig.php", ""},
+	{"* * * * *", "iranpay1.php", ""},
+	{"0 */5 * * *", "backupbot.php", ""},
+	{"*/2 * * * *", "gift.php", ""},
+	{"*/30 * * * *", "expireagent.php", ""},
+	{"*/15 * * * *", "on_hold.php", ""},
+	{"*/2 * * * *", "configtest.php", ""},
+	{"*/15 * * * *", "uptime_node.php", ""},
+	{"*/15 * * * *", "uptime_panel.php", ""},
+	{"* * * * *", "lottery.php", ""},
+	{"*/2 * * * *", "alert_balance.php", ""},
+	{"*/30 * * * *", "optimize_order.php", ""},
 }
 
 func writeMirzaCron(record Record) error {
+	if info, err := os.Stat(filepath.Join(record.Root, "cronbot", "run.php")); err == nil && !info.IsDir() {
+		return writeTelegramCron(record, []mirzaCronTask{{"* * * * *", "run.php", ""}})
+	}
 	return writeTelegramCron(record, mirzaCronTasks)
 }
 
 func writeFaoximaCron(record Record) error {
+	if info, err := os.Stat(filepath.Join(record.Root, "cron", "cron.php")); err == nil && !info.IsDir() {
+		return writeTelegramCron(record, []mirzaCronTask{{"* * * * *", "cron.php", "cron"}})
+	}
 	tasks := make([]mirzaCronTask, 0, len(mirzaCronTasks))
 	for _, task := range mirzaCronTasks {
 		if _, err := os.Stat(filepath.Join(record.Root, "cronbot", task.path)); err == nil {
@@ -517,6 +559,13 @@ func writeBotCron(record Record) error {
 	return writeMirzaCron(record)
 }
 
+func cronTaskDir(task mirzaCronTask) string {
+	if task.dir == "" {
+		return "cronbot"
+	}
+	return task.dir
+}
+
 func writeTelegramCron(record Record, tasks []mirzaCronTask) error {
 	secretPath := filepath.Join(record.Root, ".rebecca-cron-secret")
 	var content strings.Builder
@@ -524,8 +573,8 @@ func writeTelegramCron(record Record, tasks []mirzaCronTask) error {
 	for _, task := range tasks {
 		lockPath := filepath.Join(record.Root, ".locks", strings.TrimSuffix(task.path, ".php")+".lock")
 		fmt.Fprintf(&content,
-			"%s %s /usr/bin/flock -n %s /usr/bin/curl -fsS --max-time 50 --resolve %s:443:127.0.0.1 -H \"X-Rebecca-Cron-Secret: $(/bin/cat %s)\" %s/cronbot/%s >/dev/null 2>&1\n",
-			task.schedule, record.SystemUser, shellQuote(lockPath), record.Domain, shellQuote(secretPath), externalAppPublicURL(record), task.path,
+			"%s %s /usr/bin/flock -n %s /usr/bin/curl -fsS --max-time 50 --resolve %s:443:127.0.0.1 -H \"X-Rebecca-Cron-Secret: $(/bin/cat %s)\" %s/%s/%s >/dev/null 2>&1\n",
+			task.schedule, record.SystemUser, shellQuote(lockPath), record.Domain, shellQuote(secretPath), externalAppPublicURL(record), cronTaskDir(task), task.path,
 		)
 	}
 	return writeAtomicFile(record.CronConfig, []byte(content.String()), 0o644)
@@ -653,7 +702,14 @@ func (m *Manager) verifyExternalAppDatabase(ctx context.Context, database string
 }
 
 func (m *Manager) setExternalAppWebhookSecret(ctx context.Context, database, secret string) error {
+	probe, err := m.mysqlRoot(ctx, "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema="+sqlString(database)+" AND table_name='config';\n")
+	if err != nil {
+		return fmt.Errorf("store MirzaBot webhook secret: %w", err)
+	}
 	query := "UPDATE " + sqlIdentifier(database) + ".setting SET webhook_secret=" + sqlString(secret) + ";\n"
+	if strings.TrimSpace(string(probe)) != "0" {
+		query = "INSERT INTO " + sqlIdentifier(database) + ".config (scope,name,value) VALUES ('setting','webhook_secret'," + sqlString(secret) + ") ON DUPLICATE KEY UPDATE value=VALUES(value);\n"
+	}
 	if _, err := m.mysqlRoot(ctx, query); err != nil {
 		return fmt.Errorf("store MirzaBot webhook secret: %w", err)
 	}
@@ -1032,6 +1088,11 @@ func (m *Manager) setTelegramWebhook(ctx context.Context, token string, record R
 	return nil
 }
 
+func faoximaWebhookSecret(botToken string) string {
+	sum := sha256.Sum256([]byte(botToken + "_faoxima_webhook_secret"))
+	return hex.EncodeToString(sum[:])
+}
+
 func telegramWebhookURL(record Record, secret string) string {
 	webhookURL := externalAppWebhookURL(record)
 	if record.Template == "mirzabot" {
@@ -1105,7 +1166,13 @@ func (m *Manager) telegramRequest(ctx context.Context, token, method string, pay
 		}
 		defer response.Body.Close()
 		if response.StatusCode != http.StatusOK {
-			return fmt.Errorf("Telegram API returned HTTP %d", response.StatusCode)
+			var failure struct {
+				Description string `json:"description"`
+			}
+			if json.NewDecoder(io.LimitReader(response.Body, 1<<16)).Decode(&failure) == nil && failure.Description != "" {
+				return fmt.Errorf("Telegram %s returned HTTP %d: %s", method, response.StatusCode, failure.Description)
+			}
+			return fmt.Errorf("Telegram %s returned HTTP %d", method, response.StatusCode)
 		}
 		if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(target); err != nil {
 			return errors.New("Telegram API returned an invalid response")

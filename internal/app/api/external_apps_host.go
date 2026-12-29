@@ -69,12 +69,41 @@ func (h *externalAppAwareHandler) ServeHTTP(w http.ResponseWriter, r *http.Reque
 func serveExternalApp(manager *externalapps.Manager, w http.ResponseWriter, r *http.Request, record externalapps.Record, requestPath string) error {
 	if record.Runtime == "node" {
 		target := &url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", strconv.Itoa(record.Port))}
-		proxy := httputil.NewSingleHostReverseProxy(target)
-		proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
-			http.Error(w, "Application is unavailable", http.StatusBadGateway)
+		scheme := requestScheme(r)
+		proxy := &httputil.ReverseProxy{
+			Rewrite: func(pr *httputil.ProxyRequest) {
+				pr.SetURL(target)
+				pr.Out.Host = pr.In.Host
+				pr.SetXForwarded()
+				if scheme == "https" {
+					pr.Out.Header.Set("X-Forwarded-Proto", "https")
+				}
+			},
+			ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {
+				http.Error(w, "Application is unavailable", http.StatusBadGateway)
+			},
+		}
+		if record.Template == externalapps.RebeccaSellBotTemplate {
+			w.Header().Del("X-Frame-Options")
+			w.Header().Del("X-Content-Type-Options")
+			w.Header().Del("Referrer-Policy")
+			w.Header().Del("Permissions-Policy")
+			proxy.ModifyResponse = func(resp *http.Response) error {
+				resp.Header.Del("X-Frame-Options")
+				if resp.Header.Get("X-Content-Type-Options") == "" {
+					resp.Header.Set("X-Content-Type-Options", "nosniff")
+				}
+				if resp.Header.Get("Content-Security-Policy") == "" {
+					resp.Header.Set("Content-Security-Policy", "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org")
+				}
+				return nil
+			}
 		}
 		proxy.ServeHTTP(w, r)
 		return nil
+	}
+	if record.Template == externalapps.AmoBotTemplate {
+		return serveAmoBot(w, r, record, requestPath)
 	}
 	directoryIndex := strings.HasSuffix(r.URL.Path, "/") || (requestPath == "" && r.Method == http.MethodPost)
 	rel, fullPath, info, err := resolveExternalAppPath(record, requestPath, directoryIndex)
@@ -119,6 +148,47 @@ func serveExternalApp(manager *externalapps.Manager, w http.ResponseWriter, r *h
 		return nil
 	}
 	serveExternalAppStatic(w, r, record, rel)
+	return nil
+}
+
+func serveAmoBot(w http.ResponseWriter, r *http.Request, record externalapps.Record, requestPath string) error {
+	web := record
+	web.Root = filepath.Join(record.Root, "public")
+	web.IndexFile = ""
+	web.FallbackToIndex = false
+	cleaned := strings.TrimPrefix(path.Clean("/"+requestPath), "/")
+	first, _, _ := strings.Cut(cleaned, "/")
+	panel := first == "admin" || first == "agent" || first == "app"
+	readOnly := r.Method == http.MethodGet || r.Method == http.MethodHead
+	if readOnly && (cleaned == "" || (panel && cleaned == first)) && !strings.HasSuffix(r.URL.Path, "/") {
+		target := r.URL.Path + "/"
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+		return nil
+	}
+	static := ""
+	if rel, _, info, err := resolveExternalAppPath(web, requestPath, false); err == nil && cleaned != "" && !info.IsDir() && !strings.EqualFold(filepath.Ext(rel), ".php") {
+		static = rel
+	} else if strings.HasPrefix(cleaned, "assets/") || strings.HasPrefix(cleaned, "app/assets/") {
+		http.NotFound(w, r)
+		return nil
+	} else if panel {
+		static = first + "/index.html"
+	}
+	if static == "" {
+		return serveExternalAppFastCGI(w, r, web, "index.php", filepath.Join(web.Root, "index.php"))
+	}
+	if !readOnly {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return nil
+	}
+	if first == "app" {
+		w.Header().Del("X-Frame-Options")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'self' https://web.telegram.org")
+	}
+	serveExternalAppStatic(w, r, web, static)
 	return nil
 }
 
@@ -204,6 +274,9 @@ func phpScriptAllowed(record externalapps.Record, rel string) bool {
 	}
 	rel = strings.ToLower(filepath.ToSlash(rel))
 	if rel == strings.ToLower(filepath.ToSlash(record.IndexFile)) || (record.IndexFile == "" && rel == "index.php") {
+		return true
+	}
+	if rel == "cron/cron.php" {
 		return true
 	}
 	for _, prefix := range []string{"api/", "app/", "cronbot/", "panel/", "payment/", "sub/", "vpnbot/"} {
@@ -295,7 +368,7 @@ func externalAppFastCGIParams(r *http.Request, record externalapps.Record, scrip
 	}
 	scriptName := "/" + path.Join(record.Path, strings.TrimLeft(filepath.ToSlash(scriptRel), "/"))
 	remoteAddr := remoteHost(r.RemoteAddr)
-	if externalapps.IsTelegramBotTemplate(record.Template) {
+	if externalapps.IsTelegramBotTemplate(record.Template) || record.Template == externalapps.AmoBotTemplate {
 		remoteAddr = requestRemote(r)
 	}
 	params := map[string]string{

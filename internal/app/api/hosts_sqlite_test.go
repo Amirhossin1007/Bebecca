@@ -108,9 +108,12 @@ func TestHostsCRUDOnMigratedSQLite(t *testing.T) {
 }
 
 func TestHostsMoveUsesConfigInboundMissingFromRegistry(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "hosts-move.sqlite3")
+	testDir := t.TempDir()
+	dbPath := filepath.Join(testDir, "hosts-move.sqlite3")
 	server, err := New(Config{
 		Database:                    "sqlite:///" + filepath.ToSlash(dbPath),
+		CertificateBase:             filepath.Join(testDir, "certificates"),
+		ExternalAppsBase:            filepath.Join(testDir, "apps"),
 		JWTAccessTokenExpireMinutes: 1440,
 	})
 	if err != nil {
@@ -145,6 +148,10 @@ func TestHostsMoveUsesConfigInboundMissingFromRegistry(t *testing.T) {
 		t.Fatalf("move host status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	sqliteAssertCount(t, server.db, `SELECT COUNT(*) FROM hosts WHERE id = 100 AND inbound_tag = 'fresh-in'`, 1)
+}
+
+func itoa(value int64) string {
+	return strconv.FormatInt(value, 10)
 }
 
 func sqliteAdminToken(t *testing.T, server *Server) string {

@@ -18,7 +18,7 @@ func flattenNodeItem(node nodecontroller.NodeListItem) map[string]any {
 		"proxy_host":               node.ProxyHost,
 		"proxy_port":               node.ProxyPort,
 		"proxy_username":           node.ProxyUsername,
-		"proxy_password":           node.ProxyPassword,
+		"proxy_has_password":       node.ProxyHasPassword,
 		"status":                   node.Status,
 		"agent_status":             node.AgentStatus,
 		"xray_status":              node.XrayStatus,
@@ -61,6 +61,8 @@ func flattenNodeStaticItem(node nodecontroller.NodeListItem) map[string]any {
 	item := flattenNodeItem(node)
 	for _, key := range []string{
 		"status",
+		"agent_status",
+		"xray_status",
 		"message",
 		"node_service_version",
 		"node_install_mode",

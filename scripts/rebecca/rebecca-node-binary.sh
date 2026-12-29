@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -e
 
+if [ -f "/etc/environment" ]; then
+    # shellcheck disable=SC1091
+    . /etc/environment || true
+fi
+
 APP_NAME_FROM_ARG=0
 INSTALL_DIR="/opt"
 NODE_DISCOVERY_BASE="/opt"
@@ -72,6 +77,19 @@ while [[ $# -gt 0 ]]; do
             COMMAND="$1"
             shift # past argument
         ;;
+        quick-install)
+            if [[ $# != 3 || ! "$2" =~ ^https://[^[:space:]?#]+$ || ! "$3" =~ ^[1-9][0-9]{0,18}$ ]]; then
+                echo "Invalid quick-install endpoint or node ID." >&2
+                exit 1
+            fi
+            if (( EUID != 0 )); then exec sudo -- bash "$SCRIPT_PATH" "$@"; fi
+            COMMAND=quick-install
+            INSTALL_API="$2"
+            INSTALL_NODE_ID="$3"
+            APP_NAME="rebecca-node-$3"
+            APP_NAME_FROM_ARG=1
+            shift 3
+        ;;
         --mode)
             if [ -z "${2:-}" ]; then
                 echo "Error: --mode requires docker or binary."
@@ -128,11 +146,12 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Fetch IP address from ipinfo.io API
-NODE_IP=$(curl -s -4 ifconfig.io)
-
-# If the IPv4 retrieval is empty, attempt to retrieve the IPv6 address
-if [ -z "$NODE_IP" ]; then
-    NODE_IP=$(curl -s -6 ifconfig.io)
+NODE_IP=""
+if [[ "${COMMAND:-}" != quick-install ]]; then
+    NODE_IP=$(curl -s -4 ifconfig.io)
+    if [ -z "$NODE_IP" ]; then
+        NODE_IP=$(curl -s -6 ifconfig.io)
+    fi
 fi
 
 if [ "$APP_NAME_FROM_ARG" -eq 0 ]; then
@@ -160,7 +179,7 @@ REBECCA_NODE_BINARY_DEV_BRANCH="${REBECCA_NODE_BINARY_DEV_BRANCH:-dev}"
 REBECCA_NODE_BINARY_DEV_RELEASE_TAG="${REBECCA_NODE_BINARY_DEV_RELEASE_TAG:-dev-binaries}"
 REBECCA_NODE_BINARY_WORKFLOW_NAME="${REBECCA_NODE_BINARY_WORKFLOW_NAME:-binary-build}"
 REBECCA_NODE_BINARY_ARTIFACT_PREFIX="${REBECCA_NODE_BINARY_ARTIFACT_PREFIX:-rebecca-node-binaries}"
-DEFAULT_XRAY_CORE_VERSION="${DEFAULT_XRAY_CORE_VERSION:-v26.5.9}"
+DEFAULT_XRAY_CORE_VERSION="${DEFAULT_XRAY_CORE_VERSION:-v26.11.9}"
 
 # Default node channel values
 BRANCH="master"
@@ -783,7 +802,7 @@ select_xray_core_version() {
     colorized_echo cyan "Select Xray-core version:"
     colorized_echo yellow "  1) Default ($DEFAULT_XRAY_CORE_VERSION)"
     colorized_echo yellow "  2) Latest Xray release"
-    colorized_echo yellow "  3) Enter a version manually (for example, v26.5.9)"
+    colorized_echo yellow "  3) Enter a version manually (for example, v26.11.9)"
     local choice custom_version
     while true; do
         read -r -p "Xray version [1]: " choice
@@ -1044,7 +1063,7 @@ get_node_binary_release_asset_metadata() {
     local node_asset_url
 
     if [ "$node_version" = "latest" ]; then
-        release_api="https://api.github.com/repos/${REBECCA_NODE_RELEASE_REPO}/releases/latest"
+        release_api="https://api.github.com/repos/${REBECCA_NODE_RELEASE_REPO}/releases?per_page=10"
     else
         release_api="https://api.github.com/repos/${REBECCA_NODE_RELEASE_REPO}/releases/tags/${node_version}"
     fi
@@ -1056,9 +1075,12 @@ get_node_binary_release_asset_metadata() {
     fi
     for attempt in $(seq 1 "$attempts"); do
         release_payload=$(curl -fsSL "$release_api" 2>/dev/null) || release_payload=""
+        if [ "$node_version" = "latest" ]; then
+            release_payload=$(echo "$release_payload" | jq -c '[.[]? | select(.draft == false and .prerelease == false and (.assets | length) > 0)][0] // empty' 2>/dev/null) || release_payload=""
+        fi
         resolved_tag=$(echo "$release_payload" | jq -r '.tag_name // empty')
         node_asset_name="rebecca-node-${resolved_tag}-linux-${binary_arch}"
-        node_asset_url=$(echo "$release_payload" | jq -r --arg name "$node_asset_name" --arg arch "$binary_arch" '
+        IFS='|' read -r node_asset_url node_asset_api_url < <(echo "$release_payload" | jq -r --arg name "$node_asset_name" --arg arch "$binary_arch" '
             [
                 .assets[]?
                 | select(
@@ -1068,10 +1090,10 @@ get_node_binary_release_asset_metadata() {
                 | select(.browser_download_url != null)
             ]
             | sort_by(if .name == $name then 0 else 1 end, .name)
-            | .[0].browser_download_url // empty
-        ')
+            | if length > 0 then (.[0].browser_download_url // "") + "|" + (.[0].url // "") else empty end
+        ') || true
         if [ -n "$node_asset_url" ] && [ "$node_asset_url" != "null" ]; then
-            printf '%s|%s\n' "${resolved_tag:-$node_version}" "$node_asset_url"
+            printf '%s|%s|%s\n' "${resolved_tag:-$node_version}" "$node_asset_url" "${node_asset_api_url:-}"
             return 0
         fi
         if [ "$attempt" -lt "$attempts" ]; then
@@ -1111,17 +1133,19 @@ get_node_binary_dev_artifact_metadata() {
     release_asset_name="rebecca-node-dev-linux-${binary_arch}"
     release_api="https://api.github.com/repos/${REBECCA_NODE_RELEASE_REPO}/releases/tags/${REBECCA_NODE_BINARY_DEV_RELEASE_TAG}"
     if release_payload=$(curl -fsSL "$release_api" 2>/dev/null); then
-        release_asset_url=$(echo "$release_payload" | jq -r --arg name "$release_asset_name" '
-            .assets[]?
-            | select(.name == $name)
-            | .browser_download_url
-        ' | head -n 1)
+        IFS='|' read -r release_asset_url release_asset_api_url < <(echo "$release_payload" | jq -r --arg name "$release_asset_name" '
+            [
+                .assets[]?
+                | select(.name == $name)
+            ]
+            | if length > 0 then (.[0].browser_download_url // "") + "|" + (.[0].url // "") else empty end
+        ') || true
         if [ -n "$release_asset_url" ] && [ "$release_asset_url" != "null" ]; then
             release_target=$(echo "$release_payload" | jq -r '.target_commitish // empty')
             if [[ "$release_target" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
-                printf '%s|%s\n' "dev-${release_target:0:7}" "$release_asset_url"
+                printf '%s|%s|%s\n' "dev-${release_target:0:7}" "$release_asset_url" "${release_asset_api_url:-}"
             else
-                printf '%s|%s\n' "dev-${REBECCA_NODE_BINARY_DEV_BRANCH}" "$release_asset_url"
+                printf '%s|%s|%s\n' "dev-${REBECCA_NODE_BINARY_DEV_BRANCH}" "$release_asset_url" "${release_asset_api_url:-}"
             fi
             return 0
         fi
@@ -1266,6 +1290,8 @@ Environment=REBECCA_DATA_DIR=$DATA_DIR
 Environment=REBECCA_NODE_INSTALL_MODE=binary
 Environment=REBECCA_NODE_BINARY_METADATA_FILE=$BINARY_METADATA_FILE
 ExecStart=$BINARY_NODE
+KillMode=mixed
+TimeoutStopSec=120
 Restart=always
 RestartSec=5
 
@@ -1279,7 +1305,7 @@ EOF
 install_latest_xray_for_binary_node() {
     mkdir -p "$APP_DIR/scripts" "$DATA_DIR/xray-core"
     colorized_echo blue "Installing Xray core ${XRAY_CORE_VERSION:-$DEFAULT_XRAY_CORE_VERSION} for binary node"
-    curl -fsSL "$REBECCA_SCRIPT_BASE_URL/install_latest_xray.sh" -o "$APP_DIR/scripts/install_latest_xray.sh"
+    curl -q --proto '=https' --proto-redir '=https' -fsSL "$REBECCA_SCRIPT_BASE_URL/install_latest_xray.sh" -o "$APP_DIR/scripts/install_latest_xray.sh"
     sed -i 's/\r$//' "$APP_DIR/scripts/install_latest_xray.sh"
     chmod +x "$APP_DIR/scripts/install_latest_xray.sh"
     REBECCA_DATA_DIR="$DATA_DIR" XRAY_INSTALL_DIR="$DATA_DIR/xray-core" XRAY_ASSETS_DIR="$DATA_DIR/xray-core" XRAY_CORE_VERSION="${XRAY_CORE_VERSION:-$DEFAULT_XRAY_CORE_VERSION}" bash "$APP_DIR/scripts/install_latest_xray.sh"
@@ -1400,13 +1426,46 @@ normalize_node_dev_artifact() {
     fi
 }
 
+download_node_binary_file() {
+    local target_path="$1"
+    local primary_url="$2"
+    local fallback_api_url="${3:-}"
+
+    if [ -n "$primary_url" ] && [ "$primary_url" != "null" ]; then
+        if curl -fL --connect-timeout 8 --max-time 180 "$primary_url" -o "$target_path" 2>/dev/null; then
+            return 0
+        fi
+    fi
+
+    if [ -n "$fallback_api_url" ] && [ "$fallback_api_url" != "null" ]; then
+        local auth_headers=()
+        if [ -n "${GITHUB_TOKEN:-}" ]; then
+            auth_headers=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
+        elif [ -n "${GH_TOKEN:-}" ]; then
+            auth_headers=(-H "Authorization: Bearer ${GH_TOKEN}")
+        fi
+        if curl -fL --connect-timeout 8 --max-time 180 "${auth_headers[@]}" -H "Accept: application/octet-stream" "$fallback_api_url" -o "$target_path" 2>/dev/null; then
+            return 0
+        fi
+    fi
+
+    if [ -n "$primary_url" ] && [ "$primary_url" != "null" ]; then
+        curl -fL "$primary_url" -o "$target_path"
+        return $?
+    fi
+
+    return 1
+}
+
 install_binary_rebecca_node() {
     local node_version="$1"
     local configure="${2:-1}"
     local binary_arch
     local resolved_version
     local node_asset_url
+    local node_asset_api_url
     local artifact_url
+    local artifact_api_url
     local tmp_dir
     local package_path
 
@@ -1432,25 +1491,25 @@ install_binary_rebecca_node() {
         resolved_version="${REBECCA_NODE_BINARY_OVERRIDE_VERSION:-custom}"
         artifact_url="local-override"
     elif [[ "$node_version" =~ ^dev-[0-9a-fA-F]{7,40}$ ]]; then
-        IFS='|' read -r resolved_version artifact_url < <(get_node_binary_dev_artifact_metadata_for_version "$node_version" "$binary_arch")
+        IFS='|' read -r resolved_version artifact_url artifact_api_url < <(get_node_binary_dev_artifact_metadata_for_version "$node_version" "$binary_arch")
         package_path="$tmp_dir/rebecca-node-binaries.zip"
-        ui_spinner_run "Downloading Rebecca-node dev binary artifact" curl -fL "$artifact_url" -o "$package_path"
+        ui_spinner_run "Downloading Rebecca-node dev binary artifact" download_node_binary_file "$package_path" "$artifact_url" "${artifact_api_url:-}"
         ui_spinner_run "Extracting Rebecca-node dev artifact" unzip -j -o "$package_path" -d "$tmp_dir"
         normalize_node_dev_artifact "$tmp_dir" "$binary_arch"
     elif [ "$node_version" = "dev" ]; then
-        IFS='|' read -r resolved_version artifact_url < <(get_node_binary_dev_artifact_metadata "$binary_arch")
+        IFS='|' read -r resolved_version artifact_url artifact_api_url < <(get_node_binary_dev_artifact_metadata "$binary_arch")
         if [[ "$artifact_url" == *.zip ]]; then
             package_path="$tmp_dir/rebecca-node-binaries.zip"
-            ui_spinner_run "Downloading Rebecca-node dev binary artifact" curl -fL "$artifact_url" -o "$package_path"
+            ui_spinner_run "Downloading Rebecca-node dev binary artifact" download_node_binary_file "$package_path" "$artifact_url" "${artifact_api_url:-}"
             ui_spinner_run "Extracting Rebecca-node dev artifact" unzip -j -o "$package_path" -d "$tmp_dir"
             normalize_node_dev_artifact "$tmp_dir" "$binary_arch"
         else
-            ui_spinner_run "Downloading Rebecca-node dev binary" curl -fL "$artifact_url" -o "$tmp_dir/rebecca-node"
+            ui_spinner_run "Downloading Rebecca-node dev binary" download_node_binary_file "$tmp_dir/rebecca-node" "$artifact_url" "${artifact_api_url:-}"
             chmod +x "$tmp_dir/rebecca-node"
         fi
     else
-        IFS='|' read -r resolved_version node_asset_url < <(get_node_binary_release_asset_metadata "$node_version" "$binary_arch")
-        ui_spinner_run "Downloading Rebecca-node binary" curl -fL "$node_asset_url" -o "$tmp_dir/rebecca-node"
+        IFS='|' read -r resolved_version node_asset_url node_asset_api_url < <(get_node_binary_release_asset_metadata "$node_version" "$binary_arch")
+        ui_spinner_run "Downloading Rebecca-node binary" download_node_binary_file "$tmp_dir/rebecca-node" "$node_asset_url" "${node_asset_api_url:-}"
     fi
 
     if [ ! -f "$tmp_dir/rebecca-node" ]; then
@@ -1497,15 +1556,15 @@ install_rebecca_node_script() {
 # Get a list of occupied ports
 get_occupied_ports() {
     if command -v ss &>/dev/null; then
-        OCCUPIED_PORTS=$(ss -tuln | awk '{print $5}' | grep -Eo '[0-9]+$' | sort | uniq)
+        OCCUPIED_PORTS=$(ss -tuln | awk 'match($5, /[0-9]+$/) {print substr($5, RSTART)}' | sort -u)
     elif command -v netstat &>/dev/null; then
-        OCCUPIED_PORTS=$(netstat -tuln | awk '{print $4}' | grep -Eo '[0-9]+$' | sort | uniq)
+        OCCUPIED_PORTS=$(netstat -tuln | awk 'match($4, /[0-9]+$/) {print substr($4, RSTART)}' | sort -u)
     else
         colorized_echo yellow "Neither ss nor netstat found. Attempting to install net-tools."
         detect_os
         install_package net-tools
         if command -v netstat &>/dev/null; then
-            OCCUPIED_PORTS=$(netstat -tuln | awk '{print $4}' | grep -Eo '[0-9]+$' | sort | uniq)
+            OCCUPIED_PORTS=$(netstat -tuln | awk 'match($4, /[0-9]+$/) {print substr($4, RSTART)}' | sort -u)
         else
             colorized_echo red "Failed to install net-tools. Please install it manually."
             exit 1
@@ -1707,6 +1766,9 @@ follow_rebecca_node_logs() {
 }
 
 update_rebecca_node_script() {
+    if [ "${REBECCA_NODE_SKIP_REEXEC:-0}" = "1" ] || [ "${REBECCA_NODE_SKIP_SCRIPT_UPDATE:-0}" = "1" ]; then
+        return
+    fi
     colorized_echo blue "Updating $APP_NAME script from $SCRIPT_URL"
     install_rebecca_node_script
 }
@@ -1794,6 +1856,122 @@ is_rebecca_node_up() {
         return 0
     fi
 }
+
+# The token arrives on stdin. Keep it out of curl arguments, URLs and logs.
+quick_install_command() (
+    set -eo pipefail
+    umask 077
+    local token tmp target pending endpoint load_state direction service_host reverse_only
+    local own_app=0 own_data=0 own_unit=0 own_cli=0 staged=0
+    IFS= read -r token
+    [[ "$token" =~ ^[A-Za-z0-9_-]{43}$ ]] || { echo "Invalid installation token." >&2; exit 1; }
+    endpoint="$INSTALL_API/node-install/$INSTALL_NODE_ID"
+    target="/usr/local/bin/$APP_NAME"
+    pending="$APP_DIR/.pending-enrollment"
+    [[ "$APP_DIR" == "/opt/$APP_NAME" ]] || { echo "Existing node directory detected." >&2; exit 1; }
+    check_running_as_root
+    command -v systemctl >/dev/null
+    exec 9>"/run/lock/$APP_NAME.install"
+    flock -n 9 || { echo "Another install is running." >&2; exit 1; }
+    tmp=$(mktemp -d)
+    cleanup_quick_install() {
+        rm -rf -- "$tmp"
+        if (( ! staged )); then
+            if (( own_unit )); then rm -f -- "$BINARY_SERVICE_UNIT"; systemctl daemon-reload || true; fi
+            if (( own_cli )); then rm -f -- "$target"; fi
+            if (( own_data )); then rm -rf -- "$DATA_DIR"; fi
+            if (( own_app )); then rm -rf -- "$APP_DIR"; fi
+        fi
+    }
+    trap cleanup_quick_install EXIT
+    printf 'Authorization: Bearer %s\n' "$token" >"$tmp/header"
+    unset token
+    local fetch=(curl -q --proto '=https' --fail --silent --show-error --connect-timeout 15 --max-time 180 -H "@$tmp/header")
+    "${fetch[@]}" -X POST "$endpoint/prepare" -o "$tmp/plan"
+    detect_os
+    if ! command -v jq >/dev/null; then install_package jq; fi
+    jq -e '(.profile.direction | IN("master_to_node","node_to_master")) and ([.port,.api_port] | all(type=="number" and floor==. and .>0 and .<=65535))' "$tmp/plan" >/dev/null
+    direction=$(jq -r '.profile.direction' "$tmp/plan")
+    service_host=0.0.0.0
+    reverse_only=false
+    if [[ "$direction" == node_to_master ]]; then
+        service_host=127.0.0.1
+        reverse_only=true
+    fi
+    SERVICE_PORT=$(jq -r '.port' "$tmp/plan")
+    XRAY_API_PORT=$(jq -r '.api_port' "$tmp/plan")
+    if [[ -f "$pending" && ! -L "$pending" && "$(cat "$pending")" == "$endpoint" ]]; then
+        # A previous installation reached the final network request. Retry with
+        # exactly the same identity and configuration, even with a reissued token.
+        staged=1
+        jq -S '.profile' "$tmp/plan" >"$tmp/profile"
+        cmp -s "$tmp/profile" "$DATA_DIR/control-bootstrap.json" &&
+            [[ "$(get_env_value SERVICE_PORT)" == "$SERVICE_PORT" && "$(get_env_value XRAY_API_PORT)" == "$XRAY_API_PORT" ]] ||
+            { echo "Pending installation belongs to different settings." >&2; exit 1; }
+    else
+        load_state=$(systemctl show --property=LoadState --value "$APP_NAME.service" || true)
+        [[ "$load_state" == not-found ]] || { echo "Existing service or systemd unavailable." >&2; exit 1; }
+        for path in "$APP_DIR" "$DATA_DIR" "$BINARY_SERVICE_UNIT" "$target"; do
+            [[ ! -e "$path" && ! -L "$path" ]] || { echo "Existing installation at $path." >&2; exit 1; }
+        done
+        "${fetch[@]}" "$endpoint/binary/$(detect_node_binary_arch)" -o "$tmp/node"
+        get_occupied_ports
+        if [[ "$reverse_only" == false ]] && { [[ "$SERVICE_PORT" == "$XRAY_API_PORT" ]] || is_port_occupied "$SERVICE_PORT"; }; then
+            echo "Management port is occupied or shared with the Xray API." >&2
+            exit 1
+        fi
+        if is_port_occupied "$XRAY_API_PORT"; then echo "Xray API port is occupied." >&2; exit 1; fi
+        mkdir -m 700 -- "$APP_DIR"
+        own_app=1
+        mkdir -m 700 -- "$DATA_DIR"
+        own_data=1
+        REBECCA_NODE_BINARY_OVERRIDE="$tmp/node"
+        REBECCA_SCRIPT_BASE_URL="$INSTALL_API/node-install"
+        export REBECCA_XRAY_SKIP_GLOBAL_LINKS=1 REBECCA_XRAY_VERIFY_ARCHIVE=1
+        XRAY_CORE_VERSION=v26.11.9
+        own_unit=1
+        install_binary_rebecca_node "custom" "0"
+        [[ -x "$DATA_DIR/xray-core/xray" ]]
+        if ! command -v openssl >/dev/null; then install_package openssl; fi
+        openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=$APP_NAME" \
+            -addext 'basicConstraints=critical,CA:FALSE' -addext "subjectAltName=DNS:$APP_NAME" -addext 'keyUsage=digitalSignature,keyEncipherment' \
+            -addext 'extendedKeyUsage=serverAuth,clientAuth' -keyout "$CERT_KEY_FILE" -out "$CERT_FILE"
+        jq -S '.profile' "$tmp/plan" >"$DATA_DIR/control-bootstrap.json"
+        set_env_value SERVICE_HOST "$service_host"
+        set_env_value SERVICE_PORT "$SERVICE_PORT"
+        set_env_value XRAY_API_HOST 127.0.0.1
+        set_env_value XRAY_API_PORT "$XRAY_API_PORT"
+        set_env_value SSL_CERT_FILE "$CERT_FILE"
+        set_env_value SSL_CLIENT_CERT_FILE "$CERT_FILE"
+        set_env_value SSL_KEY_FILE "$CERT_KEY_FILE"
+        set_env_value REBECCA_CONTROL_REVERSE_ONLY "$reverse_only"
+        if [[ "$reverse_only" == true ]]; then
+            set_env_value REBECCA_CONTROL_BOOTSTRAP "$DATA_DIR/control-bootstrap.json"
+        fi
+        own_cli=1
+        install -m 755 "$SCRIPT_PATH" "$target"
+        echo "$endpoint" >"$pending"
+    fi
+    if [[ "$reverse_only" == true ]]; then
+        (cd "$APP_DIR" && REBECCA_DATA_DIR="$DATA_DIR" timeout 10 "$BINARY_NODE" --control-certificate) >"$tmp/public"
+        openssl x509 -in "$tmp/public" -noout
+    else
+        : >"$tmp/public"
+    fi
+    jq -n --rawfile reverse "$tmp/public" --rawfile certificate "$CERT_FILE" --rawfile key "$CERT_KEY_FILE" \
+        --argjson port "$SERVICE_PORT" --argjson api_port "$XRAY_API_PORT" \
+        '{ $reverse, $certificate, $key, $port, $api_port }' >"$tmp/identity"
+    # Preserve the identity on an ambiguous response. The running service will
+    # reconnect if the panel committed before the HTTPS response was lost.
+    staged=1
+    systemctl enable --now "$APP_NAME.service"
+    if ! "${fetch[@]}" -H 'Content-Type: application/json' --data-binary "@$tmp/identity" "$endpoint/finish"; then
+        echo "Check the node in the panel. If still pending, run a fresh install command on this server." >&2
+        exit 1
+    fi
+    rm -f -- "$pending"
+    echo "Enrollment accepted. Check the connection in the panel. Logs: journalctl -u $APP_NAME"
+)
 
 install_command() {
     check_running_as_root
@@ -2701,7 +2879,7 @@ dispatch_command() {
     local cmd="$1"
     shift || true
     case "$cmd" in
-        help|install|install-script|script-install|update-script|script-update|uninstall-script|script-uninstall)
+        quick-install|help|install|install-script|script-install|update-script|script-update|uninstall-script|script-uninstall)
             ;;
         *)
             ensure_script_matches_installed_mode
@@ -2709,12 +2887,13 @@ dispatch_command() {
     esac
     case "$cmd" in
         install)
-            if [ ! -t 0 ] && [ -r /dev/tty ]; then
+            if [ ! -t 0 ] && [ -z "${REBECCA_NODE_NO_TTY:-}" ] && [ -r /dev/tty ] && { : </dev/tty; } 2>/dev/null; then
                 install_command </dev/tty
             else
                 install_command
             fi
         ;;
+        quick-install) quick_install_command ;;
         update) update_command ;;
         uninstall) uninstall_command ;;
         up) up_command ;;

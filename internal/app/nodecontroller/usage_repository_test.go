@@ -188,7 +188,13 @@ CREATE TABLE nodes (
 	certificate_key TEXT,
 	xray_config_mode TEXT,
 	xray_config TEXT,
-	usage_coefficient REAL DEFAULT 1
+	usage_coefficient REAL DEFAULT 1,
+	proxy_enabled INTEGER DEFAULT 0,
+	proxy_type TEXT,
+	proxy_host TEXT,
+	proxy_port INTEGER,
+	proxy_username TEXT,
+	proxy_password TEXT
 );
 INSERT INTO nodes (id, name, address, port, api_port, status, usage_coefficient)
 VALUES
@@ -635,6 +641,52 @@ func TestRepositoryInboundUsageSaturatesWithoutOverflow(t *testing.T) {
 	assertInt64(t, db, `SELECT downlink FROM inbounds WHERE tag = 'negative'`, 8)
 }
 
+func TestRepositoryNormalizesVirtualTunnelInboundTags(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "virtual-tunnel-inbound-usage.db")+"?_pragma=busy_timeout(30000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	createUsageTables(t, ctx, db)
+	if _, err := db.ExecContext(ctx, `
+INSERT INTO nodes (id, status, usage_coefficient) VALUES (7, 'connected', 1);
+INSERT INTO inbounds (tag) VALUES ('AmneziaWG (Nord US T)'), ('wg-main'), ('gre-main'), ('ov-main');`); err != nil {
+		t.Fatal(err)
+	}
+
+	repo := NewRepository(db, "sqlite")
+	if err := repo.StoreCollectedUsageWithInbounds(ctx, NodeRow{ID: 7, UsageCoefficient: 1}, "", nil, "batch-1", nil, []InboundUsageDelta{
+		{Tag: "__rebecca_awg_tunnel__AmneziaWG (Nord US T)", Up: 100, Down: 200},
+		{Tag: "__rebecca_wg_tunnel__wg-main", Up: 30, Down: 40},
+		{Tag: "__rebecca_gre_tunnel__gre-main", Up: 50, Down: 60},
+		{Tag: "__rebecca_ov_tunnel__ov-main", Up: 70, Down: 80},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Staged queue rows must use the canonical inbound tag so ResetInboundUsage matches.
+	assertInt64(t, db, `SELECT COUNT(*) FROM node_usage_outbound_queue WHERE tag = 'AmneziaWG (Nord US T)' AND inbound_uplink = 100 AND inbound_downlink = 200`, 1)
+
+	// Simulate an already-staged legacy row written before the panel upgrade.
+	if _, err := db.ExecContext(ctx, `
+INSERT INTO node_usage_outbound_queue (node_id, batch_id, tag, uplink, downlink, inbound_uplink, inbound_downlink, created_at)
+VALUES (7, 'legacy-batch', '__rebecca_awg_tunnel__AmneziaWG (Nord US T)', 0, 0, 15, 25, CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := repo.FlushStagedUsage(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	assertInt64(t, db, `SELECT uplink FROM inbounds WHERE tag = 'AmneziaWG (Nord US T)'`, 115)
+	assertInt64(t, db, `SELECT downlink FROM inbounds WHERE tag = 'AmneziaWG (Nord US T)'`, 225)
+	assertInt64(t, db, `SELECT uplink FROM inbounds WHERE tag = 'wg-main'`, 30)
+	assertInt64(t, db, `SELECT downlink FROM inbounds WHERE tag = 'wg-main'`, 40)
+	assertInt64(t, db, `SELECT uplink FROM inbounds WHERE tag = 'gre-main'`, 50)
+	assertInt64(t, db, `SELECT downlink FROM inbounds WHERE tag = 'gre-main'`, 60)
+	assertInt64(t, db, `SELECT uplink FROM inbounds WHERE tag = 'ov-main'`, 70)
+	assertInt64(t, db, `SELECT downlink FROM inbounds WHERE tag = 'ov-main'`, 80)
+}
+
 func TestRepositoryFlushesOnHoldUsageWithLongExpireDuration(t *testing.T) {
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "usage-on-hold-long-expire.db")+"?_pragma=busy_timeout(30000)")
@@ -835,6 +887,7 @@ INSERT INTO master_usage (id, uplink, downlink) VALUES (1, 0, 0);`)
 func createUsageTables(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	statements := []string{
+		`CREATE TABLE node_usage_receipts (node_id INTEGER NOT NULL, kind TEXT NOT NULL, batch_key TEXT NOT NULL, sequence INTEGER NOT NULL, PRIMARY KEY (node_id, kind, batch_key))`,
 		`CREATE TABLE admins (id INTEGER PRIMARY KEY, users_usage INTEGER NOT NULL DEFAULT 0, lifetime_usage INTEGER NOT NULL DEFAULT 0)`,
 		`CREATE TABLE services (id INTEGER PRIMARY KEY, used_traffic INTEGER NOT NULL DEFAULT 0, lifetime_used_traffic INTEGER NOT NULL DEFAULT 0, users_usage INTEGER NOT NULL DEFAULT 0, usage_coefficient REAL NOT NULL DEFAULT 1, updated_at DATETIME NULL)`,
 		`CREATE TABLE service_admins (admin_id INTEGER NOT NULL, service_id INTEGER NOT NULL, used_traffic INTEGER NOT NULL DEFAULT 0, lifetime_used_traffic INTEGER NOT NULL DEFAULT 0, usage_coefficient REAL NULL, updated_at DATETIME NULL, PRIMARY KEY (admin_id, service_id))`,
@@ -923,4 +976,44 @@ INSERT INTO master_usage (id, uplink, downlink) VALUES (1, 0, 0);`)
 	assertInt64(t, db, `SELECT users_usage FROM admins WHERE id = 2`, 4200)
 	assertInt64(t, db, `SELECT used_traffic FROM service_admins WHERE admin_id = 3 AND service_id = 6`, 600)
 	assertInt64(t, db, `SELECT users_usage FROM admins WHERE id = 3`, 600)
+}
+
+func TestUsageReceiptSurvivesQueuePruning(t *testing.T) {
+	ctx := t.Context()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "usage.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	createUsageTables(t, ctx, db)
+	if _, err := db.Exec("INSERT INTO nodes (id,status) VALUES (7,'connected')"); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(db, "sqlite")
+	record := func(batch string) {
+		t.Helper()
+		err := repo.StoreCollectedUsage(ctx, NodeRow{ID: 7}, "", nil, batch, []OutboundUsageDelta{{Tag: "fixture", Up: 123, Down: 456}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.FlushStagedUsage(ctx, 100); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := repo.FlushStagedUsageHistory(ctx, 100, UsagePersistOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := "v2.a179732a-48dd-41e3-88ce-bb1f54017628.1"
+	second := "v2.a179732a-48dd-41e3-88ce-bb1f54017628.7"
+	record(first)
+	record(second)
+	record("legacy-batch")
+	if count, err := repo.PruneProcessedUsageQueue(ctx, time.Now().Add(time.Hour), 100); err != nil || count != 3 {
+		t.Fatalf("expected all processed rows pruned, got %d %v", count, err)
+	}
+	record(first)
+	record(second)
+	record("legacy-batch")
+	assertInt64(t, db, "SELECT uplink FROM nodes WHERE id=7", 369)
+	assertInt64(t, db, "SELECT COUNT(*) FROM node_usage_receipts", 2)
 }

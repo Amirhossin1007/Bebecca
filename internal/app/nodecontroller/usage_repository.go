@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/rebeccapanel/rebecca/internal/app/xrayconfig"
 )
 
 const usagePersistBatchSize = 200
@@ -370,8 +372,14 @@ func (r Repository) StoreCollectedUsageWithInbounds(ctx context.Context, node No
 	var operations []usageQueuedOperation
 	if len(normalizedUsers) > 0 {
 		if userBatchID != "" {
-			if err := r.insertStagedUserUsage(ctx, tx, node.ID, userBatchID, normalizedUsers, now); err != nil {
-				return fmt.Errorf("stage user usage: %w", err)
+			first, err := r.claimUsageBatch(ctx, tx, node.ID, "user", userBatchID)
+			if err != nil {
+				return fmt.Errorf("claim user usage batch: %w", err)
+			}
+			if first {
+				if err := r.insertStagedUserUsage(ctx, tx, node.ID, userBatchID, normalizedUsers, now); err != nil {
+					return fmt.Errorf("stage user usage: %w", err)
+				}
 			}
 		} else {
 			direct := usageMapToDeltas(normalizedUsers, onlineUsers)
@@ -384,8 +392,14 @@ func (r Repository) StoreCollectedUsageWithInbounds(ctx context.Context, node No
 	}
 	if len(normalizedOutbound) > 0 || len(normalizedInbound) > 0 {
 		if outboundBatchID != "" {
-			if err := r.insertStagedOutboundUsage(ctx, tx, node.ID, outboundBatchID, normalizedOutbound, normalizedInbound, now); err != nil {
-				return fmt.Errorf("stage outbound usage: %w", err)
+			first, err := r.claimUsageBatch(ctx, tx, node.ID, "outbound", outboundBatchID)
+			if err != nil {
+				return fmt.Errorf("claim outbound usage batch: %w", err)
+			}
+			if first {
+				if err := r.insertStagedOutboundUsage(ctx, tx, node.ID, outboundBatchID, normalizedOutbound, normalizedInbound, now); err != nil {
+					return fmt.Errorf("stage outbound usage: %w", err)
+				}
 			}
 		} else {
 			if err := r.persistOutboundUsage(ctx, tx, node, outboundMapToDeltas(normalizedOutbound), now.Truncate(time.Hour), now, options); err != nil {
@@ -666,7 +680,7 @@ func aggregateOutboundUsageForStage(deltas []OutboundUsageDelta) map[string]Outb
 func aggregateInboundUsageForStage(deltas []InboundUsageDelta) map[string]InboundUsageDelta {
 	byTag := map[string]InboundUsageDelta{}
 	for _, delta := range deltas {
-		tag := strings.TrimSpace(delta.Tag)
+		tag := xrayconfig.CanonicalInboundTag(delta.Tag)
 		if tag == "" {
 			continue
 		}
@@ -1309,7 +1323,7 @@ SET status = 'limited',
     message = 'Data limit reached',
     last_status_change = ?
 WHERE id = ?
-  AND LOWER(COALESCE(status, '')) <> 'deleted'
+  AND LOWER(COALESCE(status, '')) NOT IN ('deleted', 'disabled')
   AND data_limit IS NOT NULL
   AND data_limit > 0
   AND (COALESCE(uplink, 0) + COALESCE(downlink, 0)) >= data_limit`,
@@ -1577,7 +1591,7 @@ func (r Repository) applyUsageNextPlan(ctx context.Context, tx *sql.Tx, user usa
 	newLimit := plan.DataLimit
 	if plan.IncreaseDataLimit {
 		newLimit = currentLimit + plan.DataLimit
-	} else if !plan.AddRemainingTraffic {
+	} else if plan.AddRemainingTraffic {
 		remaining := currentLimit - user.UsedTraffic
 		if remaining < 0 {
 			remaining = 0

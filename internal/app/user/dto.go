@@ -1,6 +1,11 @@
 package user
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"github.com/rebeccapanel/rebecca/internal/app/compositehost"
+	"github.com/rebeccapanel/rebecca/internal/app/labels"
+)
 
 type AdminContext struct {
 	ID             *int64 `json:"id,omitempty"`
@@ -16,6 +21,7 @@ type SortOption struct {
 }
 
 type UsersListRequest struct {
+	UserIDs         []int64      `json:"user_ids,omitempty"`
 	Offset          *int64       `json:"offset,omitempty"`
 	Limit           *int64       `json:"limit,omitempty"`
 	Usernames       []string     `json:"usernames,omitempty"`
@@ -23,6 +29,9 @@ type UsersListRequest struct {
 	MatchCase       bool         `json:"match_case,omitempty"`
 	MatchWholeWord  bool         `json:"match_whole_word,omitempty"`
 	Owners          []string     `json:"owners,omitempty"`
+	GroupIDs        []int64      `json:"group_ids,omitempty"`
+	Tags            []string     `json:"tags,omitempty"`
+	TagMatchAll     bool         `json:"tag_match_all,omitempty"`
 	Status          string       `json:"status,omitempty"`
 	AdvancedFilters []string     `json:"advanced_filters,omitempty"`
 	ServiceID       *int64       `json:"service_id,omitempty"`
@@ -33,9 +42,11 @@ type UsersListRequest struct {
 }
 
 type UserGetRequest struct {
-	Username      string       `json:"username"`
-	RequestOrigin string       `json:"request_origin,omitempty"`
-	Admin         AdminContext `json:"admin"`
+	UserID                int64        `json:"user_id,omitempty"`
+	ResolveLegacyUsername bool         `json:"-"`
+	Username              string       `json:"username"`
+	RequestOrigin         string       `json:"request_origin,omitempty"`
+	Admin                 AdminContext `json:"admin"`
 }
 
 type LinkPrerequisitesRequest struct {
@@ -45,42 +56,77 @@ type LinkPrerequisitesRequest struct {
 	RequestOrigin string  `json:"request_origin,omitempty"`
 }
 
+// Keep the general link API on standard share URIs. Only the internal
+// Xray renderer can consume extensions that are invalid in ordinary links.
+type configLinkTarget uint8
+
+const (
+	targetDefault configLinkTarget = iota
+	targetOrdinary
+	targetXray
+)
+
 type ConfigLinksRequest struct {
+	target  configLinkTarget
 	UserID  int64           `json:"user_id,omitempty"`
 	User    *ConfigLinkUser `json:"user,omitempty"`
 	Reverse bool            `json:"reverse,omitempty"`
 }
 
 type ConfigLinksResponse struct {
-	Links    []string             `json:"links"`
-	Metadata []ConfigLinkMetadata `json:"-"`
+	Links      []string             `json:"links"`
+	Metadata   []ConfigLinkMetadata `json:"-"`
+	hasGroups  bool                 // Also true when all members are omitted before link generation.
+	composites []compositeConfigLinks
 }
 
 type ConfigLinkMetadata struct {
-	FinalMask      map[string]any
-	MuxEnabled     bool
-	ClientSettings map[string]any
+	XrayJSONTemplate string
+	hostID           int64
+	hysteriaPort     int
+	FinalMask        map[string]any
+	MuxEnabled       bool
+	ClientSettings   map[string]any
+}
+
+// Keep explicit member links private until the subscription format is known.
+// Each route carries its own settings, including when a host has several ports.
+type configRoute struct {
+	link        string
+	metadata    ConfigLinkMetadata
+	placeholder bool
+}
+
+type compositeConfigLinks struct {
+	group  compositehost.Group
+	routes []configRoute
+	before int // number of visible standalone links preceding this profile
 }
 
 type ConfigLinkUser struct {
-	ID                   int64                      `json:"id"`
-	Username             string                     `json:"username"`
-	Status               string                     `json:"status"`
-	UsedTraffic          int64                      `json:"used_traffic"`
-	DataLimit            *int64                     `json:"data_limit,omitempty"`
-	Expire               *int64                     `json:"expire,omitempty"`
-	OnHoldExpireDuration *int64                     `json:"on_hold_expire_duration,omitempty"`
-	ServiceID            *int64                     `json:"service_id,omitempty"`
-	CredentialKey        string                     `json:"credential_key,omitempty"`
-	Flow                 string                     `json:"flow,omitempty"`
-	Proxies              []StoredProxy              `json:"proxies,omitempty"`
-	Inbounds             map[string][]string        `json:"inbounds,omitempty"`
-	ServiceHostOrders    map[int64]int64            `json:"service_host_orders,omitempty"`
-	XrayInboundsByTag    map[string]ResolvedInbound `json:"xray_inbounds_by_tag,omitempty"`
-	XrayInboundOrder     []string                   `json:"xray_inbound_order,omitempty"`
-	Hosts                []Host                     `json:"hosts,omitempty"`
-	ServerIP             string                     `json:"server_ip,omitempty"`
-	WireGuardAddresses   map[string]string          `json:"wireguard_addresses,omitempty"`
+	compositeHosts       []compositehost.Group
+	target               configLinkTarget
+	RuntimeUsername      string                        `json:"-"`
+	ID                   int64                         `json:"id"`
+	Username             string                        `json:"username"`
+	Status               string                        `json:"status"`
+	UsedTraffic          int64                         `json:"used_traffic"`
+	DataLimit            *int64                        `json:"data_limit,omitempty"`
+	Expire               *int64                        `json:"expire,omitempty"`
+	OnHoldExpireDuration *int64                        `json:"on_hold_expire_duration,omitempty"`
+	ServiceID            *int64                        `json:"service_id,omitempty"`
+	CredentialKey        string                        `json:"credential_key,omitempty"`
+	Flow                 string                        `json:"flow,omitempty"`
+	Proxies              []StoredProxy                 `json:"proxies,omitempty"`
+	Inbounds             map[string][]string           `json:"inbounds,omitempty"`
+	ServiceHostOrders    map[int64]int64               `json:"service_host_orders,omitempty"`
+	XrayInboundsByTag    map[string]ResolvedInbound    `json:"xray_inbounds_by_tag,omitempty"`
+	XrayInboundOrder     []string                      `json:"xray_inbound_order,omitempty"`
+	Hosts                []Host                        `json:"hosts,omitempty"`
+	ServerIP             string                        `json:"server_ip,omitempty"`
+	WireGuardAddresses   map[string]string             `json:"wireguard_addresses,omitempty"`
+	AdminID              *int64                        `json:"-"`
+	HostPreferences      map[int64]AdminHostPreference `json:"-"`
 }
 
 type UserListItem struct {
@@ -102,6 +148,8 @@ type UserListItem struct {
 	Links                  []string         `json:"links"`
 	SubscriptionURL        string           `json:"subscription_url"`
 	SubscriptionURLs       OrderedStringMap `json:"subscription_urls"`
+	Group                  *labels.Group    `json:"group"`
+	Tags                   []string         `json:"tags"`
 }
 
 type UsersResponse struct {
@@ -116,7 +164,10 @@ type UsersResponse struct {
 }
 
 type UserDetail struct {
-	ID                     int64                     `json:"-"`
+	subscriptionRevision   int64
+	configUser             *ConfigLinkUser
+	ID                     int64                     `json:"id"`
+	RuntimeUsername        string                    `json:"-"`
 	Username               string                    `json:"username"`
 	CredentialKey          string                    `json:"credential_key,omitempty"`
 	KeySubscriptionURL     string                    `json:"key_subscription_url,omitempty"`
@@ -134,6 +185,7 @@ type UserDetail struct {
 	SubUpdatedAt           *string                   `json:"sub_updated_at"`
 	SubLastUserAgent       *string                   `json:"sub_last_user_agent"`
 	OnlineAt               *string                   `json:"online_at"`
+	OnlineCount            int64                     `json:"online_count"`
 	OnHoldExpireDuration   *int64                    `json:"on_hold_expire_duration"`
 	OnHoldTimeout          *string                   `json:"on_hold_timeout"`
 	IPLimit                int64                     `json:"ip_limit"`
@@ -154,6 +206,8 @@ type UserDetail struct {
 	ServiceHostOrders      map[int64]int             `json:"service_host_orders"`
 	Credentials            map[string]string         `json:"credentials,omitempty"`
 	LinkData               []map[string]any          `json:"link_data,omitempty"`
+	Group                  *labels.Group             `json:"group"`
+	Tags                   []string                  `json:"tags"`
 }
 
 type OrderedStringMap struct {
@@ -283,6 +337,7 @@ type Host struct {
 	Fingerprint          string         `json:"fingerprint"`
 	VerifyPeerCertByName string         `json:"verify_peer_cert_by_name"`
 	PinnedPeerCertSHA256 string         `json:"pinned_peer_cert_sha256"`
+	HostEncryption       string         `json:"host_encryption"`
 	AllowInsecure        *bool          `json:"allowinsecure"`
 	IsDisabled           bool           `json:"is_disabled"`
 	MuxEnable            bool           `json:"mux_enable"`
@@ -290,6 +345,7 @@ type Host struct {
 	NoiseSetting         *string        `json:"noise_setting"`
 	FinalMask            map[string]any `json:"finalmask,omitempty"`
 	ClientSettings       map[string]any `json:"client_settings,omitempty"`
+	XrayJSONTemplate     string         `json:"-"`
 	RandomUserAgent      bool           `json:"random_user_agent"`
 	UseSNIAsHost         bool           `json:"use_sni_as_host"`
 	ServiceIDs           []int64        `json:"service_ids,omitempty"`
@@ -306,12 +362,16 @@ type SubscriptionSettings struct {
 	SubscriptionProfileTitle       string                         `json:"subscription_profile_title"`
 	SubscriptionSupportURL         string                         `json:"subscription_support_url"`
 	SubscriptionUpdateInterval     string                         `json:"subscription_update_interval"`
+	SubscriptionAnnounce           string                         `json:"subscription_announce"`
+	SubscriptionAnnounceURL        string                         `json:"subscription_announce_url"`
 	SubscriptionPath               string                         `json:"subscription_path"`
 	SubscriptionPorts              []int                          `json:"subscription_ports"`
 	SubscriptionAliases            []string                       `json:"subscription_aliases"`
 	ClientRoutingRules             []ClientRoutingRule            `json:"client_routing_rules"`
 	SubscriptionPlaceholderEnabled bool                           `json:"subscription_placeholder_enabled"`
 	SubscriptionPlaceholderRemark  string                         `json:"subscription_placeholder_remark"`
+	SubscriptionWebPushEnabled     bool                           `json:"subscription_web_push_enabled"`
+	XrayJSONFormat                 string                         `json:"xray_json_format"`
 	SubscriptionPlaceholderPolicy  *SubscriptionPlaceholderPolicy `json:"-"`
 	RawPanelSettings               json.RawMessage                `json:"raw_panel_settings,omitempty"`
 	RawSubscriptionSettings        json.RawMessage                `json:"raw_subscription_settings,omitempty"`
@@ -342,13 +402,15 @@ type LinkPrerequisites struct {
 }
 
 type SubscriptionLinkRequest struct {
-	Username      string `json:"username"`
-	CredentialKey string `json:"credential_key,omitempty"`
-	Subadress     string `json:"subadress,omitempty"`
-	AdminID       *int64 `json:"admin_id,omitempty"`
-	Preferred     string `json:"preferred,omitempty"`
-	RequestOrigin string `json:"request_origin,omitempty"`
-	Salt          string `json:"salt,omitempty"`
+	subscriptionRevision int64
+	UserID               int64  `json:"user_id,omitempty"`
+	Username             string `json:"username"`
+	CredentialKey        string `json:"credential_key,omitempty"`
+	Subadress            string `json:"subadress,omitempty"`
+	AdminID              *int64 `json:"admin_id,omitempty"`
+	Preferred            string `json:"preferred,omitempty"`
+	RequestOrigin        string `json:"request_origin,omitempty"`
+	Salt                 string `json:"salt,omitempty"`
 }
 
 type SubscriptionLinks struct {

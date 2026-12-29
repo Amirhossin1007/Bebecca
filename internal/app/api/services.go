@@ -1,12 +1,14 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"strconv"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	adminapp "github.com/rebeccapanel/rebecca/internal/app/admin"
+	"github.com/rebeccapanel/rebecca/internal/app/compositehost"
 	"github.com/rebeccapanel/rebecca/internal/app/usage"
 	userapp "github.com/rebeccapanel/rebecca/internal/app/user"
 	"github.com/rebeccapanel/rebecca/internal/app/xrayconfig"
@@ -28,6 +31,7 @@ type serviceWritePayload struct {
 	Name             string                  `json:"name"`
 	Description      *string                 `json:"description"`
 	Hosts            []serviceHostAssignment `json:"hosts"`
+	CompositeHosts   []compositehost.Group   `json:"-"` // decoded strictly from the optional field below
 	AdminIDs         []int64                 `json:"admin_ids"`
 	UsageCoefficient *float64                `json:"usage_coefficient"`
 }
@@ -90,10 +94,11 @@ type serviceAdminResponse struct {
 
 type serviceDetailResponse struct {
 	serviceBaseResponse
-	Admins   []serviceAdminResponse `json:"admins"`
-	Hosts    []serviceHostResponse  `json:"hosts"`
-	AdminIDs []int64                `json:"admin_ids"`
-	HostIDs  []int64                `json:"host_ids"`
+	CompositeHosts *[]compositehost.Group `json:"composite_hosts,omitempty"`
+	Admins         []serviceAdminResponse `json:"admins"`
+	Hosts          []serviceHostResponse  `json:"hosts"`
+	AdminIDs       []int64                `json:"admin_ids"`
+	HostIDs        []int64                `json:"host_ids"`
 }
 
 func (s *Server) handleServicesRoot(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +141,7 @@ func (s *Server) handleServicePath(w http.ResponseWriter, r *http.Request) {
 	if len(parts) == 1 {
 		switch r.Method {
 		case http.MethodGet:
-			s.handleServiceDetail(w, r, serviceID)
+			s.writeServiceDetail(w, r, serviceID, http.StatusOK)
 		case http.MethodPut:
 			s.handleServiceUpdate(w, r, serviceID)
 		case http.MethodDelete:
@@ -240,6 +245,7 @@ func (s *Server) handleServiceCreate(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
+	s.fillCreateDefaults(w, r, "service")
 	payload, _, err := decodeServiceWritePayload(w, r, true)
 	if err != nil {
 		writeServiceError(w, err)
@@ -248,7 +254,7 @@ func (s *Server) handleServiceCreate(w http.ResponseWriter, r *http.Request) {
 
 	var serviceID int64
 	err = s.withTx(r.Context(), func(tx *sql.Tx) error {
-		if err := validateServiceWriteTx(r.Context(), tx, payload, true); err != nil {
+		if err := s.validateServiceWriteTx(r.Context(), tx, payload, true); err != nil {
 			return err
 		}
 		now := dbTimestamp(time.Now().UTC())
@@ -275,6 +281,11 @@ func (s *Server) handleServiceCreate(w http.ResponseWriter, r *http.Request) {
 		if err := syncServiceHostsTx(r.Context(), tx, serviceID, payload.Hosts); err != nil {
 			return err
 		}
+		if payload.CompositeHosts != nil {
+			if err := replaceServiceCompositesTx(r.Context(), tx, serviceID, payload.CompositeHosts); err != nil {
+				return err
+			}
+		}
 		if err := syncServiceAdminsTx(r.Context(), tx, serviceID, payload.AdminIDs); err != nil {
 			return err
 		}
@@ -287,17 +298,30 @@ func (s *Server) handleServiceCreate(w http.ResponseWriter, r *http.Request) {
 	s.writeServiceDetail(w, r, serviceID, http.StatusCreated)
 }
 
-func (s *Server) handleServiceDetail(w http.ResponseWriter, r *http.Request, serviceID int64) {
+func (s *Server) writeServiceDetail(w http.ResponseWriter, r *http.Request, serviceID int64, status int) {
 	principal, ok := r.Context().Value(adminContextKey).(adminPrincipal)
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "missing admin context")
 		return
 	}
-	if err := s.ensureServiceVisible(r.Context(), serviceID, principal.Context.Admin); err != nil {
+	detail, err := s.serviceDetail(r.Context(), serviceID, principal.Context.Admin, requireHostsPermission(r) == nil)
+	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	s.writeServiceDetail(w, r, serviceID, http.StatusOK)
+	if !principal.Context.Admin.Role.IsGlobal() {
+		own := detail.Admins[:0:0]
+		ownIDs := []int64{}
+		for _, item := range detail.Admins {
+			if item.ID == principal.Context.Admin.ID {
+				own = append(own, item)
+				ownIDs = append(ownIDs, item.ID)
+			}
+		}
+		detail.Admins = own
+		detail.AdminIDs = ownIDs
+	}
+	writeJSON(w, status, detail)
 }
 
 func (s *Server) handleServiceUpdate(w http.ResponseWriter, r *http.Request, serviceID int64) {
@@ -312,10 +336,10 @@ func (s *Server) handleServiceUpdate(w http.ResponseWriter, r *http.Request, ser
 	}
 
 	err = s.withTx(r.Context(), func(tx *sql.Tx) error {
-		if err := ensureServiceExistsTx(r.Context(), tx, serviceID); err != nil {
+		if err := s.lockServiceTx(r.Context(), tx, serviceID); err != nil {
 			return err
 		}
-		if err := validateServiceWriteTx(r.Context(), tx, payload, false); err != nil {
+		if err := s.validateServiceWriteTx(r.Context(), tx, payload, false); err != nil {
 			return err
 		}
 		assignments := []string{}
@@ -339,7 +363,7 @@ func (s *Server) handleServiceUpdate(w http.ResponseWriter, r *http.Request, ser
 			assignments = append(assignments, "usage_coefficient = ?")
 			args = append(args, roundServiceUsageCoefficient(*payload.UsageCoefficient))
 		}
-		if len(assignments) > 0 {
+		if len(assignments) > 0 || payload.CompositeHosts != nil {
 			assignments = append(assignments, "updated_at = ?")
 			args = append(args, dbTimestamp(time.Now().UTC()))
 			args = append(args, serviceID)
@@ -363,6 +387,15 @@ func (s *Server) handleServiceUpdate(w http.ResponseWriter, r *http.Request, ser
 				if err := enqueueAffectedServicesUsersTx(r.Context(), tx, map[int64]bool{serviceID: true}); err != nil {
 					return err
 				}
+			}
+		}
+		if payload.CompositeHosts != nil {
+			if err := replaceServiceCompositesTx(r.Context(), tx, serviceID, payload.CompositeHosts); err != nil {
+				return err
+			}
+		} else if _, changed := fields["hosts"]; changed {
+			if err := userapp.ValidateCompositeHostsTx(r.Context(), tx, []int64{serviceID}); err != nil {
+				return err
 			}
 		}
 		if _, ok := fields["admin_ids"]; ok {
@@ -395,7 +428,7 @@ func (s *Server) handleServiceDelete(w http.ResponseWriter, r *http.Request, ser
 	}
 
 	err := s.withTx(r.Context(), func(tx *sql.Tx) error {
-		if err := ensureServiceExistsTx(r.Context(), tx, serviceID); err != nil {
+		if err := s.lockServiceTx(r.Context(), tx, serviceID); err != nil {
 			return err
 		}
 		var adminLinks int64
@@ -445,6 +478,9 @@ func (s *Server) handleServiceDelete(w http.ResponseWriter, r *http.Request, ser
 		if _, err := tx.ExecContext(r.Context(), `DELETE FROM service_admins WHERE service_id = ?`, serviceID); err != nil {
 			return err
 		}
+		if err := compositehost.ReplaceTx(r.Context(), tx, serviceID, []compositehost.Group{}, nil); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(r.Context(), `DELETE FROM service_hosts WHERE service_id = ?`, serviceID); err != nil {
 			return err
 		}
@@ -462,6 +498,9 @@ func (s *Server) handleServiceDelete(w http.ResponseWriter, r *http.Request, ser
 	if err != nil {
 		writeServiceError(w, err)
 		return
+	}
+	if _, derr := s.configRepo.DeleteServiceAutoInbound(r.Context(), serviceID); derr != nil && !errors.Is(derr, xrayconfig.ErrAutoInboundNotFound) {
+		log.Printf("service %d deleted but its auto inbound was kept: %v", serviceID, derr)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -628,11 +667,8 @@ func (s *Server) handleServiceAdminLimitUpdate(w http.ResponseWriter, r *http.Re
 }
 
 func (s *Server) handleServiceUsageTimeseries(w http.ResponseWriter, r *http.Request, serviceID int64) {
-	if err := requireServiceSudo(r); err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	if err := s.ensureServiceVisible(r.Context(), serviceID, adminapp.Admin{Role: adminapp.RoleFullAccess}); err != nil {
+	ownerAdminID, err := s.serviceUsageAccess(r, serviceID)
+	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
@@ -642,12 +678,23 @@ func (s *Server) handleServiceUsageTimeseries(w http.ResponseWriter, r *http.Req
 		return
 	}
 	granularity := normalizeServiceGranularity(r.URL.Query().Get("granularity"))
-	rows, err := s.usageService.ServiceUsageTimeseries(r.Context(), usage.UsageRequest{
-		ServiceID:   serviceID,
-		Start:       start,
-		End:         end,
-		Granularity: granularity,
-	})
+	var rows []usage.TimeseriesRow
+	if ownerAdminID > 0 {
+		rows, err = s.usageService.ServiceAdminUsageTimeseries(r.Context(), usage.UsageRequest{
+			ServiceID:   serviceID,
+			AdminID:     ownerAdminID,
+			Start:       start,
+			End:         end,
+			Granularity: granularity,
+		})
+	} else {
+		rows, err = s.usageService.ServiceUsageTimeseries(r.Context(), usage.UsageRequest{
+			ServiceID:   serviceID,
+			Start:       start,
+			End:         end,
+			Granularity: granularity,
+		})
+	}
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
@@ -700,11 +747,8 @@ func (s *Server) handleServiceUsersList(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *Server) handleServiceUsageAdmins(w http.ResponseWriter, r *http.Request, serviceID int64) {
-	if err := requireServiceSudo(r); err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	if err := s.ensureServiceVisible(r.Context(), serviceID, adminapp.Admin{Role: adminapp.RoleFullAccess}); err != nil {
+	ownerAdminID, err := s.serviceUsageAccess(r, serviceID)
+	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
@@ -722,6 +766,15 @@ func (s *Server) handleServiceUsageAdmins(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
+	if ownerAdminID > 0 {
+		filtered := rows[:0:0]
+		for _, row := range rows {
+			if row.AdminID != nil && *row.AdminID == ownerAdminID {
+				filtered = append(filtered, row)
+			}
+		}
+		rows = filtered
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"service_id": serviceID,
 		"start":      start,
@@ -731,15 +784,15 @@ func (s *Server) handleServiceUsageAdmins(w http.ResponseWriter, r *http.Request
 }
 
 func (s *Server) handleServiceAdminUsageTimeseries(w http.ResponseWriter, r *http.Request, serviceID int64) {
-	if err := requireServiceSudo(r); err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	if err := s.ensureServiceVisible(r.Context(), serviceID, adminapp.Admin{Role: adminapp.RoleFullAccess}); err != nil {
+	ownerAdminID, err := s.serviceUsageAccess(r, serviceID)
+	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
 	adminIDRaw := strings.TrimSpace(r.URL.Query().Get("admin_id"))
+	if ownerAdminID > 0 {
+		adminIDRaw = strconv.FormatInt(ownerAdminID, 10)
+	}
 	if adminIDRaw == "" {
 		writeError(w, http.StatusBadRequest, "admin_id is required. Use 'null' for unassigned admins.")
 		return
@@ -796,12 +849,36 @@ func (s *Server) handleServiceAdminUsageTimeseries(w http.ResponseWriter, r *htt
 	})
 }
 
+func (s *Server) serviceUsageAccess(r *http.Request, serviceID int64) (int64, error) {
+	principal, ok := r.Context().Value(adminContextKey).(adminPrincipal)
+	if !ok {
+		return 0, statusError{status: http.StatusUnauthorized, detail: "missing admin context"}
+	}
+	admin := principal.Context.Admin
+	if admin.Role.IsGlobal() {
+		if err := requireServiceSudo(r); err != nil {
+			return 0, err
+		}
+		return 0, s.ensureServiceVisible(r.Context(), serviceID, adminapp.Admin{Role: adminapp.RoleFullAccess})
+	}
+	if !admin.Permissions.Sections.Usage {
+		return 0, statusError{status: http.StatusForbidden, detail: "You're not allowed"}
+	}
+	if err := s.ensureServiceVisible(r.Context(), serviceID, admin); err != nil {
+		return 0, err
+	}
+	return admin.ID, nil
+}
+
 func requireServiceSudo(r *http.Request) error {
 	principal, ok := r.Context().Value(adminContextKey).(adminPrincipal)
 	if !ok {
 		return statusError{status: http.StatusUnauthorized, detail: "missing admin context"}
 	}
 	if err := principal.Context.RequireSudo(); err != nil {
+		return statusError{status: http.StatusForbidden, detail: "You're not allowed"}
+	}
+	if principal.Context.Admin.Role == adminapp.RoleSudo && !principal.Context.Admin.Permissions.Sections.Services {
 		return statusError{status: http.StatusForbidden, detail: "You're not allowed"}
 	}
 	return nil
@@ -814,7 +891,7 @@ func decodeServiceWritePayload(w http.ResponseWriter, r *http.Request, create bo
 	}
 	fields := map[string]json.RawMessage{}
 	if len(strings.TrimSpace(string(raw))) > 0 {
-		if err := json.Unmarshal(raw, &fields); err != nil {
+		if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
 			return serviceWritePayload{}, nil, statusError{status: http.StatusBadRequest, detail: "invalid request body"}
 		}
 	}
@@ -826,6 +903,13 @@ func decodeServiceWritePayload(w http.ResponseWriter, r *http.Request, create bo
 	}
 	if _, present := fields["flow"]; present {
 		return serviceWritePayload{}, nil, statusError{status: http.StatusBadRequest, detail: "Flow is configured on VLESS inbounds, not services"}
+	}
+	if data, present := fields["composite_hosts"]; present {
+		decoder := json.NewDecoder(bytes.NewReader(data))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&payload.CompositeHosts); err != nil || payload.CompositeHosts == nil {
+			return serviceWritePayload{}, nil, statusError{status: http.StatusBadRequest, detail: "composite_hosts must be an array of valid groups"}
+		}
 	}
 	if create {
 		fields["name"] = nil
@@ -929,7 +1013,7 @@ func roundServiceUsageCoefficient(value float64) float64 {
 	return math.Round(value*100) / 100
 }
 
-func validateServiceWriteTx(ctx context.Context, tx *sql.Tx, payload serviceWritePayload, create bool) error {
+func (s *Server) validateServiceWriteTx(ctx context.Context, tx *sql.Tx, payload serviceWritePayload, create bool) error {
 	if payload.UsageCoefficient != nil {
 		if err := validateServiceUsageCoefficient(*payload.UsageCoefficient); err != nil {
 			return err
@@ -937,6 +1021,11 @@ func validateServiceWriteTx(ctx context.Context, tx *sql.Tx, payload serviceWrit
 	}
 	if create && strings.TrimSpace(payload.Name) == "" {
 		return statusError{status: http.StatusBadRequest, detail: "Service name is required"}
+	}
+	if create {
+		if err := xrayconfig.LockConfigReadTx(ctx, tx, s.dialect); err != nil {
+			return err
+		}
 	}
 	if create || payload.Hosts != nil {
 		if len(payload.Hosts) == 0 {
@@ -1019,21 +1108,46 @@ ORDER BY s.created_at DESC, s.id DESC`
 	return services, total, rows.Err()
 }
 
-func (s *Server) serviceDetail(ctx context.Context, serviceID int64) (serviceDetailResponse, error) {
-	base, err := s.serviceBase(ctx, serviceID)
+func (s *Server) serviceDetail(ctx context.Context, serviceID int64, viewer adminapp.Admin, includeComposites bool) (serviceDetailResponse, error) {
+	// A service update can change admin access, hosts and groups in one commit.
+	// The visibility check and every field of the response must agree.
+	tx, err := xrayconfig.BeginConfigRead(ctx, s.db, s.dialect)
 	if err != nil {
 		return serviceDetailResponse{}, err
 	}
-	hosts, hostIDs, err := s.serviceHosts(ctx, serviceID)
+	defer tx.Rollback()
+	if !viewer.Role.IsGlobal() {
+		if err := ensureServiceAssignment(ctx, tx, serviceID, viewer.ID); err != nil {
+			return serviceDetailResponse{}, err
+		}
+	}
+	return serviceDetailTx(ctx, tx, serviceID, includeComposites)
+}
+
+func serviceDetailTx(ctx context.Context, tx *sql.Tx, serviceID int64, includeComposites bool) (serviceDetailResponse, error) {
+	base, err := serviceBaseTx(ctx, tx, serviceID)
 	if err != nil {
 		return serviceDetailResponse{}, err
 	}
-	admins, adminIDs, err := s.serviceAdmins(ctx, serviceID)
+	hosts, hostIDs, err := serviceHostsTx(ctx, tx, serviceID)
 	if err != nil {
 		return serviceDetailResponse{}, err
+	}
+	admins, adminIDs, err := serviceAdminsTx(ctx, tx, serviceID)
+	if err != nil {
+		return serviceDetailResponse{}, err
+	}
+	var composites *[]compositehost.Group
+	if includeComposites {
+		groups, err := compositehost.List(ctx, tx, serviceID)
+		if err != nil {
+			return serviceDetailResponse{}, err
+		}
+		composites = &groups
 	}
 	return serviceDetailResponse{
 		serviceBaseResponse: base,
+		CompositeHosts:      composites,
 		Admins:              admins,
 		Hosts:               hosts,
 		AdminIDs:            adminIDs,
@@ -1041,8 +1155,8 @@ func (s *Server) serviceDetail(ctx context.Context, serviceID int64) (serviceDet
 	}, nil
 }
 
-func (s *Server) serviceBase(ctx context.Context, serviceID int64) (serviceBaseResponse, error) {
-	row := s.db.QueryRowContext(ctx, `SELECT
+func serviceBaseTx(ctx context.Context, tx *sql.Tx, serviceID int64) (serviceBaseResponse, error) {
+	row := tx.QueryRowContext(ctx, `SELECT
 	s.id,
 	s.name,
 	s.description,
@@ -1066,8 +1180,8 @@ GROUP BY s.id, s.name, s.description, s.used_traffic, s.lifetime_used_traffic, s
 	return item, err
 }
 
-func (s *Server) serviceHosts(ctx context.Context, serviceID int64) ([]serviceHostResponse, []int64, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT h.id, COALESCE(h.remark, ''), COALESCE(h.inbound_tag, ''), COALESCE(h.address, ''), h.port, COALESCE(sh.sort, 0), COALESCE(h.is_disabled, 0)
+func serviceHostsTx(ctx context.Context, tx *sql.Tx, serviceID int64) ([]serviceHostResponse, []int64, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT h.id, COALESCE(h.remark, ''), COALESCE(h.inbound_tag, ''), COALESCE(h.address, ''), h.port, COALESCE(sh.sort, 0), COALESCE(h.is_disabled, 0)
 FROM service_hosts sh
 JOIN hosts h ON h.id = sh.host_id
 WHERE sh.service_id = ?
@@ -1096,8 +1210,8 @@ ORDER BY COALESCE(sh.sort, 0), h.id`, serviceID)
 	return hosts, hostIDs, rows.Err()
 }
 
-func (s *Server) serviceAdmins(ctx context.Context, serviceID int64) ([]serviceAdminResponse, []int64, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT
+func serviceAdminsTx(ctx context.Context, tx *sql.Tx, serviceID int64) ([]serviceAdminResponse, []int64, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT
 	a.id,
 	a.username,
 	COALESCE(l.used_traffic, 0),
@@ -1211,21 +1325,20 @@ func scanServiceAdmin(scanner serviceBaseScanner) (serviceAdminResponse, error) 
 	return item, nil
 }
 
-func (s *Server) writeServiceDetail(w http.ResponseWriter, r *http.Request, serviceID int64, status int) {
-	detail, err := s.serviceDetail(r.Context(), serviceID)
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	writeJSON(w, status, detail)
-}
-
 func (s *Server) ensureServiceVisible(ctx context.Context, serviceID int64, dbadmin adminapp.Admin) error {
 	if dbadmin.Role.IsGlobal() {
 		return ensureServiceExistsDB(ctx, s.db, serviceID)
 	}
+	return ensureServiceAssignment(ctx, s.db, serviceID, dbadmin.ID)
+}
+
+type serviceRowQueryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func ensureServiceAssignment(ctx context.Context, db serviceRowQueryer, serviceID, adminID int64) error {
 	var exists int64
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM service_admins WHERE admin_id = ? AND service_id = ?`, dbadmin.ID, serviceID).Scan(&exists)
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM service_admins WHERE admin_id = ? AND service_id = ?`, adminID, serviceID).Scan(&exists)
 	if err != nil {
 		return err
 	}
@@ -1244,6 +1357,20 @@ func ensureServiceExistsDB(ctx context.Context, db *sql.DB, serviceID int64) err
 	return err
 }
 
+// Lock before the first consistent read. InnoDB's default repeatable read
+// would otherwise keep the old host and group IDs even after a concurrent
+// replacement commits. This also covers updates that only change hosts.
+func (s *Server) lockServiceTx(ctx context.Context, tx *sql.Tx, serviceID int64) error {
+	if s.dialect != "mysql" && s.dialect != "mariadb" {
+		return ensureServiceExistsTx(ctx, tx, serviceID)
+	}
+	if err := xrayconfig.LockConfigReadTx(ctx, tx, s.dialect); err != nil {
+		return err
+	}
+	var id int64
+	return tx.QueryRowContext(ctx, `SELECT id FROM services WHERE id = ? FOR UPDATE`, serviceID).Scan(&id)
+}
+
 func ensureServiceExistsTx(ctx context.Context, tx *sql.Tx, serviceID int64) error {
 	var id int64
 	err := tx.QueryRowContext(ctx, `SELECT id FROM services WHERE id = ? LIMIT 1`, serviceID).Scan(&id)
@@ -1258,6 +1385,14 @@ func ensureAdminServiceLinkExistsTx(ctx context.Context, tx *sql.Tx, adminID int
 	err := tx.QueryRowContext(ctx, `SELECT admin_id FROM service_admins WHERE admin_id = ? AND service_id = ? LIMIT 1`, adminID, serviceID).Scan(&id)
 	if err == sql.ErrNoRows {
 		return statusError{status: http.StatusNotFound, detail: "Admin service link not found"}
+	}
+	return err
+}
+
+func replaceServiceCompositesTx(ctx context.Context, tx *sql.Tx, serviceID int64, groups []compositehost.Group) error {
+	err := userapp.ReplaceCompositeHostsTx(ctx, tx, serviceID, groups)
+	if errors.Is(err, compositehost.ErrInvalid) {
+		return statusError{status: http.StatusBadRequest, detail: err.Error()}
 	}
 	return err
 }
@@ -1566,7 +1701,20 @@ func (s *Server) serviceUsersListRequest(r *http.Request, principal adminPrincip
 	}, nil
 }
 
+// An invalid persisted group is a dependency conflict. Invalid groups in a
+// replacement request are reported separately as bad input.
+func writeCompositeConflict(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, compositehost.ErrInvalid) {
+		return false
+	}
+	writeError(w, http.StatusConflict, err.Error())
+	return true
+}
+
 func writeServiceError(w http.ResponseWriter, err error) {
+	if writeCompositeConflict(w, err) {
+		return
+	}
 	var tagged statusError
 	if errors.As(err, &tagged) {
 		writeError(w, tagged.status, tagged.detail)

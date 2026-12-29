@@ -1,66 +1,46 @@
+import { TagChips } from "components/labels/TagChips";
+import { TagFilterButton } from "components/labels/TagFilterButton";
 import {
-	Accordion,
-	AccordionButton,
-	AccordionIcon,
-	AccordionItem,
-	AccordionPanel,
-	Badge,
-	Box,
-	Button,
-	Card,
-	Checkbox,
-	chakra,
-	Flex,
-	FormControl,
-	FormErrorMessage,
-	FormHelperText,
-	FormLabel,
-	HStack,
-	Input,
-	InputGroup,
-	InputRightElement,
-	MenuItem,
-	Modal,
-	ModalCloseButton,
-	ModalOverlay,
-	Popover,
-	PopoverArrow,
-	PopoverBody,
-	PopoverCloseButton,
-	PopoverContent,
-	PopoverTrigger,
-	Portal,
-	SimpleGrid,
-	Spinner,
-	Stack,
-	Switch,
-	Tab,
-	TabList,
-	TabPanel,
-	TabPanels,
-	Tabs,
-	Tag,
-	Text,
-	Tooltip,
-	useToast,
-	VStack,
-} from "@chakra-ui/react";
-import {
-	ArrowPathIcon,
-	CheckCircleIcon,
-	InformationCircleIcon,
-	PencilIcon,
-	PlusIcon,
-	TrashIcon,
-	XCircleIcon,
-} from "@heroicons/react/24/outline";
-import {
-	proxyALPN,
-	proxyFingerprint,
-	proxyHostSecurity,
-} from "constants/Proxies";
+	EMPTY_LABEL_FILTER,
+	type LabelFilterValue,
+	matchesTagFilter,
+} from "components/labels/LabelFilter";
+import { useInvalidateLabels, useTags } from "service/labels";
+import { TagsSelect } from "components/labels/TagsSelect";
+import { Field, FieldLabel } from "components/ui/field";
+import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
+import { Badge } from "components/ui/badge";
+import { Input } from "components/ui/input";
+import { NativeSelect } from "components/ui/native-select";
+import { Button } from "components/ui/button";
+import { Spinner } from "components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "components/ui/tooltip";
+import { Checkbox } from "components/ui/checkbox";
+import { toast } from "components/ui/sonner";
+import { withClass } from "lib/withClass";
+import type { SortingState } from "@tanstack/react-table";
+import { buildSortOptions, DataTableSortMenu } from "components/ui/DataTableSortMenu";
+
+import { FieldHint } from "components/ui/field-hint";
+import { FormField } from "components/ui/form-field";
+import { OverviewBand } from "components/ui/overview-band";
+import { SegmentedControl } from "components/ui/segmented-control";
+import { tlsAlpnOptions } from "utils/inbounds";
+import { Input as UiInput } from "components/ui/input";
+import { Badge as UiBadge } from "components/ui/badge";
+import { Switch as UiSwitch } from "components/ui/switch";
+import { buttonVariants } from "components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "components/ui/collapsible";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "components/ui/dialog";
+import { hostEntityPage } from "components/entityPage/EntityOverviews";
+import type { EntityPageInfo } from "components/entityPage/EntityPageParts";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "components/ui/tabs";
+import { ChevronDown, Network, RefreshCw, CircleCheck, Info, Pencil, Plus, Trash2, CircleX } from "lucide-react";
+
+import { cn } from "lib/cn";
+import { proxyFingerprint, proxyHostSecurity, shadowsocksMethods } from "constants/Proxies";
 import { fetchInbounds, useDashboard } from "contexts/DashboardContext";
-import { type HostsSchema, useHosts } from "contexts/HostsContext";
+import { useHosts } from "contexts/HostsContext";
 import { type NodeType, useNodesQuery } from "contexts/NodesContext";
 import {
 	type FC,
@@ -77,17 +57,47 @@ import {
 import { useTranslation } from "react-i18next";
 import { EntityNotePanel } from "components/EntityNotePanel";
 import { fetch as apiFetch } from "service/http";
+import { type HostDefaults, useEffectiveDefaults } from "service/defaults";
+import { finalMaskValidationError, sanitizeFinalMask } from "utils/finalmask";
 import {
-	cloneFinalMask,
-	type FinalMaskObject,
-	finalMaskValidationError,
-	getFinalMaskCapabilities,
-	hostFinalMaskValue,
-	isFinalMaskObject,
-	sanitizeFinalMask,
-} from "utils/finalmask";
-import { getHostFormFields } from "utils/hostFormFields";
-import { hostClientSettingsError, parseHostClientSettings } from "utils/hostClientSettings";
+	type HostData,
+	type HostState,
+	type InboundOption,
+	EMPTY_HOST_DATA,
+	inheritedHostValue,
+	finalMaskCapabilitiesForHost,
+	fitHostToInbound,
+	createUid,
+	rotationOptionsToText,
+	rotationTextToOptions,
+	rotationValue,
+	hasMultipleRotationValues,
+	cloneHostData,
+	isHostDirty,
+	formatHostForApi,
+	sortHosts,
+	mapHostsToState,
+	buildInboundPayload,
+	parseHostEditorJSON,
+	switchHostInbound,
+	enableVisionMux,
+	legacyOverrideFields,
+	hostSecurityForSave,
+	withoutHostTLS,
+} from "utils/hostEditorData";
+import { effectiveHostSecurity, getHostFormFields, hostSecurityChoice, normalizeHostNetwork, supportsHostDNS, supportsHostPort } from "utils/hostFormFields";
+import { hostEncryptionValid, normalizeHostEncryption } from "utils/hostEncryption";
+import {
+	hostClientSettingsError,
+	hostClientValidationError,
+	isVision,
+	parseHostClientSettings,
+	readMuxOption,
+	settingsObject,
+	setClientOption,
+	readClientOption,
+} from "utils/hostClientSettings";
+
 import { HostClientSettingsEditor } from "./HostClientSettingsEditor";
 import {
 	DEFAULT_SEARCH_MATCH_OPTIONS,
@@ -95,6 +105,7 @@ import {
 } from "utils/searchMatch";
 import { generateErrorMessage } from "utils/toastHandler";
 import { AppleEmojiText } from "./common/AppleEmojiText";
+import { EmojiShortcodeInput } from "./common/EmojiShortcodeInput";
 import { DeleteIcon } from "./common/DeleteIcon";
 import {
 	MultiValueAutocomplete,
@@ -103,21 +114,13 @@ import {
 import { NumericInput } from "./common/NumericInput";
 import { SearchableTagSelect } from "./common/SearchableTagSelect";
 import { SearchInput } from "./common/SearchInput";
-import { DeleteConfirmDialog } from "./dialogs/ConfirmDialog";
+import { ConfirmDialog, DeleteConfirmDialog } from "./dialogs/ConfirmDialog";
 import {
 	DataTable,
 	type DataTableColumn,
 	type DataTableRowAction,
-	ResourceListCard,
 	ResourceRefreshButton,
-	type ResourceSummaryItem,
 } from "./ui";
-import {
-	XrayModalBody,
-	XrayModalContent,
-	XrayModalFooter,
-	XrayModalHeader,
-} from "./xray/XrayDialog";
 
 const FinalMaskEditor = lazy(async () => ({
 	default: (await import("./FinalMaskEditor")).FinalMaskEditor,
@@ -125,169 +128,6 @@ const FinalMaskEditor = lazy(async () => ({
 const JsonEditor = lazy(async () => ({
 	default: (await import("./JsonEditor")).JsonEditor,
 }));
-
-type HostData = {
-	id: number | null;
-	remark: string;
-	address: string;
-	dns_primary: string;
-	dns_secondary: string;
-	address_options: string;
-	address_selection_mode: string;
-	address_ttl_seconds: number | null;
-	port: number | null;
-	path: string;
-	sni: string;
-	sni_options: string;
-	sni_selection_mode: string;
-	sni_ttl_seconds: number | null;
-	host: string;
-	host_options: string;
-	host_selection_mode: string;
-	host_ttl_seconds: number | null;
-	mux_enable: boolean;
-	allowinsecure: boolean;
-	is_disabled: boolean;
-	fragment_setting: string;
-	noise_setting: string;
-	finalmask: FinalMaskObject | null;
-	client_settings: string;
-	random_user_agent: boolean;
-	security: string;
-	alpn: string;
-	fingerprint: string;
-	verify_peer_cert_by_name: string;
-	pinned_peer_cert_sha256: string;
-	use_sni_as_host: boolean;
-};
-
-const coerceHostValue = <Key extends keyof HostData>(
-	key: Key,
-	value: unknown,
-	currentData: HostData,
-): HostData[Key] => {
-	if (
-		key === "port" ||
-		key === "address_ttl_seconds" ||
-		key === "sni_ttl_seconds" ||
-		key === "host_ttl_seconds"
-	) {
-		if (value === null || value === "") {
-			return null as HostData[Key];
-		}
-		const numeric = Number(value);
-		return Number.isFinite(numeric)
-			? (numeric as HostData[Key])
-			: (currentData[key] as HostData[Key]);
-	}
-	if (key === "id") {
-		if (value === null || value === "") {
-			return null as HostData[Key];
-		}
-		const numeric = Number(value);
-		return Number.isFinite(numeric)
-			? (numeric as HostData[Key])
-			: (currentData.id as HostData[Key]);
-	}
-	if (
-		key === "mux_enable" ||
-		key === "allowinsecure" ||
-		key === "is_disabled" ||
-		key === "random_user_agent" ||
-		key === "use_sni_as_host"
-	) {
-		return Boolean(value) as HostData[Key];
-	}
-	if (
-		key === "address_options" ||
-		key === "sni_options" ||
-		key === "host_options"
-	) {
-		if (Array.isArray(value)) {
-			return rotationOptionsToText(
-				value.filter((item): item is string => typeof item === "string"),
-			) as HostData[Key];
-		}
-		return String(value ?? "") as HostData[Key];
-	}
-	if (
-		key === "address_selection_mode" ||
-		key === "sni_selection_mode" ||
-		key === "host_selection_mode"
-	) {
-		return normalizeRotationMode(String(value ?? "")) as HostData[Key];
-	}
-	if (key === "finalmask") {
-		return (
-			isFinalMaskObject(value)
-				? cloneFinalMask(value)
-				: value === null
-					? null
-					: currentData.finalmask
-		) as HostData[Key];
-	}
-	if (key === "client_settings") {
-		return (typeof value === "string" ? value : JSON.stringify(value ?? {}, null, 2)) as HostData[Key];
-	}
-	return (value ?? "") as HostData[Key];
-};
-
-const EMPTY_HOST_DATA: HostData = {
-	id: null,
-	remark: "",
-	address: "",
-	dns_primary: "1.1.1.1",
-	dns_secondary: "8.8.8.8",
-	address_options: "",
-	address_selection_mode: "random",
-	address_ttl_seconds: null,
-	port: null,
-	path: "",
-	sni: "",
-	sni_options: "",
-	sni_selection_mode: "random",
-	sni_ttl_seconds: null,
-	host: "",
-	host_options: "",
-	host_selection_mode: "random",
-	host_ttl_seconds: null,
-	mux_enable: false,
-	allowinsecure: false,
-	is_disabled: false,
-	fragment_setting: "",
-	noise_setting: "",
-	finalmask: null,
-	client_settings: "{}",
-	random_user_agent: false,
-	security: "inbound_default",
-	alpn: "",
-	fingerprint: "",
-	verify_peer_cert_by_name: "",
-	pinned_peer_cert_sha256: "",
-	use_sni_as_host: false,
-};
-
-type HostState = {
-	uid: string;
-	inboundTag: string;
-	initialInboundTag: string;
-	data: HostData;
-	original: HostData;
-};
-
-type InboundOption = {
-	label: string;
-	value: string;
-	protocol: string;
-	network: string;
-	headerType?: string;
-	alpn?: string;
-	tls?: string;
-	flow?: string;
-	proxyNetwork?: string;
-	port?: number;
-	validationError?: string;
-};
 
 const profileHostNameError = (protocol: string | undefined, value: string) => {
 	const name = value.trim();
@@ -308,33 +148,27 @@ type CreateHostValues = HostData & {
 	inboundTag: string;
 };
 
-const emptyCreateHostValues = (inboundTag: string): CreateHostValues => ({
+const emptyCreateHostValues = (
+	inboundTag: string,
+	hostDefaults?: Partial<HostDefaults>,
+): CreateHostValues => ({
 	...EMPTY_HOST_DATA,
+	...(hostDefaults?.port ? { port: hostDefaults.port } : {}),
+	...(hostDefaults?.security ? { security: hostDefaults.security as HostData["security"] } : {}),
+	...(hostDefaults?.alpn ? { alpn: hostDefaults.alpn as HostData["alpn"] } : {}),
+	...(hostDefaults?.fingerprint ? { fingerprint: hostDefaults.fingerprint as HostData["fingerprint"] } : {}),
+	...(hostDefaults?.sni ? { sni: hostDefaults.sni } : {}),
+	...(hostDefaults?.host ? { host: hostDefaults.host } : {}),
+	...(hostDefaults?.path ? { path: hostDefaults.path } : {}),
+	...(typeof hostDefaults?.mux_enable === "boolean" ? { mux_enable: hostDefaults.mux_enable } : {}),
 	inboundTag,
 });
 
-const EditIcon = chakra(PencilIcon, {
-	baseStyle: {
-		w: 4,
-		h: 4,
-	},
-});
+const EditIcon = withClass(Pencil, "w-4 h-4");
 
-const AddIcon = chakra(PlusIcon, {
-	baseStyle: {
-		w: 4,
-		h: 4,
-	},
-});
+const AddIcon = withClass(Plus, "w-4 h-4");
 
-const InfoIcon = chakra(InformationCircleIcon, {
-	baseStyle: {
-		w: 4,
-		h: 4,
-		color: "gray.400",
-		cursor: "pointer",
-	},
-});
+const InfoIcon = withClass(Info, "w-4 h-4 text-gray-400 cursor-pointer");
 
 const DYNAMIC_TOKENS: Array<{ token: string; labelKey: string }> = [
 	{ token: "{SERVER_IP}", labelKey: "hostsDialog.currentServer" },
@@ -369,11 +203,11 @@ const RotationControls: FC<RotationControlsProps> = ({
 }) => {
 	const { t } = useTranslation();
 	return (
-		<SimpleGrid columns={{ base: 1, sm: 2 }} spacing={2} mt={2}>
-			<FormControl>
-				<FormLabel fontSize="xs" color="gray.500" mb={1}>
+		<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+			<Field>
+				<FieldLabel className="text-[0.75rem] text-gray-500 mb-1">
 					{t("hostsDialog.rotationMode")}
-				</FormLabel>
+				</FieldLabel>
 				<SearchableTagSelect
 					size="sm"
 					value={mode}
@@ -387,22 +221,14 @@ const RotationControls: FC<RotationControlsProps> = ({
 					placeholder={t("hostsDialog.rotationMode")}
 					onChange={(value) => onModeChange(String(value))}
 				/>
-			</FormControl>
-			<FormControl>
-				<FormLabel fontSize="xs" color="gray.500" mb={1}>
+			</Field>
+			<Field>
+				<FieldLabel className="text-[0.75rem] text-gray-500 mb-1">
 					{t("hostsDialog.rotationTTLSeconds")}
-				</FormLabel>
-				<NumericInput
-					size="sm"
-					value={ttl ?? ""}
-					min={1}
-					max={2592000}
-					fieldProps={{ placeholder: "120" }}
-					isDisabled={mode !== "ttl"}
-					onChange={(_, num) => onTTLChange(Number.isNaN(num) ? null : num)}
-				/>
-			</FormControl>
-		</SimpleGrid>
+				</FieldLabel>
+				<NumericInput size="sm" value={ttl ?? ""} min={1} max={2592000} fieldProps={{ className: "[placeholder:120]" }} disabled={mode !== "ttl"} onChange={(_, num) => onTTLChange(Number.isNaN(num) ? null : num)} />
+			</Field>
+		</div>
 	);
 };
 
@@ -431,120 +257,39 @@ const getNodeAddressOptions = (
 			return options;
 		}, []);
 
-const HOST_MODAL_SX = {
-	".xray-dialog-section .chakra-form-control": {
-		display: "block",
-	},
-	".xray-dialog-section .chakra-form__label": {
-		whiteSpace: "nowrap",
-		mb: 1.5,
-	},
-};
-
-const alpnAutocompleteOptions = proxyALPN
-	.map((option) => option.value)
-	.filter(Boolean);
-
-const inboundPortPlaceholder = (inbound?: InboundOption) =>
-	inbound?.port ? `Inbound default: ${inbound.port}` : "Inherited from inbound";
-
-const inheritedHostValue = (value: string, fallback?: string) =>
-	["", "none", "default", "inbound_default", "inbound-default"].includes(
-		value.trim().toLowerCase(),
-	)
-		? fallback
-		: value;
-
-const finalMaskCapabilitiesForHost = (
-	data: HostData,
-	inbound?: InboundOption,
-) =>
-	getFinalMaskCapabilities({
-		protocol: inbound?.protocol,
-		network: inbound?.network,
-		alpn: inheritedHostValue(data.alpn, inbound?.alpn),
-		security: inheritedHostValue(data.security, inbound?.tls),
-		flow: inbound?.flow,
-		proxyNetwork: inbound?.proxyNetwork,
-	});
-
-const fitHostToInbound = (
-	data: HostData,
-	inbound?: InboundOption,
-): HostData => {
-	const capabilities = finalMaskCapabilitiesForHost(data, inbound);
-	return {
-		...data,
-		finalmask: sanitizeFinalMask(data.finalmask, capabilities),
-		mux_enable: capabilities.mux && data.mux_enable,
-	};
-};
-
 const DynamicTokensPopover: FC = () => {
 	const { t } = useTranslation();
 
 	return (
-		<Popover isLazy placement="right">
-			<PopoverTrigger>
-				<Box mt="-1">
+		<Popover>
+			<PopoverTrigger asChild>
+				<div className="-mt-1">
 					<InfoIcon />
-				</Box>
+				</div>
 			</PopoverTrigger>
-			<Portal>
-				<PopoverContent maxW="xs" fontSize="xs">
-					<PopoverArrow />
-					<PopoverCloseButton />
-					<PopoverBody>
-						<Box pr={5} lineHeight="1.4">
-							<Text mb={2}>{t("hostsDialog.desc")}</Text>
+			
+				<PopoverContent
+					collisionPadding={12}
+					className="max-h-[var(--radix-popover-content-available-height)] max-w-[20rem] overflow-y-auto text-[0.75rem]"
+				>
+					
+					
+					<div className="p-3">
+						<div className="pe-5 leading-[1.4]">
+							<p className="mb-2">{t("hostsDialog.desc")}</p>
 							{DYNAMIC_TOKENS.map(({ token, labelKey }) => (
-								<Text key={token} mt={1}>
-									<Badge mr={2}>{token}</Badge>
+								<p key={token} className="mt-1">
+									<Badge className="me-2">{token}</Badge>
 									<AppleEmojiText>{t(labelKey)}</AppleEmojiText>
-								</Text>
+								</p>
 							))}
-						</Box>
-					</PopoverBody>
+						</div>
+					</div>
 				</PopoverContent>
-			</Portal>
+			
 		</Popover>
 	);
 };
-
-const createUid = () =>
-	`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-
-const normalizeString = (value: string | null | undefined) =>
-	(value ?? "").trim();
-
-const normalizeRotationMode = (value: string | null | undefined) =>
-	value === "ttl" ? "ttl" : "random";
-
-const rotationOptionsToText = (values: string[] | null | undefined) =>
-	(values ?? [])
-		.map((value) => value.trim())
-		.filter(Boolean)
-		.join("\n");
-
-const rotationTextToOptions = (value: string) =>
-	value
-		.split(/\r?\n|,/)
-		.map((item) => item.trim())
-		.filter(Boolean);
-
-const mergeRotationValue = (
-	value: string | null | undefined,
-	options: string[] | null | undefined,
-) =>
-	rotationTextToOptions([value ?? "", ...(options ?? [])].join(",")).join(", ");
-
-const hasMultipleRotationValues = (value: string) =>
-	rotationTextToOptions(value).length > 1;
-
-const normalizeBoolean = (
-	value: boolean | null | undefined,
-	fallback = false,
-) => (typeof value === "boolean" ? value : fallback);
 
 const certificatePinsValid = (value: string) =>
 	!value.trim() ||
@@ -559,7 +304,7 @@ const CertificateFingerprintField: FC<{
 	onChange: (value: string) => void;
 }> = ({ data, port, value, onChange }) => {
 	const { t } = useTranslation();
-	const toast = useToast();
+	
 	const [isGenerating, setIsGenerating] = useState(false);
 	const address = rotationTextToOptions(data.address)[0] ?? "";
 	const serverName =
@@ -579,12 +324,7 @@ const CertificateFingerprintField: FC<{
 				},
 			);
 			onChange(result.fingerprint);
-			toast({
-				title: t("hostsDialog.certificateFingerprintGenerated"),
-				status: "success",
-				isClosable: true,
-				position: "top",
-			});
+			toast.success(t("hostsDialog.certificateFingerprintGenerated"));
 		} catch (error) {
 			generateErrorMessage(error, toast);
 		} finally {
@@ -593,134 +333,25 @@ const CertificateFingerprintField: FC<{
 	};
 
 	return (
-		<FormControl isInvalid={!certificatePinsValid(value)}>
-			<FormLabel>{t("hostsDialog.pinnedPeerCertSha256")}</FormLabel>
-			<HStack align="stretch" spacing={2}>
-				<Input
-					minW={0}
-					dir="ltr"
-					value={value}
-					placeholder={t("hostsDialog.pinnedPeerCertSha256Hint")}
-					onChange={(event) => onChange(event.target.value)}
-				/>
-				<Button
-					flexShrink={0}
-					size="sm"
-					alignSelf="center"
-					variant="outline"
-					leftIcon={<ArrowPathIcon width={14} />}
-					isDisabled={!address}
-					isLoading={isGenerating}
-					onClick={generate}
-				>
+		<Field data-invalid={!certificatePinsValid(value)}>
+			<FieldLabel>{t("hostsDialog.pinnedPeerCertSha256")}</FieldLabel>
+			<div className="flex flex-row items-stretch gap-2">
+				<Input dir="ltr" value={value} onChange={(event) => onChange(event.target.value)} className="min-w-0!" />
+				<Button disabled={!address} onClick={generate} variant="outline" size="sm" loading={isGenerating} className="shrink-0 self-center">{<RefreshCw className="w-[14px]" />}
 					{t("hostsDialog.generateCertificateFingerprint")}
 				</Button>
-			</HStack>
-		</FormControl>
+			</div>
+		</Field>
 	);
 };
 
-const normalizeHostData = (host: HostsSchema[string][number]): HostData => ({
-	id: host.id ?? null,
-	remark: host.remark ?? "",
-	address: mergeRotationValue(host.address, host.address_options),
-	dns_primary: normalizeString(host.dns_primary) || "1.1.1.1",
-	dns_secondary: normalizeString(host.dns_secondary) || "8.8.8.8",
-	address_options: "",
-	address_selection_mode: normalizeRotationMode(host.address_selection_mode),
-	address_ttl_seconds: host.address_ttl_seconds ?? null,
-	port: host.port ?? null,
-	path: normalizeString(host.path),
-	sni: mergeRotationValue(host.sni, host.sni_options),
-	sni_options: "",
-	sni_selection_mode: normalizeRotationMode(host.sni_selection_mode),
-	sni_ttl_seconds: host.sni_ttl_seconds ?? null,
-	host: mergeRotationValue(host.host, host.host_options),
-	host_options: "",
-	host_selection_mode: normalizeRotationMode(host.host_selection_mode),
-	host_ttl_seconds: host.host_ttl_seconds ?? null,
-	mux_enable: normalizeBoolean(host.mux_enable),
-	allowinsecure: normalizeBoolean(host.allowinsecure),
-	is_disabled: normalizeBoolean(host.is_disabled, false),
-	fragment_setting: "",
-	noise_setting: "",
-	finalmask: hostFinalMaskValue(
-		host.finalmask,
-		normalizeString(host.fragment_setting),
-		normalizeString(host.noise_setting),
-	),
-	client_settings: JSON.stringify(host.client_settings ?? {}, null, 2),
-	random_user_agent: normalizeBoolean(host.random_user_agent),
-	security: host.security ?? "inbound_default",
-	alpn: host.alpn ?? "",
-	fingerprint: host.fingerprint ?? "",
-	verify_peer_cert_by_name: host.verify_peer_cert_by_name ?? "",
-	pinned_peer_cert_sha256: host.pinned_peer_cert_sha256 ?? "",
-	use_sni_as_host: normalizeBoolean(host.use_sni_as_host),
-});
-
-const cloneHostData = (data: HostData): HostData => ({
-	id: data.id ?? null,
-	remark: data.remark,
-	address: data.address,
-	dns_primary: data.dns_primary,
-	dns_secondary: data.dns_secondary,
-	address_options: data.address_options,
-	address_selection_mode: data.address_selection_mode,
-	address_ttl_seconds: data.address_ttl_seconds ?? null,
-	port: data.port ?? null,
-	path: data.path,
-	sni: data.sni,
-	sni_options: data.sni_options,
-	sni_selection_mode: data.sni_selection_mode,
-	sni_ttl_seconds: data.sni_ttl_seconds ?? null,
-	host: data.host,
-	host_options: data.host_options,
-	host_selection_mode: data.host_selection_mode,
-	host_ttl_seconds: data.host_ttl_seconds ?? null,
-	mux_enable: data.mux_enable,
-	allowinsecure: data.allowinsecure,
-	is_disabled: data.is_disabled,
-	fragment_setting: data.fragment_setting,
-	noise_setting: data.noise_setting,
-	finalmask: cloneFinalMask(data.finalmask),
-	client_settings: data.client_settings,
-	random_user_agent: data.random_user_agent,
-	security: data.security,
-	alpn: data.alpn,
-	fingerprint: data.fingerprint,
-	verify_peer_cert_by_name: data.verify_peer_cert_by_name,
-	pinned_peer_cert_sha256: data.pinned_peer_cert_sha256,
-	use_sni_as_host: data.use_sni_as_host,
-});
-
-const serializeHostData = (data: HostData) => ({
-	...data,
-	client_settings: hostClientSettingsError(data.client_settings) ? data.client_settings : parseHostClientSettings(data.client_settings),
-	id: data.id ?? null,
-	port: data.port ?? null,
-	path: normalizeString(data.path),
-	sni: normalizeString(data.sni),
-	host: normalizeString(data.host),
-	address_options: rotationTextToOptions(data.address_options),
-	address_selection_mode: normalizeRotationMode(data.address_selection_mode),
-	address_ttl_seconds: data.address_ttl_seconds ?? null,
-	sni_options: rotationTextToOptions(data.sni_options),
-	sni_selection_mode: normalizeRotationMode(data.sni_selection_mode),
-	sni_ttl_seconds: data.sni_ttl_seconds ?? null,
-	host_options: rotationTextToOptions(data.host_options),
-	host_selection_mode: normalizeRotationMode(data.host_selection_mode),
-	host_ttl_seconds: data.host_ttl_seconds ?? null,
-	fragment_setting: "",
-	noise_setting: "",
-	finalmask: data.finalmask,
-});
-
 const validateHostState = (
 	inboundTag: string,
-	data: HostData | CreateHostValues,
+	draft: HostData | CreateHostValues,
 	inbound?: InboundOption,
+	original?: HostData,
 ): string[] => {
+	const data = hostSecurityForSave(draft, inbound, original);
 	const errors: string[] = [];
 	if (!inboundTag.trim()) {
 		errors.push("Inbound is required.");
@@ -732,10 +363,7 @@ const validateHostState = (
 	if (profileNameError) {
 		errors.push(profileNameError);
 	}
-	if (
-		!data.address.trim() &&
-		rotationTextToOptions(data.address_options).length === 0
-	) {
+	if (!data.address.trim() && rotationTextToOptions(data.address_options).length === 0) {
 		errors.push("Address is required.");
 	}
 	if (data.port !== null) {
@@ -745,15 +373,26 @@ const validateHostState = (
 		}
 	}
 	const path = data.path.trim();
-	if (path && !path.startsWith("/")) {
+	const fields = getHostFormFields(inbound?.network, inbound?.tls, inbound?.headerType, inbound?.protocol);
+	if (fields.showsRequestPath && path && !path.startsWith("/")) {
 		errors.push("Path must start with /.");
 	}
 	if (!certificatePinsValid(data.pinned_peer_cert_sha256)) {
-		errors.push(
-			"Certificate pins must be comma-separated SHA-256 fingerprints.",
-		);
+		errors.push("Certificate pins must be comma-separated SHA-256 fingerprints.");
 	}
-	const clientSettingsError = hostClientSettingsError(data.client_settings);
+	const alpn = data.alpn.split(",").map((token) => token.trim());
+	if (alpn.includes("fromMitm") && alpn.length > 1) errors.push("hostsPage.error.alpn");
+	if (
+		inbound?.tls === "reality" &&
+		inbound.sni?.length &&
+		rotationTextToOptions(rotationValue(data, "sni")).some((name) => !inbound.sni?.includes(name))
+	) {
+		errors.push("hostsPage.error.realitySNI");
+	}
+	if (inbound?.protocol === "vmess" && !hostEncryptionValid(data.host_encryption)) {
+		errors.push("Encryption must be a single value without spaces, &, # or ?.");
+	}
+	const clientSettingsError = hostClientValidationError(data.client_settings, inbound, data.mux_enable);
 	if (clientSettingsError) errors.push(clientSettingsError);
 	for (const [label, mode, ttl] of [
 		["Address", data.address_selection_mode, data.address_ttl_seconds],
@@ -771,151 +410,18 @@ const validateHostState = (
 		["Primary DNS", data.dns_primary],
 		["Secondary DNS", data.dns_secondary],
 	] as const) {
-		if (!value.trim()) {
+		if (supportsHostDNS(inbound?.protocol) && !value.trim()) {
 			errors.push(`${label} is required.`);
 		}
 	}
 	const finalMaskError = finalMaskValidationError(
 		fitHostToInbound(data, inbound).finalmask,
+		finalMaskCapabilitiesForHost(data, inbound),
 	);
 	if (finalMaskError) {
 		errors.push(finalMaskError);
 	}
 	return errors;
-};
-
-const isHostDirty = (host: HostState) => {
-	const current = serializeHostData(host.data);
-	const original = serializeHostData(host.original);
-	if (host.inboundTag !== host.initialInboundTag) {
-		return true;
-	}
-	return JSON.stringify(current) !== JSON.stringify(original);
-};
-
-const formatHostForApi = (
-	rawData: HostData,
-	inbound?: InboundOption,
-	fitToInbound = true,
-): HostsSchema[string][number] => {
-	const data = fitToInbound ? fitHostToInbound(rawData, inbound) : rawData;
-	return {
-		id: data.id ?? null,
-		remark: data.remark.trim(),
-		address: rotationTextToOptions(data.address).join(", "),
-		dns_primary: data.dns_primary.trim(),
-		dns_secondary: data.dns_secondary.trim(),
-		address_options: [],
-		address_selection_mode: normalizeRotationMode(data.address_selection_mode),
-		address_ttl_seconds: data.address_ttl_seconds ?? null,
-		port: data.port,
-		path: data.path.trim() ? data.path.trim() : null,
-		sni: rotationTextToOptions(data.sni).join(", ") || null,
-		sni_options: [],
-		sni_selection_mode: normalizeRotationMode(data.sni_selection_mode),
-		sni_ttl_seconds: data.sni_ttl_seconds ?? null,
-		host: rotationTextToOptions(data.host).join(", ") || null,
-		host_options: [],
-		host_selection_mode: normalizeRotationMode(data.host_selection_mode),
-		host_ttl_seconds: data.host_ttl_seconds ?? null,
-		mux_enable: data.mux_enable,
-		allowinsecure: data.allowinsecure,
-		is_disabled: data.is_disabled,
-		fragment_setting: null,
-		noise_setting: null,
-		finalmask: cloneFinalMask(data.finalmask),
-		client_settings: parseHostClientSettings(data.client_settings),
-		random_user_agent: data.random_user_agent,
-		security: data.security || "inbound_default",
-		alpn: data.alpn || "",
-		fingerprint: data.fingerprint || "",
-		verify_peer_cert_by_name: data.verify_peer_cert_by_name.trim(),
-		pinned_peer_cert_sha256: data.pinned_peer_cert_sha256.trim(),
-		use_sni_as_host: data.use_sni_as_host,
-	};
-};
-
-const sortHosts = (hosts: HostState[]) =>
-	[...hosts].sort((a, b) => {
-		const inboundDiff = a.inboundTag.localeCompare(b.inboundTag);
-		if (inboundDiff !== 0) return inboundDiff;
-		const leftID = a.data.id ?? Number.MAX_SAFE_INTEGER;
-		const rightID = b.data.id ?? Number.MAX_SAFE_INTEGER;
-		if (leftID !== rightID) return leftID - rightID;
-		return a.data.remark.localeCompare(b.data.remark);
-	});
-
-const mapHostsToState = (hosts: HostsSchema): HostState[] => {
-	const result: HostState[] = [];
-	if (!hosts || typeof hosts !== "object") {
-		return result;
-	}
-	Object.entries(hosts).forEach(([tag, hostList]) => {
-		if (!Array.isArray(hostList)) {
-			console.warn(`Host list for tag ${tag} is not an array:`, hostList);
-			return;
-		}
-		hostList.forEach((host, index) => {
-			try {
-				const normalized = normalizeHostData(host);
-				const persistentUid =
-					normalized.id != null ? `host-${normalized.id}` : createUid();
-				result.push({
-					uid: persistentUid,
-					inboundTag: tag,
-					initialInboundTag: tag,
-					data: cloneHostData(normalized),
-					original: cloneHostData(normalized),
-				});
-			} catch (error) {
-				console.error(
-					`Failed to normalize host at index ${index} for tag ${tag}:`,
-					error,
-					host,
-				);
-			}
-		});
-	});
-	return sortHosts(result);
-};
-
-const groupHostsByInbound = (
-	items: HostState[],
-	inboundOptions: InboundOption[],
-	fitHostUid?: string,
-): HostsSchema => {
-	const grouped = new Map<string, HostState[]>();
-	items.forEach((host) => {
-		const list = grouped.get(host.inboundTag) ?? [];
-		list.push(host);
-		grouped.set(host.inboundTag, list);
-	});
-	const result: HostsSchema = {};
-	grouped.forEach((value, key) => {
-		result[key] = value.map((host) =>
-			formatHostForApi(
-				host.data,
-				inboundOptions.find((option) => option.value === host.inboundTag),
-				host.uid === fitHostUid,
-			),
-		);
-	});
-	return result;
-};
-
-const buildInboundPayload = (
-	items: HostState[],
-	inboundTags: Iterable<string>,
-	inboundOptions: InboundOption[],
-	fitHostUid?: string,
-): Partial<HostsSchema> => {
-	const grouped = groupHostsByInbound(items, inboundOptions, fitHostUid);
-	const uniqueTags = Array.from(new Set(inboundTags));
-	const payload: Partial<HostsSchema> = {};
-	uniqueTags.forEach((tag) => {
-		payload[tag] = grouped[tag] ?? [];
-	});
-	return payload;
 };
 
 const HostFormSection: FC<{
@@ -924,27 +430,14 @@ const HostFormSection: FC<{
 	badge?: string;
 	children: ReactNode;
 }> = ({ title, description, badge, children }) => (
-	<Box as="section">
-		<HStack mb={1.5} spacing={2} flexWrap="wrap">
-			<Text as="h3" fontSize="sm" fontWeight="semibold">
-				{title}
-			</Text>
-			{badge && (
-				<Badge
-					colorScheme="gray"
-					variant="subtle"
-					fontSize="10px"
-					textTransform="none"
-				>
-					{badge}
-				</Badge>
-			)}
-		</HStack>
-		<Text mb={5} maxW="3xl" fontSize="xs" color="panel.textMuted">
-			{description}
-		</Text>
+	<section className="flex flex-col gap-4 rounded-lg border p-4">
+		<div className="flex flex-wrap items-center gap-2">
+			<h3 className="text-sm font-semibold">{title}</h3>
+			{badge ? <UiBadge variant="outline">{badge}</UiBadge> : null}
+			<FieldHint>{description}</FieldHint>
+		</div>
 		{children}
-	</Box>
+	</section>
 );
 
 const HostAdvancedSection: FC<{
@@ -952,103 +445,125 @@ const HostAdvancedSection: FC<{
 	description: string;
 	badge?: string;
 	children: ReactNode;
-}> = ({ title, description, badge, children }) => (
-	<Accordion allowToggle reduceMotion>
-		<AccordionItem border="0">
-			<Card
-				variant="outline"
-				borderColor="panel.border"
-				borderRadius="xl"
-				bg="panel.surface"
-				overflow="hidden"
-			>
-				<h3>
-					<AccordionButton
-						px={{ base: 3, md: 4 }}
-						py={3}
-						minH="48px"
-						textAlign="start"
-						_hover={{ bg: "panel.surfaceMuted" }}
-						_expanded={{ bg: "panel.surfaceMuted" }}
-					>
-						<AccordionIcon me={3} flexShrink={0} />
-						<HStack flex="1" minW={0} spacing={2} flexWrap="wrap">
-							<Text fontSize="sm" fontWeight="semibold" lineHeight="short">
-								{title}
-							</Text>
-							{badge && (
-								<Badge
-									colorScheme="gray"
-									variant="subtle"
-									fontSize="10px"
-									textTransform="none"
-								>
-									{badge}
-								</Badge>
-							)}
-						</HStack>
-					</AccordionButton>
-				</h3>
-				<AccordionPanel
-					px={{ base: 4, md: 5 }}
-					pt={4}
-					pb={5}
-					borderTopWidth="1px"
-					borderColor="panel.border"
-				>
-					<Text mb={5} maxW="3xl" fontSize="xs" color="panel.textMuted">
-						{description}
-					</Text>
-					{children}
-				</AccordionPanel>
-			</Card>
-		</AccordionItem>
-	</Accordion>
-);
+}> = ({ title, description, badge, children }) => {
+	const [open, setOpen] = useState(false);
+	return (
+		<Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border">
+			<div className="flex items-center justify-between gap-3 px-4 py-3">
+				<CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 text-start">
+					<ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />
+					<span className="text-sm font-semibold">{title}</span>
+					{badge ? <UiBadge variant="outline">{badge}</UiBadge> : null}
+				</CollapsibleTrigger>
+				<FieldHint>{description}</FieldHint>
+			</div>
+			<CollapsibleContent className="flex flex-col gap-5 border-t px-4 py-4">{children}</CollapsibleContent>
+		</Collapsible>
+	);
+};
 
 const HostToggle: FC<{
 	label: string;
 	description: string;
-	isChecked: boolean;
+	checked: boolean;
 	onChange: (checked: boolean) => void;
 	danger?: boolean;
-}> = ({ label, description, isChecked, onChange, danger = false }) => (
-	<Box
-		borderWidth="1px"
-		borderRadius="lg"
-		px={4}
-		py={3}
-		borderColor={danger && isChecked ? "orange.400" : undefined}
-	>
-		<Flex align="center" justify="space-between" gap={4}>
-			<Box minW={0}>
-				<Text fontSize="sm" fontWeight="semibold">
-					{label}
-				</Text>
-				<Text mt={1} fontSize="xs" color="gray.500">
-					{description}
-				</Text>
-			</Box>
-			<Switch
-				flexShrink={0}
-				aria-label={label}
-				isChecked={isChecked}
-				onChange={(event) => onChange(event.target.checked)}
-			/>
-		</Flex>
-	</Box>
+}> = ({ label, description, checked: isChecked, onChange, danger = false }) => (
+	<div className={cn("flex items-center justify-between gap-4 rounded-lg border px-4 py-3", danger && isChecked && "border-orange-400")}>
+		<div className="flex min-w-0 items-center gap-1.5">
+			<span className="text-sm font-medium">{label}</span>
+			<FieldHint>{description}</FieldHint>
+		</div>
+		<UiSwitch aria-label={label} checked={isChecked} onCheckedChange={onChange} className="shrink-0" />
+	</div>
 );
+
+const HOST_DIALOG_CONTENT_CLASS =
+	"flex max-h-[min(780px,calc(100dvh-10rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl max-md:inset-x-3 max-md:top-[4.5rem] max-md:bottom-24 max-md:max-h-none max-md:w-auto max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0";
+
+type HostDialogShellProps = {
+	open: boolean;
+	onClose: () => void;
+	title: ReactNode;
+	subtitle?: string;
+	initialFocusRef?: RefObject<HTMLInputElement | null>;
+	form: ReactNode;
+	json: ReactNode;
+	footer: ReactNode;
+	page?: EntityPageInfo;
+};
+
+const HostDialogShell: FC<HostDialogShellProps> = ({
+	open: isOpen,
+	onClose,
+	title,
+	subtitle,
+	initialFocusRef,
+	form,
+	json,
+	footer,
+	page,
+}) => {
+	const { t } = useTranslation();
+	const [tab, setTab] = useState("form");
+	return (
+		<Dialog
+			section="hosts"
+			page={page}
+			open={isOpen}
+			onOpenChange={(next) => {
+				if (!next) onClose();
+			}}
+		>
+			<DialogContent
+				className={HOST_DIALOG_CONTENT_CLASS}
+				onOpenAutoFocus={(event) => {
+					if (initialFocusRef?.current) {
+						event.preventDefault();
+						initialFocusRef.current.focus();
+					}
+				}}
+			>
+				<DialogHeader className="flex-row items-center gap-3 border-b px-5 py-3.5 pe-12 text-start sm:text-start">
+					<div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+						<Network className="size-4" />
+					</div>
+					<div className="min-w-0">
+						<DialogTitle className="truncate text-base">{title}</DialogTitle>
+						{subtitle ? <DialogDescription className="truncate">{subtitle}</DialogDescription> : null}
+					</div>
+				</DialogHeader>
+				<Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+					<div className="border-b px-5 pt-2.5 pb-2.5">
+						<TabsList className="w-full">
+							<TabsTrigger value="form">{t("form")}</TabsTrigger>
+							<TabsTrigger value="json">{t("json")}</TabsTrigger>
+						</TabsList>
+					</div>
+					<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+						<TabsContent value="form" className="mt-0">
+							{form}
+						</TabsContent>
+						<TabsContent value="json" className="mt-0">
+							{json}
+						</TabsContent>
+					</div>
+				</Tabs>
+				<DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t px-5 py-3">
+					{footer}
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+};
 
 type HostFormProps = {
 	data: HostData;
 	inboundTag: string;
 	inboundOptions: InboundOption[];
 	nodes?: NodeType[];
-	initialFocusRef?: RefObject<HTMLInputElement>;
-	onChange: <Key extends keyof HostData>(
-		key: Key,
-		value: HostData[Key],
-	) => void;
+	initialFocusRef?: RefObject<HTMLInputElement | null>;
+	onChange: <Key extends keyof HostData>(key: Key, value: HostData[Key]) => void;
 	onChangeInbound: (value: string) => void;
 };
 
@@ -1066,35 +581,35 @@ const HostForm: FC<HostFormProps> = ({
 		() => inboundOptions.find((option) => option.value === inboundTag),
 		[inboundOptions, inboundTag],
 	);
-	const nodeAddressOptions = useMemo(
-		() => getNodeAddressOptions(nodes),
-		[nodes],
-	);
+	const nodeAddressOptions = useMemo(() => getNodeAddressOptions(nodes), [nodes]);
 	const isWireGuardInbound = selectedInbound?.protocol === "wireguard";
-	const isProfileHostInbound =
-		isWireGuardInbound || selectedInbound?.protocol === "openvpn";
-	const isVirtualTunnelInbound = [
-		"openvpn",
-		"l2tp",
-		"pptp",
-		"ikev2",
-		"anyconnect",
-	].includes(selectedInbound?.protocol ?? "");
-	const remarkError = profileHostNameError(
-		selectedInbound?.protocol,
-		data.remark,
-	);
+	const isProfileHostInbound = isWireGuardInbound || selectedInbound?.protocol === "openvpn";
+	const showPort = supportsHostPort(selectedInbound?.protocol);
+	const remarkError = profileHostNameError(selectedInbound?.protocol, data.remark);
 	const capabilities = finalMaskCapabilitiesForHost(data, selectedInbound);
 	const sanitizedFinalMask = sanitizeFinalMask(data.finalmask, capabilities);
-	const finalMaskError = finalMaskValidationError(sanitizedFinalMask);
+	const finalMaskError = finalMaskValidationError(sanitizedFinalMask, capabilities);
 	const maskCount =
 		(sanitizedFinalMask?.tcp?.length ?? 0) +
 		(sanitizedFinalMask?.udp?.length ?? 0) +
 		(sanitizedFinalMask?.quicParams ? 1 : 0);
-	const effectiveSecurity =
-		inheritedHostValue(data.security, selectedInbound?.tls)
-			?.trim()
-			.toLowerCase() ?? "";
+	const effectiveSecurity = effectiveHostSecurity(
+		data.security,
+		selectedInbound?.tls,
+		selectedInbound?.protocol,
+	);
+	const effectiveALPN = inheritedHostValue(data.alpn, selectedInbound?.alpn);
+	const changeRotation = (key: "host" | "address" | "sni", value: string) => {
+		const options = `${key}_options` as const;
+		if (data[options]) {
+			const [first = "", ...rest] = rotationTextToOptions(value);
+			onChange(key, first);
+			onChange(options, rotationOptionsToText(rest));
+		} else {
+			onChange(key, value);
+		}
+	};
+	const { data: knownHostTags = [] } = useTags("host");
 	const {
 		showsRequestHost,
 		showsRequestPath,
@@ -1109,365 +624,501 @@ const HostForm: FC<HostFormProps> = ({
 		effectiveSecurity,
 		selectedInbound?.headerType,
 		selectedInbound?.protocol,
+		effectiveALPN,
 	);
+	const inboundProtocol = (selectedInbound?.protocol ?? "").trim().toLowerCase();
+	const reality = effectiveSecurity === "reality";
+	const staleOverrides = legacyOverrideFields(data, selectedInbound);
+	const fixedSecurity = reality || ["hysteria", "masque"].includes(inboundProtocol);
+	const validSettings = !hostClientSettingsError(data.client_settings);
+	const clientSettings = validSettings ? parseHostClientSettings(data.client_settings) : {};
+	const encryption = typeof clientSettings.clientEncryption === "string" ? clientSettings.clientEncryption : "";
+	const changeEncryption = (value: string) => {
+		const next = setClientOption(clientSettings, "clientEncryption", value || undefined);
+		onChange("client_settings", JSON.stringify(next, null, 2));
+	};
+	const visionNeedsTLS = isVision(selectedInbound) && !selectedInbound?.encrypted && !normalizeHostEncryption(encryption);
+	const ssMethod = selectedInbound?.shadowsocksMethod;
+	const ss2022 = ssMethod?.startsWith("2022-");
+	const methods = shadowsocksMethods.filter((method) =>
+		ss2022 ? method === ssMethod : !method.startsWith("2022-"),
+	);
+	const showsEncryption = ["vless", "shadowsocks"].includes(inboundProtocol);
 	const hasAdvancedSettings =
-		usesTLS || capabilities.supported || capabilities.mux || showsRequestHost;
-	const transport = selectedInbound?.network.trim().toLowerCase() ?? "";
-	const requestHostLabel =
-		transport === "grpc"
-			? t("inbounds.grpc.authority")
-			: transport === "quic"
-				? t("inbounds.quic.security")
-				: t("hostsDialog.host");
-	const requestPathLabel =
-		transport === "grpc"
-			? t("serviceName")
-			: transport === "kcp"
-				? t("inbounds.kcp.seed")
-				: transport === "quic"
-					? t("inbounds.quic.key")
-					: t("hostsDialog.path");
-	const requestPathPlaceholder = ["grpc", "kcp"].includes(transport)
-		? ""
-		: transport === "quic"
-			? "none"
-			: "/";
+		usesTLS || capabilities.supported || capabilities.mux || showsRequestHost || showsEncryption;
+	const transport = normalizeHostNetwork(selectedInbound?.network);
+	const requestHostLabel = transport === "grpc" ? t("inbounds.grpc.authority") : t("hostsDialog.host");
+	const requestPathPlaceholder = selectedInbound?.path || "/";
+	const sniNames = Array.isArray(selectedInbound?.sni) ? selectedInbound.sni : [];
+	const rawPathKey = "tcpSettings.header.request.path";
+	const rawPaths = readClientOption(clientSettings, rawPathKey);
+	const requestPaths = Array.isArray(rawPaths)
+		? rawPaths.filter((path): path is string => typeof path === "string")
+		: [];
+	const changeRawPaths = (value: string) => {
+		const paths = rotationTextToOptions(value);
+		onChange("path", paths.length === 1 ? paths[0] : "");
+		onChange(
+			"client_settings",
+			JSON.stringify(
+				setClientOption(clientSettings, rawPathKey, paths.length > 1 ? paths : undefined),
+				null,
+				2,
+			),
+		);
+	};
+	const requestHosts = Array.isArray(selectedInbound?.host) ? selectedInbound.host : [];
+	const hostOverride = rotationTextToOptions(rotationValue(data, "host")).some(
+		(item) => !requestHosts.includes(item),
+	);
+	const pathOverride =
+		requestPaths.some((path) => !selectedInbound?.paths?.includes(path)) ||
+		Boolean(
+			data.path &&
+				!(transport === "xhttp"
+					? data.path.startsWith(requestPathPlaceholder)
+					: (selectedInbound?.paths ?? [requestPathPlaceholder]).includes(data.path)),
+		);
+	const muxVisible =
+		capabilities.mux &&
+		data.mux_enable &&
+		(!isVision(selectedInbound) ||
+			readMuxOption(settingsObject(clientSettings.mux), "xudpMaxInnerConns") !== undefined);
+	const onMuxChange = (enabled: boolean) => {
+		onChange("mux_enable", enabled);
+		if (enabled && isVision(selectedInbound))
+			onChange("client_settings", enableVisionMux(data.client_settings));
+	};
+	const changeInbound = (value: string) => {
+		const inbound = inboundOptions.find((option) => option.value === value);
+		const next = switchHostInbound(data, inbound, selectedInbound);
+		onChangeInbound(value);
+		for (const key of Object.keys(EMPTY_HOST_DATA) as Array<keyof HostData>) {
+			if (next[key] !== data[key]) onChange(key, next[key]);
+		}
+	};
 
 	return (
-		<Stack spacing={{ base: 6, md: 8 }}>
+		<div className="flex flex-col gap-5">
 			<HostFormSection
 				title={t("hostsPage.section.connection")}
 				description={t("hostsPage.section.connectionDescription")}
 				badge={t("hostsPage.required")}
 			>
-				<VStack align="stretch" spacing={4}>
-					<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-						<FormControl isRequired>
-							<FormLabel>{t("hostsPage.inboundLabel")}</FormLabel>
-							<SearchableTagSelect
-								value={inboundTag}
-								options={inboundOptions}
-								placeholder={t("hostsPage.inboundLabel")}
-								onChange={(value) => onChangeInbound(String(value))}
-							/>
-							<FormHelperText>{t("hostsPage.inboundHint")}</FormHelperText>
-						</FormControl>
-						<FormControl isRequired isInvalid={Boolean(remarkError)}>
-							<FormLabel>{t("hostsDialog.remark")}</FormLabel>
-							<InputGroup>
-								<Input
-									ref={initialFocusRef}
-									value={data.remark}
-									maxLength={isWireGuardInbound ? 15 : undefined}
-									placeholder={t("hostsPage.remarkPlaceholder")}
-									onChange={(event) => onChange("remark", event.target.value)}
-								/>
-								<InputRightElement width="auto" pr={2} pointerEvents="auto">
-									{!isProfileHostInbound && <DynamicTokensPopover />}
-								</InputRightElement>
-							</InputGroup>
-							{remarkError ? (
-								<FormErrorMessage>{t(remarkError)}</FormErrorMessage>
-							) : (
-								<FormHelperText>{t("hostsPage.remarkHint")}</FormHelperText>
-							)}
-						</FormControl>
-					</SimpleGrid>
-
-					<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-						<FormControl
-							isRequired
-							gridColumn={{ md: isVirtualTunnelInbound ? "1 / -1" : "auto" }}
-						>
-							<FormLabel>{t("hostsDialog.address")}</FormLabel>
-							<MultiValueAutocomplete
-								value={data.address}
-								options={nodeAddressOptions}
-								placeholder={t("hostsDialog.addressPlaceholder")}
-								onChange={(value) => onChange("address", value)}
-								rightElement={<DynamicTokensPopover />}
-							/>
-							<FormHelperText>{t("hostsPage.addressHint")}</FormHelperText>
-						</FormControl>
-						{!isVirtualTunnelInbound && (
-							<FormControl>
-								<FormLabel>{t("port")}</FormLabel>
-								<NumericInput
-									value={data.port ?? ""}
-									min={1}
-									max={65535}
-									allowMouseWheel
-									fieldProps={{
-										placeholder: inboundPortPlaceholder(selectedInbound),
-									}}
-									onChange={(_, num) =>
-										onChange("port", Number.isNaN(num) ? null : num)
-									}
-								/>
-								<FormHelperText>{t("hostsPage.portHint")}</FormHelperText>
-							</FormControl>
-						)}
-					</SimpleGrid>
-
-					{hasMultipleRotationValues(data.address) && (
-						<RotationControls
-							mode={data.address_selection_mode}
-							ttl={data.address_ttl_seconds}
-							onModeChange={(value) =>
-								onChange("address_selection_mode", value)
-							}
-							onTTLChange={(value) => onChange("address_ttl_seconds", value)}
+				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+					<FormField label={t("hostsPage.inboundLabel")} description={t("hostsPage.inboundHint")}>
+						<SearchableTagSelect
+							value={inboundTag}
+							className="[&_button>.truncate]:[unicode-bidi:plaintext]"
+							options={inboundOptions}
+							placeholder={t("hostsPage.inboundLabel")}
+							onChange={(value) => changeInbound(String(value))}
 						/>
-					)}
+						<p className="text-xs text-panel-text-muted">{t("hostsDialog.switchInboundHint")}</p>
+					</FormField>
+					<FormField
+						label={t("hostsDialog.remark")}
+						description={t("hostsPage.remarkHint")}
+						error={remarkError ? t(remarkError) : undefined}
+					>
+						<div className="relative">
+							<EmojiShortcodeInput
+								ref={initialFocusRef}
+								dir="auto"
+								value={data.remark}
+								maxLength={isWireGuardInbound ? 15 : undefined}
+								placeholder={t("hostsPage.remarkPlaceholder")}
+								aria-invalid={Boolean(remarkError) || undefined}
+								className={cn(!isProfileHostInbound && "px-10")}
+								enabled={!isProfileHostInbound}
+								onChange={(value) => onChange("remark", value)}
+							/>
+							{!isProfileHostInbound ? (
+								<div className="absolute inset-y-0 end-1.5 flex items-center">
+									<DynamicTokensPopover />
+								</div>
+							) : null}
+						</div>
+					</FormField>
+					<FormField label={t("tags.title")} className="md:col-span-2">
+						<TagsSelect
+							value={data.tags ?? []}
+							onChange={(next) => onChange("tags", next)}
+							options={knownHostTags.map((item) => item.tag)}
+						/>
+					</FormField>
+					<FormField
+						label={t("hostsDialog.address")}
+						description={t("hostsPage.addressHint")}
+						className={cn(!showPort && "md:col-span-2")}
+					>
+						<MultiValueAutocomplete
+							value={rotationValue(data, "address")}
+							options={nodeAddressOptions}
+							placeholder={t("hostsDialog.addressPlaceholder")}
+							onChange={(value) => changeRotation("address", value)}
+							rightElement={<DynamicTokensPopover />}
+						/>
+					</FormField>
+					{showPort ? (
+						<FormField label={t("port")} description={t("hostsPage.portHint")}>
+							<NumericInput
+								value={data.port ?? ""}
+								min={1}
+								max={65535}
+								fieldProps={{
+									placeholder: selectedInbound?.port
+										? t("hostsPage.inheritedPort", { value: selectedInbound.port })
+										: t("hostsDialog.clientInherit"),
+								}}
+								onChange={(_, num) => onChange("port", Number.isNaN(num) ? null : num)}
+							/>
+						</FormField>
+					) : null}
+				</div>
 
-					{isWireGuardInbound && (
-						<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-							<FormControl isRequired>
-								<FormLabel>{t("hostsDialog.dnsPrimary")}</FormLabel>
-								<Input
-									value={data.dns_primary}
-									placeholder="1.1.1.1"
-									onChange={(event) =>
-										onChange("dns_primary", event.target.value)
-									}
-								/>
-							</FormControl>
-							<FormControl isRequired>
-								<FormLabel>{t("hostsDialog.dnsSecondary")}</FormLabel>
-								<Input
-									value={data.dns_secondary}
-									placeholder="8.8.8.8"
-									onChange={(event) =>
-										onChange("dns_secondary", event.target.value)
-									}
-								/>
-							</FormControl>
-						</SimpleGrid>
-					)}
-				</VStack>
+				{hasMultipleRotationValues(rotationValue(data, "address")) ? (
+					<RotationControls
+						mode={data.address_selection_mode}
+						ttl={data.address_ttl_seconds}
+						onModeChange={(value) => onChange("address_selection_mode", value)}
+						onTTLChange={(value) => onChange("address_ttl_seconds", value)}
+					/>
+				) : null}
+
+				{supportsHostDNS(selectedInbound?.protocol) ? (
+					<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+						<FormField label={t("hostsDialog.dnsPrimary")}>
+							<UiInput
+								value={data.dns_primary}
+								placeholder="1.1.1.1"
+								onChange={(event) => onChange("dns_primary", event.target.value)}
+							/>
+						</FormField>
+						<FormField label={t("hostsDialog.dnsSecondary")}>
+							<UiInput
+								value={data.dns_secondary}
+								placeholder="8.8.8.8"
+								onChange={(event) => onChange("dns_secondary", event.target.value)}
+							/>
+						</FormField>
+					</div>
+				) : null}
 			</HostFormSection>
 
-			{supportsStreamSecurity && (
+			{supportsStreamSecurity ? (
 				<HostFormSection
 					title={t("hostsPage.section.security")}
 					description={t("hostsPage.section.securityDescription")}
 				>
-					<VStack align="stretch" spacing={4}>
-						<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-							<FormControl>
-								<FormLabel>{t("hostsDialog.security")}</FormLabel>
-								<SearchableTagSelect
-									value={data.security}
-									options={proxyHostSecurity.map((option) => ({
-										value: option.value,
-										label: option.title,
+					<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+						<FormField label={t("hostsDialog.security")}>
+							{fixedSecurity ? (
+								<UiInput readOnly value={effectiveSecurity.toUpperCase()} />
+							) : (
+								<SegmentedControl<string>
+									label={t("hostsDialog.security")}
+									value={hostSecurityChoice(data.security)}
+									options={proxyHostSecurity.map(({ value, title }) => ({
+										value,
+										label: value === "inbound_default" ? t("hostsDialog.inboundDefault") : title,
+										disabled: value === "force_none" && visionNeedsTLS,
 									}))}
-									placeholder={t("hostsDialog.security")}
-									onChange={(value) => onChange("security", String(value))}
+									onChange={(value) => {
+										if (hostSecurityChoice(data.security) !== value) onChange("security", value);
+									}}
 								/>
-							</FormControl>
-							{showsSNI && (
-								<FormControl>
-									<FormLabel>{t("hostsDialog.sni")}</FormLabel>
-									<MultiValueAutocomplete
-										value={data.sni}
-										placeholder={t("hostsDialog.sniPlaceholder")}
-										onChange={(value) => onChange("sni", value)}
-									/>
-									<FormHelperText>{t("hostsPage.inheritHint")}</FormHelperText>
-								</FormControl>
 							)}
-							{showsALPN && (
-								<FormControl>
-									<FormLabel>{t("hostsDialog.alpn")}</FormLabel>
-									<MultiValueAutocomplete
-										value={data.alpn}
-										options={alpnAutocompleteOptions}
-										placeholder={t("hostsDialog.alpnPlaceholder")}
-										onChange={(value) => onChange("alpn", value)}
-									/>
-								</FormControl>
+							{!fixedSecurity && (visionNeedsTLS || data.security === "force_none") && (
+								<p className="text-xs text-orange-500">
+									{t(visionNeedsTLS ? "hostsDialog.visionNeedsTLS" : "hostsDialog.forceNoneHint")}
+								</p>
 							)}
-							{showsFingerprint && (
-								<FormControl>
-									<FormLabel>{t("hostsDialog.fingerprint")}</FormLabel>
-									<SearchableTagSelect
-										value={data.fingerprint}
-										options={proxyFingerprint.map((option) => ({
+						</FormField>
+						{showsSNI ? (
+							<FormField label={t("hostsDialog.sni")}>
+								<MultiValueAutocomplete
+									value={rotationValue(data, "sni")}
+									allowCustom={!reality}
+									options={sniNames.map((name) => ({ label: name, value: name }))}
+									placeholder={sniNames.join(", ") || t("hostsPage.inheritHint")}
+									onChange={(value) => changeRotation("sni", value)}
+								/>
+							</FormField>
+						) : null}
+						{showsALPN ? (
+							<FormField label={t("hostsDialog.alpn")}>
+								<SearchableTagSelect
+									mode="multiple"
+									value={data.alpn ? data.alpn.split(",") : []}
+									options={[...tlsAlpnOptions, "fromMitm"]}
+									placeholder={selectedInbound?.alpn || t("hostsPage.inheritHint")}
+									searchPlaceholder={t("inbounds.tls.searchAlpn")}
+									onChange={(value) => {
+										const choices = [value].flat().filter(Boolean);
+										const next =
+											choices.includes("fromMitm") && choices.length > 1
+												? data.alpn === "fromMitm"
+													? choices.filter((v) => v !== "fromMitm")
+													: ["fromMitm"]
+												: choices;
+										onChange("alpn", next.join(","));
+									}}
+								/>
+							</FormField>
+						) : null}
+						{showsFingerprint ? (
+							<FormField label={t("hostsDialog.fingerprint")}>
+								{usesTLS && Boolean(readClientOption(clientSettings, "tlsSettings.cipherSuites")) && (
+									<p className="text-sm text-orange-500">{t("hostsDialog.cipherFingerprint")}</p>
+								)}
+								<SearchableTagSelect
+									value={data.fingerprint}
+									options={proxyFingerprint
+										.filter((option) => !reality || !["unsafe", "hellogolang"].includes(option.value))
+										.map((option) => ({
 											value: option.value,
-											label: option.title,
+											label:
+												option.title ||
+												(selectedInbound?.fp
+													? `${t("hostsDialog.clientInherit")} (${selectedInbound.fp})`
+													: t("hostsDialog.clientInherit")),
 										}))}
-										placeholder={t("hostsDialog.fingerprint")}
-										onChange={(value) => onChange("fingerprint", String(value))}
+									placeholder={t("hostsDialog.fingerprint")}
+									onChange={(value) => onChange("fingerprint", String(value))}
+								/>
+							</FormField>
+						) : null}
+						{showsCertificateVerification ? (
+							<>
+								<FormField label={t("hostsDialog.verifyPeerCertByName")}>
+									<UiInput
+										dir="ltr"
+										value={data.verify_peer_cert_by_name}
+										onChange={(event) => onChange("verify_peer_cert_by_name", event.target.value)}
 									/>
-								</FormControl>
-							)}
-							{showsCertificateVerification && (
-								<>
-									<FormControl>
-										<FormLabel>
-											{t("hostsDialog.verifyPeerCertByName")}
-										</FormLabel>
-										<Input
-											dir="ltr"
-											value={data.verify_peer_cert_by_name}
-											onChange={(event) =>
-												onChange("verify_peer_cert_by_name", event.target.value)
-											}
-										/>
-									</FormControl>
-									<CertificateFingerprintField
-										data={data}
-										port={data.port ?? selectedInbound?.port ?? 443}
-										value={data.pinned_peer_cert_sha256}
-										onChange={(value) =>
-											onChange("pinned_peer_cert_sha256", value)
-										}
-									/>
-								</>
-							)}
-							{showsRequestHost && (
-								<FormControl>
-									<FormLabel>{requestHostLabel}</FormLabel>
+								</FormField>
+								<CertificateFingerprintField
+									data={{
+										...data,
+										address: rotationValue(data, "address"),
+										host: rotationValue(data, "host"),
+										sni: rotationValue(data, "sni"),
+									}}
+									port={data.port ?? selectedInbound?.port ?? 443}
+									value={data.pinned_peer_cert_sha256}
+									onChange={(value) => onChange("pinned_peer_cert_sha256", value)}
+								/>
+							</>
+						) : null}
+						{showsRequestHost ? (
+							<FormField label={requestHostLabel}>
+								{data.use_sni_as_host && showsSNI && (
+									<p className="text-sm text-orange-500">{t("hostsPage.useSniAsHostHint")}</p>
+								)}
+								<MultiValueAutocomplete
+									value={rotationValue(data, "host")}
+									placeholder={requestHosts.join(", ") || t("hostsPage.inheritHint")}
+									onChange={(value) => changeRotation("host", value)}
+									rightElement={<DynamicTokensPopover />}
+								/>
+							</FormField>
+						) : null}
+						{showsRequestPath ? (
+							<FormField label={t("hostsDialog.path")} description={t("hostsPage.pathHint")}>
+								{transport === "tcp" ? (
 									<MultiValueAutocomplete
-										value={data.host}
-										placeholder={t("hostsDialog.hostPlaceholder")}
-										onChange={(value) => onChange("host", value)}
-										rightElement={<DynamicTokensPopover />}
+										value={requestPaths.length ? requestPaths.join(", ") : data.path}
+										options={(selectedInbound?.paths ?? []).map((path) => ({ label: path, value: path }))}
+										placeholder={selectedInbound?.paths?.join(", ") || requestPathPlaceholder}
+										disabled={!validSettings}
+										onChange={changeRawPaths}
 									/>
-									<FormHelperText>{t("hostsPage.inheritHint")}</FormHelperText>
-								</FormControl>
-							)}
-							{showsRequestPath && (
-								<FormControl>
-									<FormLabel>{requestPathLabel}</FormLabel>
-									<Input
+								) : (
+									<UiInput
 										dir="ltr"
 										value={data.path}
 										placeholder={requestPathPlaceholder}
 										onChange={(event) => onChange("path", event.target.value)}
 									/>
-									{!["grpc", "kcp", "quic"].includes(transport) && (
-										<FormHelperText>{t("hostsPage.pathHint")}</FormHelperText>
-									)}
-								</FormControl>
-							)}
-						</SimpleGrid>
-
-						{((showsSNI && hasMultipleRotationValues(data.sni)) ||
-							(showsRequestHost && hasMultipleRotationValues(data.host))) && (
-							<SimpleGrid columns={{ base: 1, md: 2 }} spacing={4}>
-								{showsSNI && hasMultipleRotationValues(data.sni) && (
-									<RotationControls
-										mode={data.sni_selection_mode}
-										ttl={data.sni_ttl_seconds}
-										onModeChange={(value) =>
-											onChange("sni_selection_mode", value)
-										}
-										onTTLChange={(value) => onChange("sni_ttl_seconds", value)}
-									/>
 								)}
-								{showsRequestHost && hasMultipleRotationValues(data.host) && (
-									<RotationControls
-										mode={data.host_selection_mode}
-										ttl={data.host_ttl_seconds}
-										onModeChange={(value) =>
-											onChange("host_selection_mode", value)
-										}
-										onTTLChange={(value) => onChange("host_ttl_seconds", value)}
-									/>
-								)}
-							</SimpleGrid>
+							</FormField>
+						) : null}
+						{transport === "grpc" && (
+							<FormField label={t("serviceName")}>
+								<UiInput dir="ltr" readOnly value={selectedInbound?.path ?? ""} />
+							</FormField>
 						)}
-					</VStack>
-				</HostFormSection>
-			)}
+						{staleOverrides.length > 0 && (
+							<div className="md:col-span-2 flex flex-wrap items-center justify-between gap-2">
+								<p className="text-sm text-orange-500">
+									{t("hostsDialog.legacyTransport")} <bdi>{staleOverrides.map((key) => key === "client_settings" ? "tlsSettings" : key).join(", ")}</bdi>
+								</p>
+								<Button
+									type="button"
+									size="sm"
+									variant="outline"
+									onClick={() => {
+										for (const key of staleOverrides) {
+											if (key === "client_settings") onChange(key, withoutHostTLS(data.client_settings));
+											else onChange(key, EMPTY_HOST_DATA[key]);
+										}
+									}}
+								>
+									{t("hostsDialog.resetTransport")}
+								</Button>
+							</div>
+						)}
+						{showsRequestPath && (pathOverride || (requestHosts.length > 0 && hostOverride)) && (
+							<p className="md:col-span-2 text-sm text-orange-500">{t("hostsDialog.rewriteHint")}</p>
+						)}
+					</div>
 
-			{!isVirtualTunnelInbound && hasAdvancedSettings && (
+					{(showsSNI && hasMultipleRotationValues(rotationValue(data, "sni"))) ||
+					(showsRequestHost && hasMultipleRotationValues(rotationValue(data, "host"))) ? (
+						<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+							{showsSNI && hasMultipleRotationValues(rotationValue(data, "sni")) ? (
+								<RotationControls
+									mode={data.sni_selection_mode}
+									ttl={data.sni_ttl_seconds}
+									onModeChange={(value) => onChange("sni_selection_mode", value)}
+									onTTLChange={(value) => onChange("sni_ttl_seconds", value)}
+								/>
+							) : null}
+							{showsRequestHost && hasMultipleRotationValues(rotationValue(data, "host")) ? (
+								<RotationControls
+									mode={data.host_selection_mode}
+									ttl={data.host_ttl_seconds}
+									onModeChange={(value) => onChange("host_selection_mode", value)}
+									onTTLChange={(value) => onChange("host_ttl_seconds", value)}
+								/>
+							) : null}
+						</div>
+					) : null}
+				</HostFormSection>
+			) : null}
+
+			{hasAdvancedSettings ? (
 				<HostAdvancedSection
 					title={t("hostsPage.section.advanced")}
 					description={t("hostsPage.section.advancedDescription")}
-					badge={
-						maskCount
-							? `${maskCount} ${t("hostsPage.configured")}`
-							: t("hostsPage.optional")
-					}
+					badge={maskCount ? `${maskCount} ${t("hostsPage.configured")}` : t("hostsPage.optional")}
 				>
-					<VStack align="stretch" spacing={6}>
-						{capabilities.supported && (
-							<Box>
-								<Text mb={1} fontSize="sm" fontWeight="semibold">
-									{t("hostsDialog.finalMask")}
-								</Text>
-								<Text mb={4} fontSize="xs" color="panel.textMuted">
-									{t("hostsPage.section.finalMaskDescription")}
-								</Text>
-								<Suspense fallback={<Spinner size="sm" />}>
-									<FinalMaskEditor
-										value={sanitizedFinalMask}
-										onChange={(value) => onChange("finalmask", value)}
-										capabilities={capabilities}
-									/>
-								</Suspense>
-								{finalMaskError && (
-									<Text mt={3} fontSize="sm" color="red.500">
-										{finalMaskError}
-									</Text>
-								)}
-							</Box>
-						)}
+					{capabilities.supported ? (
+						<FormField
+							label={t("hostsDialog.finalMask")}
+							description={t("hostsPage.section.finalMaskDescription")}
+							error={finalMaskError ?? undefined}
+						>
+							<Suspense fallback={<Spinner />}>
+								<FinalMaskEditor
+									value={sanitizedFinalMask}
+									onChange={(value) => onChange("finalmask", value)}
+									capabilities={capabilities}
+								/>
+							</Suspense>
+						</FormField>
+					) : null}
 
-						<SimpleGrid columns={{ base: 1, md: 2 }} spacing={3}>
-							{usesTLS && (
-								<HostToggle
-									label={t("hostsDialog.allowinsecure")}
-									description={t("hostsPage.allowInsecureHint")}
-									isChecked={data.allowinsecure}
-									danger
-									onChange={(checked) => onChange("allowinsecure", checked)}
+					{showsEncryption && (
+						<FormField
+							label={t("hostsDialog.hostEncryption")}
+							description={t(ss2022 ? "hostsDialog.hostEncryption2022" : "hostsDialog.hostEncryptionHint")}
+						>
+							{inboundProtocol === "shadowsocks" ? (
+								<NativeSelect
+									dir="ltr"
+									aria-label={t("hostsDialog.hostEncryption")}
+									value={encryption}
+									disabled={!validSettings}
+									onChange={(event) => changeEncryption(event.target.value)}
+								>
+									<option value="">{t("hostsDialog.clientInherit")}{ssMethod && ` (${ssMethod})`}</option>
+									{encryption && !methods.includes(encryption) && <option disabled>{encryption}</option>}
+									{methods.map((method) => <option key={method} value={method}>{method}</option>)}
+								</NativeSelect>
+							) : (
+								<UiInput
+									dir="ltr"
+									aria-label={t("hostsDialog.hostEncryption")}
+									autoComplete="off"
+									spellCheck={false}
+									placeholder={selectedInbound?.encryption || t("hostsDialog.clientInherit")}
+									value={encryption}
+									disabled={!validSettings}
+									onChange={(event) => changeEncryption(event.target.value)}
 								/>
 							)}
-							{capabilities.mux && (
-								<HostToggle
-									label={t("hostsDialog.muxEnable")}
-									description={t("hostsPage.muxHint")}
-									isChecked={data.mux_enable}
-									onChange={(checked) => onChange("mux_enable", checked)}
-								/>
-							)}
-							{showsRequestHost && (
-								<HostToggle
-									label={t("hostsDialog.randomUserAgent")}
-									description={t("hostsPage.randomUserAgentHint")}
-									isChecked={data.random_user_agent}
-									onChange={(checked) => onChange("random_user_agent", checked)}
-								/>
-							)}
-							{showsSNI && showsRequestHost && (
-								<HostToggle
-									label={t("hostsDialog.useSniAsHost")}
-									description={t("hostsPage.useSniAsHostHint")}
-									isChecked={data.use_sni_as_host}
-									onChange={(checked) => onChange("use_sni_as_host", checked)}
-								/>
-							)}
-						</SimpleGrid>
-					</VStack>
+						</FormField>
+					)}
+
+					<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+						{data.allowinsecure ? (
+							<HostToggle
+								label={t("hostsDialog.allowinsecure")}
+								description={t("hostsPage.allowInsecureHint")}
+								checked={data.allowinsecure}
+								danger
+								onChange={(checked) => onChange("allowinsecure", checked)}
+							/>
+						) : null}
+						{capabilities.mux ? (
+							<HostToggle
+								label={t("hostsDialog.muxEnable")}
+								description={t("hostsPage.muxHint")}
+								checked={muxVisible}
+								onChange={onMuxChange}
+							/>
+						) : null}
+						{showsRequestHost ? (
+							<HostToggle
+								label={t("hostsDialog.randomUserAgent")}
+								description={t("hostsPage.randomUserAgentHint")}
+								checked={data.random_user_agent}
+								onChange={(checked) => onChange("random_user_agent", checked)}
+							/>
+						) : null}
+						{showsSNI && showsRequestHost ? (
+							<HostToggle
+								label={t("hostsDialog.useSniAsHost")}
+								description={t("hostsPage.useSniAsHostHint")}
+								checked={data.use_sni_as_host}
+								onChange={(checked) => onChange("use_sni_as_host", checked)}
+							/>
+						) : null}
+					</div>
 				</HostAdvancedSection>
-			)}
-			{supportsStreamSecurity && (
-				<HostAdvancedSection title={t("hostsDialog.clientSettings")} description={t("hostsDialog.clientSettingsHint")}>
-					<HostClientSettingsEditor value={data.client_settings} onChange={(value) => onChange("client_settings", value)} usesTLS={usesTLS} protocol={selectedInbound?.protocol} network={selectedInbound?.network} />
+			) : null}
+
+			{supportsStreamSecurity ? (
+				<HostAdvancedSection
+					title={t("hostsDialog.clientSettings")}
+					description={t("hostsDialog.clientSettingsHint")}
+				>
+					<HostClientSettingsEditor
+						value={data.client_settings}
+						onChange={(value) => onChange("client_settings", value)}
+						usesTLS={usesTLS}
+						protocol={selectedInbound?.protocol}
+						network={selectedInbound?.network}
+						inbound={selectedInbound}
+						alpn={effectiveALPN}
+						fingerprint={inheritedHostValue(data.fingerprint, selectedInbound?.fp)}
+						requestPath={data.path}
+						muxEnabled={muxVisible}
+						legacyVmess={data.host_encryption}
+						onVmessChange={() => onChange("host_encryption", "")}
+					/>
 				</HostAdvancedSection>
-			)}
-		</Stack>
+			) : null}
+		</div>
 	);
 };
 
 type HostDetailModalProps = {
 	host: HostState | null;
 	inboundOptions: InboundOption[];
-	isOpen: boolean;
+	open: boolean;
 	onClose: () => void;
 	onChange: <Key extends keyof HostData>(
 		uid: string,
@@ -1488,7 +1139,7 @@ type HostDetailModalProps = {
 const HostDetailModal: FC<HostDetailModalProps> = ({
 	host,
 	inboundOptions,
-	isOpen,
+	open: isOpen,
 	onClose,
 	onChange,
 	onChangeInbound,
@@ -1514,7 +1165,7 @@ const HostDetailModal: FC<HostDetailModalProps> = ({
 				: undefined,
 		[inboundOptions, host],
 	);
-	const isWireGuardInbound = selectedInbound?.protocol === "wireguard";
+	const requiresDNS = supportsHostDNS(selectedInbound?.protocol);
 	const remarkError = profileHostNameError(
 		selectedInbound?.protocol,
 		host?.data.remark ?? "",
@@ -1522,6 +1173,7 @@ const HostDetailModal: FC<HostDetailModalProps> = ({
 	const finalMaskError = host
 		? finalMaskValidationError(
 				fitHostToInbound(host.data, selectedInbound).finalmask,
+				finalMaskCapabilitiesForHost(host.data, selectedInbound),
 			)
 		: null;
 	const finalMaskValid = host ? finalMaskError === null : false;
@@ -1534,7 +1186,7 @@ const HostDetailModal: FC<HostDetailModalProps> = ({
 					!hostClientSettingsError(host.data.client_settings) &&
 					(host.data.address.trim() ||
 						rotationTextToOptions(host.data.address_options).length > 0) &&
-					(!isWireGuardInbound ||
+					(!requiresDNS ||
 						(host.data.dns_primary.trim() && host.data.dns_secondary.trim())),
 			)
 		: false;
@@ -1547,7 +1199,7 @@ const HostDetailModal: FC<HostDetailModalProps> = ({
 		}
 		return {
 			inboundTag: host.inboundTag,
-			...formatHostForApi(host.data, selectedInbound),
+			...formatHostForApi(host.data, selectedInbound, true, host.original),
 		};
 	}, [host, selectedInbound]);
 	useEffect(() => {
@@ -1572,44 +1224,23 @@ const HostDetailModal: FC<HostDetailModalProps> = ({
 			}
 			setJsonText(value);
 			try {
-				const parsed: unknown = JSON.parse(value);
-				if (!isFinalMaskObject(parsed)) {
-					throw new Error("Invalid JSON payload");
+				const next = parseHostEditorJSON(value, host.data, t("hostsPage.error.finalMaskObject"));
+				if (next.inboundTag && next.inboundTag !== host.inboundTag) {
+					next.data = switchHostInbound(next.data, inboundOptions.find((item) => item.value === next.inboundTag), selectedInbound);
 				}
-				const payload = parsed;
-				if (
-					Object.hasOwn(payload, "finalmask") &&
-					payload.finalmask !== null &&
-					!isFinalMaskObject(payload.finalmask)
-				) {
-					throw new Error(t("hostsPage.error.finalMaskObject"));
-				}
-				const nextInboundTag =
-					typeof payload.inboundTag === "string"
-						? payload.inboundTag
-						: host.inboundTag;
-
 				updatingFromJsonRef.current = true;
-				if (nextInboundTag !== host.inboundTag) {
-					onChangeInbound(host.uid, nextInboundTag);
+				if (next.inboundTag !== undefined && next.inboundTag !== host.inboundTag) {
+					onChangeInbound(host.uid, next.inboundTag);
 				}
-
 				(Object.keys(host.data) as Array<keyof HostData>).forEach((key) => {
-					if (Object.hasOwn(payload, key)) {
-						onChange(
-							host.uid,
-							key,
-							coerceHostValue(key, payload[key], host.data),
-						);
-					}
+					if (next.data[key] !== host.data[key]) onChange(host.uid, key, next.data[key]);
 				});
-
 				setJsonError(null);
 			} catch (error) {
 				setJsonError(error instanceof Error ? error.message : "Invalid JSON");
 			}
 		},
-		[host, onChange, onChangeInbound, t],
+		[host, onChange, onChangeInbound, inboundOptions, selectedInbound, t],
 	);
 
 	if (!host) {
@@ -1617,122 +1248,87 @@ const HostDetailModal: FC<HostDetailModalProps> = ({
 	}
 
 	return (
-		<Modal
-			isOpen={isOpen}
+		<HostDialogShell
+			open={isOpen}
 			onClose={onClose}
-			size="4xl"
-			scrollBehavior="inside"
-			isCentered
-			returnFocusOnClose={false}
-		>
-			<ModalOverlay bg="blackAlpha.400" />
-			<XrayModalContent mx="3" sx={HOST_MODAL_SX}>
-				<ModalCloseButton />
-				<XrayModalHeader
-					subtitle={isCloneMode ? t("hostsPage.clone.description") : undefined}
-				>
-					<AppleEmojiText>
-						{isCloneMode
-							? t("hostsPage.clone.title")
-							: host.data.remark || t("hostsPage.untitledHost")}
-					</AppleEmojiText>
-				</XrayModalHeader>
-				<XrayModalBody>
-					<Tabs isLazy className="xray-dialog-auto-sections" variant="unstyled">
-						<TabList>
-							<Tab>{t("form")}</Tab>
-							<Tab>{t("json")}</Tab>
-						</TabList>
-						<TabPanels>
-							<TabPanel px={0}>
-								<HostForm
-									data={host.data}
-									inboundTag={host.inboundTag}
-									inboundOptions={inboundOptions}
-									nodes={nodes}
-									onChange={(key, value) => onChange(host.uid, key, value)}
-									onChangeInbound={(value) => onChangeInbound(host.uid, value)}
-								/>
-							</TabPanel>
-							<TabPanel px={0}>
-								<VStack align="stretch" spacing={3}>
-									<Suspense fallback={<Spinner size="sm" />}>
-										<JsonEditor
-											json={jsonText}
-											onChange={handleJsonEditorChange}
-										/>
-									</Suspense>
-									{jsonError && (
-										<Text fontSize="sm" color="red.500">
-											{jsonError}
-										</Text>
-									)}
-								</VStack>
-							</TabPanel>
-						</TabPanels>
-					</Tabs>
-					{!isCloneMode && host?.data.id ? (
-						<EntityNotePanel entityType="host" entityKey={host.data.id} />
-					) : null}
-				</XrayModalBody>
-				<XrayModalFooter justifyContent="space-between">
+			page={!isCloneMode && host.data.id ? hostEntityPage(host.data, host.inboundTag) : undefined}
+			title={<bdi><AppleEmojiText>{isCloneMode ? t("hostsPage.clone.title") : host.data.remark || t("hostsPage.untitledHost")}</AppleEmojiText></bdi>}
+			subtitle={isCloneMode ? t("hostsPage.clone.description") : undefined}
+			form={
+				<div className="flex flex-col gap-5">
+					<HostForm
+						data={host.data}
+						inboundTag={host.inboundTag}
+						inboundOptions={inboundOptions}
+						nodes={nodes}
+						onChange={(key, value) => onChange(host.uid, key, value)}
+						onChangeInbound={(value) => onChangeInbound(host.uid, value)}
+					/>
+					{!isCloneMode && host?.data.id ? <EntityNotePanel entityType="host" entityKey={host.data.id} /> : null}
+				</div>
+			}
+			json={
+				<div className="flex flex-col items-stretch gap-3">
+					<Suspense fallback={<Spinner />}>
+						<JsonEditor json={jsonText} onChange={handleJsonEditorChange} />
+					</Suspense>
+					{jsonError ? <p className="text-sm text-destructive">{jsonError}</p> : null}
+				</div>
+			}
+			footer={
+				<>
 					{isCloneMode ? (
-						<Button size="sm" variant="ghost" onClick={onClose}>
+						<button type="button" onClick={onClose} className={buttonVariants({ variant: "ghost", size: "sm" })}>
 							{t("hostsPage.cancel")}
-						</Button>
+						</button>
 					) : (
 						<DeleteConfirmDialog
 							description={t("hostsPage.deleteConfirmation")}
-							isLoading={deleting}
+							loading={deleting}
 							onConfirm={() => onDelete(host.uid)}
 						>
-							<Button
-								size="sm"
-								variant="ghost"
-								colorScheme="red"
-								leftIcon={<DeleteIcon />}
-							>
+							<button type="button" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-destructive")}>
+								<DeleteIcon />
 								{t("delete")}
-							</Button>
+							</button>
 						</DeleteConfirmDialog>
 					)}
-					<HStack spacing={3}>
-						{!isCloneMode && onClone && (
-							<Button
-								size="sm"
-								variant="outline"
+					<div className="ms-auto flex flex-row flex-wrap items-center gap-2">
+						{!isCloneMode && onClone ? (
+							<button
+								type="button"
 								onClick={() => onClone(host.uid)}
-								isDisabled={saving || deleting}
+								disabled={saving || deleting}
+								className={buttonVariants({ variant: "outline", size: "sm" })}
 							>
 								{t("hostsPage.clone")}
-							</Button>
-						)}
-						<Button
-							size="sm"
-							variant="outline"
+							</button>
+						) : null}
+						<button
+							type="button"
 							onClick={() => onReset(host.uid)}
-							isDisabled={!dirty || saving}
+							disabled={!dirty || saving}
+							className={buttonVariants({ variant: "outline", size: "sm" })}
 						>
 							{t("reset")}
-						</Button>
-						<Button
-							size="sm"
-							colorScheme="primary"
+						</button>
+						<button
+							type="button"
 							onClick={() => onSave(host.uid)}
-							isDisabled={primaryDisabled}
-							isLoading={saving}
+							disabled={primaryDisabled || saving}
+							className={buttonVariants({ size: "sm" })}
 						>
 							{primaryLabel}
-						</Button>
-					</HStack>
-				</XrayModalFooter>
-			</XrayModalContent>
-		</Modal>
+						</button>
+					</div>
+				</>
+			}
+		/>
 	);
 };
 
 type CreateHostModalProps = {
-	isOpen: boolean;
+	open: boolean;
 	onClose: () => void;
 	inboundOptions: InboundOption[];
 	onSubmit: (values: CreateHostValues) => void;
@@ -1741,7 +1337,7 @@ type CreateHostModalProps = {
 };
 
 const CreateHostModal: FC<CreateHostModalProps> = ({
-	isOpen,
+	open: isOpen,
 	onClose,
 	inboundOptions,
 	onSubmit,
@@ -1750,100 +1346,67 @@ const CreateHostModal: FC<CreateHostModalProps> = ({
 }) => {
 	const { t } = useTranslation();
 	const initialRef = useRef<HTMLInputElement | null>(null);
+	const { data: effectiveDefaults } = useEffectiveDefaults(isOpen);
+	const hostDefaults = effectiveDefaults?.hosts;
 	const [formState, setFormState] = useState<CreateHostValues>(() =>
 		emptyCreateHostValues(inboundOptions[0]?.value ?? ""),
 	);
-	const [jsonText, setJsonText] = useState("");
+	const [jsonDraft, setJsonDraft] = useState<string | null>(null);
 	const [jsonError, setJsonError] = useState<string | null>(null);
-	const updatingFromJsonRef = useRef(false);
 	const selectedInbound = useMemo(
 		() =>
 			inboundOptions.find((option) => option.value === formState.inboundTag),
 		[inboundOptions, formState.inboundTag],
 	);
-	const isWireGuardInbound = selectedInbound?.protocol === "wireguard";
+	const requiresDNS = supportsHostDNS(selectedInbound?.protocol);
 	const remarkError = profileHostNameError(
 		selectedInbound?.protocol,
 		formState.remark,
 	);
 	const finalMaskError = finalMaskValidationError(
 		fitHostToInbound(formState, selectedInbound).finalmask,
+		finalMaskCapabilitiesForHost(formState, selectedInbound),
 	);
 	const finalMaskValid = finalMaskError === null;
 
 	useEffect(() => {
 		if (isOpen) {
-			updatingFromJsonRef.current = false;
-			setFormState(emptyCreateHostValues(inboundOptions[0]?.value ?? ""));
+			setJsonDraft(null);
+			const values = emptyCreateHostValues(inboundOptions[0]?.value ?? "", hostDefaults);
+			setFormState({ ...switchHostInbound(values, inboundOptions[0]), inboundTag: values.inboundTag });
 			setJsonError(null);
 			setTimeout(() => initialRef.current?.focus(), 150);
 		}
-	}, [inboundOptions, isOpen]);
+	}, [inboundOptions, isOpen, hostDefaults]);
 
-	const jsonPayload = useMemo(
-		() => ({
-			inboundTag: formState.inboundTag,
-			...formatHostForApi(formState, selectedInbound),
-		}),
-		[formState, selectedInbound],
-	);
+	// Derive the preview from the form without scheduling another state update
+	// on every keystroke. Preserve raw JSON while the user is editing it.
+	const jsonText = jsonDraft ?? JSON.stringify({
+		inboundTag: formState.inboundTag,
+		...formatHostForApi(formState, selectedInbound),
+	}, null, 2);
 
-	useEffect(() => {
-		if (!isOpen) {
-			return;
-		}
-		if (updatingFromJsonRef.current) {
-			updatingFromJsonRef.current = false;
-			return;
-		}
-		const formatted = JSON.stringify(jsonPayload, null, 2);
-		setJsonText((current) => (current === formatted ? current : formatted));
+	const changeForm = (patch: Partial<CreateHostValues>) => {
+		setJsonDraft(null);
 		setJsonError(null);
-	}, [isOpen, jsonPayload]);
+		setFormState((current) => ({ ...current, ...patch }));
+	};
 
 	const handleJsonEditorChange = useCallback(
 		(value: string) => {
-			setJsonText(value);
+			setJsonDraft(value);
 			try {
-				const parsed: unknown = JSON.parse(value);
-				if (!isFinalMaskObject(parsed)) {
-					throw new Error("Invalid JSON payload");
+				const next = parseHostEditorJSON(value, formState, t("hostsPage.error.finalMaskObject"));
+				if (next.inboundTag && next.inboundTag !== formState.inboundTag) {
+					next.data = switchHostInbound(next.data, inboundOptions.find((item) => item.value === next.inboundTag), selectedInbound);
 				}
-				const payload = parsed;
-				if (
-					Object.hasOwn(payload, "finalmask") &&
-					payload.finalmask !== null &&
-					!isFinalMaskObject(payload.finalmask)
-				) {
-					throw new Error(t("hostsPage.error.finalMaskObject"));
-				}
-				updatingFromJsonRef.current = true;
-				setFormState((current) => {
-					let next = {
-						...current,
-						inboundTag:
-							typeof payload.inboundTag === "string"
-								? payload.inboundTag
-								: current.inboundTag,
-					};
-					for (const key of Object.keys(EMPTY_HOST_DATA) as Array<
-						keyof HostData
-					>) {
-						if (Object.hasOwn(payload, key)) {
-							next = {
-								...next,
-								[key]: coerceHostValue(key, payload[key], current),
-							};
-						}
-					}
-					return next;
-				});
+				setFormState({ ...next.data, inboundTag: next.inboundTag ?? formState.inboundTag });
 				setJsonError(null);
 			} catch (error) {
 				setJsonError(error instanceof Error ? error.message : "Invalid JSON");
 			}
 		},
-		[t],
+		[formState, inboundOptions, selectedInbound, t],
 	);
 
 	const handleSubmit = () => {
@@ -1852,12 +1415,13 @@ const CreateHostModal: FC<CreateHostModalProps> = ({
 			!finalMaskValid ||
 			hostClientSettingsError(formState.client_settings) ||
 			!certificatePinsValid(formState.pinned_peer_cert_sha256) ||
+			(selectedInbound?.protocol === "vmess" && !hostEncryptionValid(formState.host_encryption)) ||
 			!formState.inboundTag ||
 			!formState.remark.trim() ||
 			Boolean(remarkError) ||
 			(!formState.address.trim() &&
 				rotationTextToOptions(formState.address_options).length === 0) ||
-			(isWireGuardInbound &&
+			(requiresDNS &&
 				(!formState.dns_primary.trim() || !formState.dns_secondary.trim()))
 		) {
 			return;
@@ -1866,99 +1430,75 @@ const CreateHostModal: FC<CreateHostModalProps> = ({
 	};
 
 	return (
-		<Modal
-			isOpen={isOpen}
+		<HostDialogShell
+			open={isOpen}
 			onClose={onClose}
-			size="4xl"
+			title={t("hostsPage.create.title")}
+			subtitle={t("hostsPage.create.description")}
 			initialFocusRef={initialRef}
-			scrollBehavior="inside"
-			isCentered
-			returnFocusOnClose={false}
-		>
-			<ModalOverlay bg="blackAlpha.400" />
-			<XrayModalContent mx="3" sx={HOST_MODAL_SX}>
-				<XrayModalHeader subtitle={t("hostsPage.create.description")}>
-					{t("hostsPage.create.title")}
-				</XrayModalHeader>
-				<ModalCloseButton />
-				<XrayModalBody>
-					<Tabs isLazy className="xray-dialog-auto-sections" variant="unstyled">
-						<TabList>
-							<Tab>{t("form")}</Tab>
-							<Tab>{t("json")}</Tab>
-						</TabList>
-						<TabPanels>
-							<TabPanel px={0}>
-								<HostForm
-									data={formState}
-									inboundTag={formState.inboundTag}
-									inboundOptions={inboundOptions}
-									nodes={nodes}
-									initialFocusRef={initialRef}
-									onChange={(key, value) =>
-										setFormState((current) => ({ ...current, [key]: value }))
-									}
-									onChangeInbound={(value) =>
-										setFormState((current) => ({
-											...current,
-											inboundTag: value,
-										}))
-									}
-								/>
-							</TabPanel>
-							<TabPanel px={0}>
-								<VStack align="stretch" spacing={3}>
-									<Suspense fallback={<Spinner size="sm" />}>
-										<JsonEditor
-											json={jsonText}
-											onChange={handleJsonEditorChange}
-										/>
-									</Suspense>
-									{jsonError && (
-										<Text fontSize="sm" color="red.500">
-											{jsonError}
-										</Text>
-									)}
-								</VStack>
-							</TabPanel>
-						</TabPanels>
-					</Tabs>
-				</XrayModalBody>
-				<XrayModalFooter justifyContent="flex-end">
-					<Button variant="ghost" onClick={onClose}>
+			form={
+				<HostForm
+					data={formState}
+					inboundTag={formState.inboundTag}
+					inboundOptions={inboundOptions}
+					nodes={nodes}
+					initialFocusRef={initialRef}
+					onChange={(key, value) => changeForm({ [key]: value })}
+					onChangeInbound={(inboundTag) => changeForm({ inboundTag })}
+				/>
+			}
+			json={
+				<div className="flex flex-col items-stretch gap-3">
+					<Suspense fallback={<Spinner />}>
+						<JsonEditor json={jsonText} onChange={handleJsonEditorChange} />
+					</Suspense>
+					{jsonError ? <p className="text-sm text-destructive">{jsonError}</p> : null}
+				</div>
+			}
+			footer={
+				<>
+					<button type="button" onClick={onClose} className={buttonVariants({ variant: "ghost", size: "sm" })}>
 						{t("hostsPage.cancel")}
-					</Button>
-					<Button
-						colorScheme="primary"
+					</button>
+					<button
+						type="button"
 						onClick={handleSubmit}
-						isLoading={isSubmitting}
-						isDisabled={
+						disabled={
+							isSubmitting ||
 							Boolean(jsonError) ||
 							!finalMaskValid ||
 							Boolean(hostClientSettingsError(formState.client_settings)) ||
 							!certificatePinsValid(formState.pinned_peer_cert_sha256) ||
+							(selectedInbound?.protocol === "vmess" && !hostEncryptionValid(formState.host_encryption)) ||
 							!formState.inboundTag ||
 							!formState.remark.trim() ||
 							Boolean(remarkError) ||
-							!rotationTextToOptions(formState.address).length ||
-							(isWireGuardInbound &&
-								(!formState.dns_primary.trim() ||
-									!formState.dns_secondary.trim()))
+							!rotationValue(formState, "address") ||
+							(requiresDNS && (!formState.dns_primary.trim() || !formState.dns_secondary.trim()))
 						}
+						className={cn(buttonVariants({ size: "sm" }), "ms-auto")}
 					>
 						{t("hostsPage.create.submit")}
-					</Button>
-				</XrayModalFooter>
-			</XrayModalContent>
-		</Modal>
+					</button>
+				</>
+			}
+		/>
 	);
 };
 export const HostsManager: FC = () => {
 	const { t } = useTranslation();
-	const toast = useToast();
+	
 	const hosts = useHosts((state) => state.hosts);
-	const fetchHosts = useHosts((state) => state.fetchHosts);
-	const isLoading = useHosts((state) => state.isLoading);
+	const ready = useHosts((state) => state.ready);
+	const [snapshot, setSnapshot] = useState<typeof hosts | null>(null);
+	const canReplace = ready && snapshot === hosts;
+	const fetchHostsStore = useHosts((state) => state.fetchHosts);
+	const invalidateLabels = useInvalidateLabels();
+	const fetchHosts = useCallback(async () => {
+		await fetchHostsStore();
+		void invalidateLabels();
+	}, [fetchHostsStore, invalidateLabels]);
+	const isLoading = useHosts((state) => state.loading);
 	const isPostLoading = useHosts((state) => state.isPostLoading);
 	const setHosts = useHosts((state) => state.setHosts);
 	const setHostStatus = useHosts((state) => state.setHostStatus);
@@ -1992,6 +1532,7 @@ export const HostsManager: FC = () => {
 	const [createOpen, setCreateOpen] = useState(false);
 	const [savingHostUid, setSavingHostUid] = useState<string | null>(null);
 	const [deletingUid, setDeletingUid] = useState<string | null>(null);
+	const [hostPendingDelete, setHostPendingDelete] = useState<HostState | null>(null);
 	const [bulkAction, setBulkAction] = useState<
 		"enable" | "disable" | "delete" | null
 	>(null);
@@ -2001,18 +1542,12 @@ export const HostsManager: FC = () => {
 			if (!errors.length) {
 				return false;
 			}
-			toast({
-				title: t("hostsPage.error.invalidHost"),
-				description: errors[0].startsWith("hostsPage.")
+			toast.error(t("hostsPage.error.invalidHost"), { description: errors[0].startsWith("hostsPage.") || errors[0].startsWith("hostsDialog.")
 					? t(errors[0])
-					: errors[0],
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+					: errors[0] });
 			return true;
 		},
-		[t, toast],
+		[t],
 	);
 
 	useEffect(() => {
@@ -2029,9 +1564,10 @@ export const HostsManager: FC = () => {
 		try {
 			const mapped = mapHostsToState(hosts);
 			applyHostItems(mapped);
+			setSnapshot(hosts);
 		} catch (error) {
 			console.error("Failed to map hosts to state:", error, hosts);
-			applyHostItems([]);
+			setSnapshot(null);
 		}
 	}, [hosts, applyHostItems]);
 
@@ -2058,12 +1594,15 @@ export const HostsManager: FC = () => {
 				if (["mtproto", "web"].includes(inbound.protocol.toLowerCase())) {
 					return;
 				}
+				const network = normalizeHostNetwork(inbound.method || inbound.network);
 				options.push({
-					label: `${inbound.tag} (${inbound.protocol.toUpperCase()} - ${inbound.network})`,
+					...inbound,
+					label: `${inbound.tag} (${inbound.protocol.toUpperCase()} - ${network})`,
 					value: inbound.tag,
 					protocol: inbound.protocol,
-					network: inbound.network,
+					network,
 					headerType: inbound.header_type,
+					shadowsocksMethod: typeof inbound.settings?.method === "string" ? inbound.settings.method : undefined,
 					alpn: inbound.alpn,
 					tls: inbound.tls,
 					flow: inbound.flow,
@@ -2091,23 +1630,29 @@ export const HostsManager: FC = () => {
 		[activeHosts, allHosts, includeDisabled],
 	);
 
+	const [tagFilter, setTagFilter] = useState<LabelFilterValue>(EMPTY_LABEL_FILTER);
 	const filteredHosts = useMemo(() => {
+		const tagged = tagFilter.tags.length
+			? baseFilteredHosts.filter((host) =>
+					matchesTagFilter(host.data.tags, tagFilter),
+				)
+			: baseFilteredHosts;
 		if (!searchQuery.trim()) {
-			return baseFilteredHosts;
+			return tagged;
 		}
-		return baseFilteredHosts.filter((host) => {
+		return tagged.filter((host) => {
 			const values = [
 				host.data.remark,
-				host.data.address,
-				host.data.host,
+				rotationValue(host.data, "address"),
+				rotationValue(host.data, "host"),
 				host.data.path,
-				host.data.sni,
+				rotationValue(host.data, "sni"),
 				host.inboundTag,
 				host.data.port != null ? String(host.data.port) : "",
 			];
 			return matchesAnySearch(values, searchQuery, searchMatch);
 		});
-	}, [baseFilteredHosts, searchMatch, searchQuery]);
+	}, [baseFilteredHosts, searchMatch, searchQuery, tagFilter]);
 
 	const displayedHosts = filteredHosts;
 
@@ -2159,6 +1704,7 @@ export const HostsManager: FC = () => {
 					host.inboundTag,
 					host.data,
 					inboundOptions.find((option) => option.value === host.inboundTag),
+					host.original,
 				),
 			)
 		) {
@@ -2172,22 +1718,12 @@ export const HostsManager: FC = () => {
 				inboundOptions,
 				uid,
 			);
-			await setHosts(payload);
+			await setHosts(payload, snapshot);
 			await fetchHosts();
-			toast({
-				title: t("hostsPage.saved"),
-				status: "success",
-				isClosable: true,
-				position: "top",
-			});
+			toast.success(t("hostsPage.saved"));
 			setSelectedHostUid(null);
-		} catch (_error) {
-			toast({
-				title: t("hostsPage.error.save"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+		} catch (error) {
+			generateErrorMessage(error, toast);
 		} finally {
 			setSavingHostUid(null);
 		}
@@ -2209,7 +1745,7 @@ export const HostsManager: FC = () => {
 		);
 	};
 
-	const openCloneModal = useCallback((uid: string) => {
+	const openCloneModal = (uid: string) => {
 		const source = hostItemsRef.current.find((item) => item.uid === uid);
 		if (!source) return;
 		const baseData = { ...cloneHostData(source.data), id: null };
@@ -2221,8 +1757,9 @@ export const HostsManager: FC = () => {
 			original: cloneHostData(baseData),
 		};
 		setSelectedHostUid(null);
+		resetHost(uid);
 		setCloneHost(cloneState);
-	}, []);
+	};
 
 	const updateCloneHost = <Key extends keyof HostData>(
 		uid: string,
@@ -2270,6 +1807,7 @@ export const HostsManager: FC = () => {
 					inboundOptions.find(
 						(option) => option.value === cloneHost.inboundTag,
 					),
+					cloneHost.original,
 				),
 			)
 		) {
@@ -2281,12 +1819,7 @@ export const HostsManager: FC = () => {
 			rotationTextToOptions(cloneHost.data.address_options)[0] ||
 			"";
 		if (!cloneHost.inboundTag || !remark || !address) {
-			toast({
-				title: t("hostsPage.clone.error"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+			toast.error(t("hostsPage.clone.error"));
 			return;
 		}
 
@@ -2315,23 +1848,13 @@ export const HostsManager: FC = () => {
 				inboundOptions,
 				newHost.uid,
 			);
-			await setHosts(payload);
+			await setHosts(payload, snapshot);
 			await fetchHosts();
-			toast({
-				title: t("hostsPage.clone.created"),
-				status: "success",
-				isClosable: true,
-				position: "top",
-			});
+			toast.success(t("hostsPage.clone.created"));
 			setCloneHost(null);
-		} catch (_error) {
+		} catch (error) {
 			applyHostItems(previousHosts);
-			toast({
-				title: t("hostsPage.clone.error"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+			generateErrorMessage(error, toast);
 		} finally {
 			setSavingHostUid(null);
 		}
@@ -2363,12 +1886,7 @@ export const HostsManager: FC = () => {
 			await fetchHosts();
 		} catch (_error) {
 			applyHostItems(previousHosts);
-			toast({
-				title: t("hostsPage.error.save"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+			toast.error(t("hostsPage.error.save"));
 		} finally {
 			setSavingHostUid(null);
 		}
@@ -2387,25 +1905,15 @@ export const HostsManager: FC = () => {
 				[host.inboundTag, host.initialInboundTag],
 				inboundOptions,
 			);
-			await setHosts(payload);
+			await setHosts(payload, snapshot);
 			await fetchHosts();
-			toast({
-				title: t("hostsPage.deleted"),
-				status: "success",
-				isClosable: true,
-				position: "top",
-			});
+			toast.success(t("hostsPage.deleted"));
 			if (selectedHostUid === uid) {
 				setSelectedHostUid(null);
 			}
 		} catch (_error) {
 			applyHostItems(previousHosts);
-			toast({
-				title: t("hostsPage.error.delete"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+			toast.error(t("hostsPage.error.delete"));
 		} finally {
 			setDeletingUid(null);
 		}
@@ -2440,25 +1948,15 @@ export const HostsManager: FC = () => {
 				affectedTags,
 				inboundOptions,
 			);
-			await setHosts(payload);
+			await setHosts(payload, snapshot);
 			await fetchHosts();
 			setSelectedHostUids([]);
-			toast({
-				title: isActive
+			toast.success(isActive
 					? t("hostsPage.bulkEnabled")
-					: t("hostsPage.bulkDisabled"),
-				status: "success",
-				isClosable: true,
-				position: "top",
-			});
+					: t("hostsPage.bulkDisabled"));
 		} catch (_error) {
 			applyHostItems(previousHosts);
-			toast({
-				title: t("hostsPage.error.save"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+			toast.error(t("hostsPage.error.save"));
 		} finally {
 			setBulkAction(null);
 		}
@@ -2484,23 +1982,13 @@ export const HostsManager: FC = () => {
 				affectedTags,
 				inboundOptions,
 			);
-			await setHosts(payload);
+			await setHosts(payload, snapshot);
 			await fetchHosts();
 			setSelectedHostUids([]);
-			toast({
-				title: t("hostsPage.bulkDeleted"),
-				status: "success",
-				isClosable: true,
-				position: "top",
-			});
+			toast.success(t("hostsPage.bulkDeleted"));
 		} catch (_error) {
 			applyHostItems(previousHosts);
-			toast({
-				title: t("hostsPage.error.delete"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+			toast.error(t("hostsPage.error.delete"));
 		} finally {
 			setBulkAction(null);
 		}
@@ -2531,7 +2019,6 @@ export const HostsManager: FC = () => {
 			};
 
 			const nextHosts = sortHosts([...hostItemsRef.current, newHost]);
-			applyHostItems(nextHosts);
 
 			const payload = buildInboundPayload(
 				nextHosts,
@@ -2539,100 +2026,104 @@ export const HostsManager: FC = () => {
 				inboundOptions,
 				newHost.uid,
 			);
-			await setHosts(payload);
+			await setHosts(payload, snapshot);
 			await fetchHosts();
-			toast({
-				title: t("hostsPage.created"),
-				status: "success",
-				isClosable: true,
-				position: "top",
-			});
+			toast.success(t("hostsPage.created"));
 			setCreateOpen(false);
-		} catch (_error) {
-			toast({
-				title: t("hostsPage.error.create"),
-				status: "error",
-				isClosable: true,
-				position: "top",
-			});
+		} catch (error) {
+			generateErrorMessage(error, toast);
 		} finally {
 			setSavingHostUid(null);
 		}
 	};
 
-	const hostSummaryItems = useMemo<ResourceSummaryItem[]>(() => {
+	const { i18n } = useTranslation();
+	const locale = i18n.language || "en";
+
+	const hostOverview = useMemo(() => {
 		const total = allHosts.length;
 		const disabled = allHosts.filter((host) => host.data.is_disabled).length;
-		const enabled = total - disabled;
 		const inboundCount = new Set(allHosts.map((host) => host.inboundTag)).size;
-		return [
-			{
+		const withSni = allHosts.filter((host) => Boolean(rotationValue(host.data, "sni"))).length;
+		const tones = ["bg-panel-info", "bg-panel-accent", "bg-panel-text-muted/60"];
+		const segments = proxyHostSecurity.map(({ value, title }, index) => ({
+			key: value,
+			label: value === "inbound_default" ? t("common.default") : title,
+			value: allHosts.filter((host) => hostSecurityChoice(host.data.security) === value).length,
+			tone: tones[index],
+		}));
+		const isFiltered = displayedHosts.length !== total;
+
+		return {
+			total: {
 				label: t("total"),
 				value: total,
-				colorScheme: "gray",
+				caption: isFiltered
+					? `${t("usersPage.filtered")}: ${displayedHosts.length}`
+					: `${t("pages.xray.Inbounds")}: ${inboundCount}`,
 			},
-			{
-				label: t("nodes.enabled"),
-				value: enabled,
-				colorScheme: "green",
+			rows: [
+				{
+					key: "enabled",
+					label: t("nodes.enabled"),
+					value: total - disabled,
+					tone: "bg-panel-success",
+				},
+				{
+					key: "disabled",
+					label: t("nodes.disabled"),
+					value: disabled,
+					tone: "bg-panel-danger",
+				},
+			],
+			distribution: { label: t("hostsDialog.security"), segments },
+			extra: {
+				label: t("hostsDialog.sni"),
+				value: withSni,
+				caption: total ? `${Math.round((withSni / total) * 100)}%` : undefined,
 			},
-			{
-				label: t("nodes.disabled"),
-				value: disabled,
-				colorScheme: "red",
-			},
-			{
-				label: t("pages.xray.Inbounds"),
-				value: inboundCount,
-				colorScheme: "purple",
-			},
-			{
-				label: t("usersPage.filtered"),
-				value: displayedHosts.length,
-				colorScheme: "teal",
-			},
-		];
+		};
 	}, [allHosts, displayedHosts.length, t]);
 
 	const renderRotationValues = useCallback(
 		(value: string, emptyLabel: string) => {
 			const values = rotationTextToOptions(value);
 			if (!values.length) {
-				return <Text color="panel.textMuted">{emptyLabel}</Text>;
+				return <p className="text-panel-text-muted">{emptyLabel}</p>;
 			}
 			const visible = values.slice(0, 2);
 			const hiddenCount = values.length - visible.length;
 			return (
-				<Tooltip
-					label={values.join(", ")}
-					isDisabled={values.length <= visible.length}
-					hasArrow
-					placement="top"
-				>
-					<HStack spacing={1} flexWrap="wrap" maxW="full">
+				<Tooltip>
+<TooltipTrigger asChild>
+					<div className="flex flex-row items-center gap-1 flex-wrap max-w-full">
 						{visible.map((item) => (
-							<Tag key={item} size="sm" maxW="120px">
-								<Text as="span" noOfLines={1}>
+							<Badge key={item} className="max-w-[120px]">
+								<span className="truncate">
 									{item}
-								</Text>
-							</Tag>
+								</span>
+							</Badge>
 						))}
 						{hiddenCount > 0 && (
-							<Tag size="sm" colorScheme="blue">
+							<Badge className="bg-blue-100 text-blue-800 hover:bg-blue-200 dark:bg-blue-500/20 dark:text-blue-200">
 								+{hiddenCount}
-							</Tag>
+							</Badge>
 						)}
-					</HStack>
-				</Tooltip>
+					</div>
+				</TooltipTrigger>
+<TooltipContent>{values.join(", ")}</TooltipContent>
+</Tooltip>
 			);
 		},
 		[],
 	);
 
+	const [hostSorting, setHostSorting] = useState<SortingState>([]);
 	const hostColumns = useMemo<DataTableColumn<HostState>[]>(
 		() => [
 			{
 				id: "remark",
+				sortValue: (host) => host.data.remark ?? "",
 				header: t("hostsPage.host"),
 				isPrimary: true,
 				priority: "primary",
@@ -2645,33 +2136,34 @@ export const HostsManager: FC = () => {
 					const dirty = isHostDirty(host);
 					const hostName = host.data.remark || t("hostsPage.untitledHost");
 					return (
-						<Stack spacing={0.5} minW={0}>
-							<Tooltip
-								label={<AppleEmojiText>{hostName}</AppleEmojiText>}
-								isDisabled={hostName.length <= 24}
-							>
-								<Text fontWeight="semibold" noOfLines={1}>
-									<AppleEmojiText>{hostName}</AppleEmojiText>
-								</Text>
-							</Tooltip>
-							<HStack spacing={1} flexWrap="wrap">
+						<div className="flex flex-col gap-0.5 min-w-0!">
+							<Tooltip>
+<TooltipTrigger asChild>
+								<p className="font-semibold truncate">
+									<bdi><AppleEmojiText>{hostName}</AppleEmojiText></bdi>
+								</p>
+							</TooltipTrigger>
+<TooltipContent>{<AppleEmojiText>{hostName}</AppleEmojiText>}</TooltipContent>
+</Tooltip>
+							<div className="flex flex-row items-center gap-1 flex-wrap">
 								{host.data.id != null && (
-									<Text fontSize="xs" color="panel.textMuted">
+									<p className="text-[0.75rem] text-panel-text-muted">
 										ID: {host.data.id}
-									</Text>
+									</p>
 								)}
 								{dirty && (
-									<Tag size="sm" colorScheme="orange">
+									<Badge className="bg-orange-100 text-orange-800 hover:bg-orange-200 dark:bg-orange-500/20 dark:text-orange-200">
 										{t("hostsPage.unsaved")}
-									</Tag>
+									</Badge>
 								)}
-							</HStack>
-						</Stack>
+							</div>
+						</div>
 					);
 				},
 			},
 			{
 				id: "status",
+				sortValue: (host) => (host.data.is_disabled ? 1 : 0),
 				header: t("usersTable.status"),
 				priority: "high",
 				width: "112px",
@@ -2682,19 +2174,16 @@ export const HostsManager: FC = () => {
 				mobilePriority: 1,
 				mobileMetaLabel: t("usersTable.status"),
 				cell: (host) => (
-					<Text
-						fontSize="sm"
-						fontWeight="semibold"
-						color={host.data.is_disabled ? "red.400" : "green.400"}
-					>
+					<p className={cn("text-[0.875rem] font-semibold", host.data.is_disabled ? "text-red-400" : "text-green-400")}>
 						{t(
 							host.data.is_disabled ? "hostsPage.inactive" : "hostsPage.active",
 						)}
-					</Text>
+					</p>
 				),
 			},
 			{
 				id: "address",
+				sortValue: (host) => host.data.address ?? "",
 				header: t("hostsDialog.address"),
 				priority: "high",
 				width: { base: "210px", lg: "240px", xl: "280px" },
@@ -2703,10 +2192,11 @@ export const HostsManager: FC = () => {
 				mobilePriority: 1,
 				mobileMetaLabel: t("hostsDialog.address"),
 				cell: (host) =>
-					renderRotationValues(host.data.address, t("hostsPage.noAddress")),
+					renderRotationValues(rotationValue(host.data, "address"), t("hostsPage.noAddress")),
 			},
 			{
 				id: "port",
+				sortValue: (host) => host.data.port ?? 0,
 				header: t("port"),
 				priority: "high",
 				width: "72px",
@@ -2716,19 +2206,16 @@ export const HostsManager: FC = () => {
 				mobileMetaLabel: t("port"),
 				cell: (host) =>
 					host.data.port != null ? (
-						<Text
-							fontWeight="semibold"
-							dir="ltr"
-							sx={{ unicodeBidi: "isolate" }}
-						>
+						<p dir="ltr" className="font-semibold [unicode-bidi:isolate]">
 							{host.data.port}
-						</Text>
+						</p>
 					) : (
-						<Text color="panel.textMuted">-</Text>
+						<p className="text-panel-text-muted">-</p>
 					),
 			},
 			{
 				id: "inbound",
+				sortValue: (host) => host.inboundTag ?? "",
 				header: t("hostsPage.inboundLabel"),
 				priority: "high",
 				width: { base: "150px", lg: "160px", xl: "190px" },
@@ -2741,26 +2228,43 @@ export const HostsManager: FC = () => {
 						(option) => option.value === host.inboundTag,
 					);
 					return (
-						<Stack spacing={0.5} minW={0}>
-							<Text fontWeight="semibold" noOfLines={1}>
-								{host.inboundTag}
-							</Text>
+						<div className="flex flex-col gap-0.5 min-w-0!">
+							<p className="font-semibold truncate">
+								<bdi>{host.inboundTag}</bdi>
+							</p>
 							{(!inbound || inbound.validationError) && (
-								<Tooltip label={inbound?.validationError || t("diagnostics.missingInbound", { tag: host.inboundTag })} hasArrow>
-									<Tag size="sm" colorScheme="red" w="fit-content">{t("diagnostics.broken")}</Tag>
-								</Tooltip>
+								<Tooltip>
+<TooltipTrigger asChild>
+									<Badge className={cn("bg-destructive/10 text-destructive", "w-fit")}>{t("diagnostics.broken")}</Badge>
+								</TooltipTrigger>
+<TooltipContent>{inbound?.validationError || t("diagnostics.missingInbound", { tag: host.inboundTag })}</TooltipContent>
+</Tooltip>
 							)}
-							<Text fontSize="xs" color="panel.textMuted" noOfLines={1}>
+							<p className="text-[0.75rem] text-panel-text-muted truncate">
 								{inbound
 									? `${inbound.protocol.toUpperCase()} / ${inbound.network}`
 									: t("hostsPage.unknownInbound")}
-							</Text>
-						</Stack>
+							</p>
+						</div>
 					);
 				},
 			},
 			{
+				id: "tags",
+				header: t("tags.title"),
+				priority: "low",
+				hideBelow: "lg",
+				width: "170px",
+				maxWidth: "220px",
+				mobilePriority: 7,
+				mobileMetaLabel: t("tags.title"),
+				cell: (host) => (
+					<TagChips tags={host.data.tags} limit={2} />
+				),
+			},
+			{
 				id: "sni",
+				sortValue: (host) => host.data.sni ?? "",
 				header: t("hostsDialog.sni"),
 				priority: "low",
 				hideBelow: "xl",
@@ -2769,10 +2273,11 @@ export const HostsManager: FC = () => {
 				maxWidth: "220px",
 				mobilePriority: 4,
 				mobileMetaLabel: t("hostsDialog.sni"),
-				cell: (host) => renderRotationValues(host.data.sni, "-"),
+				cell: (host) => renderRotationValues(rotationValue(host.data, "sni"), "-"),
 			},
 			{
 				id: "request_host",
+				sortValue: (host) => host.data.host ?? "",
 				header: t("hostsDialog.host"),
 				priority: "low",
 				hideBelow: "xl",
@@ -2781,10 +2286,11 @@ export const HostsManager: FC = () => {
 				maxWidth: "220px",
 				mobilePriority: 5,
 				mobileMetaLabel: t("hostsDialog.host"),
-				cell: (host) => renderRotationValues(host.data.host, "-"),
+				cell: (host) => renderRotationValues(rotationValue(host.data, "host"), "-"),
 			},
 			{
 				id: "security",
+				sortValue: (host) => hostSecurityChoice(host.data.security),
 				header: t("hostsDialog.security"),
 				priority: "low",
 				hideBelow: "xl",
@@ -2793,9 +2299,9 @@ export const HostsManager: FC = () => {
 				mobilePriority: 6,
 				mobileMetaLabel: t("hostsDialog.security"),
 				cell: (host) => (
-					<Tag size="sm" colorScheme="blue">
-						{host.data.security || "inbound_default"}
-					</Tag>
+					<Badge className="bg-blue-100 text-blue-800 hover:bg-blue-200 dark:bg-blue-500/20 dark:text-blue-200">
+						{host.data.security === "tls" ? "TLS" : host.data.security === "force_none" ? "None" : t("common.default")}
+					</Badge>
 				),
 			},
 		],
@@ -2815,112 +2321,103 @@ export const HostsManager: FC = () => {
 				id: "toggle",
 				label: isActive ? t("phpmyadmin.disableAction") : t("hostsPage.enable"),
 				icon: isActive ? (
-					<XCircleIcon width={16} />
+					<CircleX className="w-[16px]" />
 				) : (
-					<CheckCircleIcon width={16} />
+					<CircleCheck className="w-[16px]" />
 				),
 				onClick: () => toggleActive(host.uid, !isActive),
-				isDisabled: isPostLoading,
+				disabled: isPostLoading,
 			},
 			{
 				id: "delete",
 				label: t("delete"),
-				icon: <TrashIcon width={16} />,
+				icon: <Trash2 className="w-[16px]" />,
 				isDanger: true,
-				render: (_row, onMenuClose) => (
-					<DeleteConfirmDialog
-						description={t("hostsPage.deleteConfirmation")}
-						isLoading={deletingUid === host.uid && isPostLoading}
-						onConfirm={async () => {
-							await handleDeleteHost(host.uid);
-							onMenuClose();
-						}}
-					>
-						<MenuItem
-							icon={<TrashIcon width={16} />}
-							color="red.400"
-							isDisabled={isPostLoading}
-							onClick={(event) => event.stopPropagation()}
-						>
-							{t("delete")}
-						</MenuItem>
-					</DeleteConfirmDialog>
-				),
+				onClick: () => setHostPendingDelete(host),
 			},
 		];
 	};
 
 	return (
-		<VStack align="stretch" spacing={4}>
-			<ResourceListCard
-				title={t("hostsPage.listHeader")}
-				summaryItems={hostSummaryItems}
-				actions={
-					<Button
-						colorScheme="primary"
-						size="sm"
-						onClick={() => setCreateOpen(true)}
-						leftIcon={<AddIcon />}
-						isDisabled={!inboundOptions.length}
-						h="36px"
-						px={3}
-						borderRadius="4px"
-					>
-						{t("hostsPage.addHost")}
-					</Button>
-				}
-				footerActions={
-					<ResourceRefreshButton
-						aria-label={t("hostsPage.refresh")}
-						label={t("hostsPage.refresh")}
-						icon={<ArrowPathIcon width={16} />}
-						isLoading={isRefreshing}
-						onClick={fetchHosts}
+		<div className="flex flex-col items-stretch gap-4">
+			{!canReplace && !isLoading && <p role="alert">{t("hostsPage.refreshRequired")}</p>}
+			<ConfirmDialog
+				open={Boolean(hostPendingDelete)}
+				onClose={() => {
+					if (isPostLoading) return;
+					setHostPendingDelete(null);
+				}}
+				onConfirm={async () => {
+					if (!hostPendingDelete) return;
+					await handleDeleteHost(hostPendingDelete.uid);
+					setHostPendingDelete(null);
+				}}
+				title={t("common.confirmAction")}
+				description={t("hostsPage.deleteConfirmation")}
+				confirmLabel={t("delete")}
+				colorScheme="red"
+				loading={isPostLoading}
+			/>
+			<div className="border border-panel-border! bg-panel-surface rounded-xl overflow-hidden">
+				<OverviewBand
+					total={hostOverview.total}
+					rows={hostOverview.rows}
+					distribution={hostOverview.distribution}
+					extra={hostOverview.extra}
+					locale={locale}
+				/>
+				<div className="border-t border-panel-border! p-3">
+					<div className="flex flex-col gap-2 md:flex-row md:items-center">
+						<div className="min-w-0 flex-1"><div className="flex flex-col gap-2 md:flex-row md:items-center">
+					<div className="flex min-w-0 flex-1 flex-row items-center gap-2">
+					<SearchInput value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t("hostsPage.searchPlaceholder")} containerProps={{ className: "min-w-0 flex-1 md:w-[320px] md:flex-none" }} matchOptions={searchMatch} onMatchOptionsChange={setSearchMatch} />
+					<DataTableSortMenu
+						options={buildSortOptions(hostColumns, displayedHosts)}
+						sorting={hostSorting}
+						onSortingChange={setHostSorting}
 					/>
-				}
-			>
-				<Stack
-					direction={{ base: "column", sm: "row" }}
-					spacing={2}
-					align={{ base: "stretch", sm: "center" }}
-					flexWrap="wrap"
-				>
-					<SearchInput
-						value={searchQuery}
-						onChange={(event) => setSearchQuery(event.target.value)}
-						placeholder={t("hostsPage.searchPlaceholder")}
-						containerProps={{ w: { base: "full", md: "320px" } }}
-						matchOptions={searchMatch}
-						onMatchOptionsChange={setSearchMatch}
-					/>
-					<Checkbox
-						isChecked={includeDisabled}
-						onChange={(event) => setIncludeDisabled(event.target.checked)}
-					>
-						{t("hostsPage.showDisabled")}
-					</Checkbox>
-				</Stack>
-			</ResourceListCard>
+					</div>
+					<TagFilterButton type="host" value={tagFilter} onChange={setTagFilter} />
+					<label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={includeDisabled} onCheckedChange={(checked: boolean) => setIncludeDisabled(checked)} /><span>{t("hostsPage.showDisabled")}</span></label>
+				</div></div>
+						<div className="flex shrink-0 items-center justify-end gap-1">
+							<ResourceRefreshButton
+								aria-label={t("hostsPage.refresh")}
+								label={t("hostsPage.refresh")}
+								icon={<RefreshCw className="w-[16px]" />}
+								loading={isRefreshing}
+								onClick={fetchHosts}
+							/>
+							<Button onClick={() => setCreateOpen(true)} disabled={!canReplace || isPostLoading || !inboundOptions.length} size="sm" className="h-[36px] px-3 rounded-[4px]">{<AddIcon />}
+								{t("hostsPage.addHost")}
+							</Button>
+						</div>
+					</div>
+				</div>
+			</div>
 
 			<DataTable
 				ariaLabel={t("hostsPage.tabHosts")}
 				data={displayedHosts}
 				columns={hostColumns}
+				sorting={hostSorting}
+				onSortingChange={setHostSorting}
+				showSortMenu={false}
 				getRowId={(host) => host.uid}
-				isLoading={isInitialLoading}
+				loading={isInitialLoading}
 				loadingRows={5}
 				emptyState={
-					<Box textAlign="center" color="panel.textMuted">
+					<div className="text-center text-panel-text-muted">
 						{showSearchEmptyState
 							? t("hostsPage.searchEmpty")
 							: t("hostsPage.emptyState")}
-					</Box>
+					</div>
 				}
 				rowActions={hostRowActions}
-				actionsDisplay="menu"
+
 				actionsPlacement="end"
 				actionsColumnWidth="60px"
-				showActionsOnHover
+
 				enableSelection
 				selectedRowIds={selectedHostUids}
 				selectedCount={selectedHostUids.length}
@@ -2937,54 +2434,33 @@ export const HostsManager: FC = () => {
 					);
 					return (
 						<>
-							<Button
-								size="sm"
-								variant="outline"
-								leftIcon={<CheckCircleIcon width={16} />}
-								isLoading={bulkAction === "enable"}
-								isDisabled={
+							<Button disabled={
 									Boolean(bulkAction) ||
 									isPostLoading ||
 									enableTargets.length === 0
-								}
-								onClick={() => handleBulkToggleHosts(enableTargets, true)}
-							>
+								} onClick={() => handleBulkToggleHosts(enableTargets, true)} variant="outline" size="sm" loading={bulkAction === "enable"}>{<CircleCheck className="w-[16px]" />}
 								{t("hostsPage.enable")}
 							</Button>
-							<Button
-								size="sm"
-								variant="outline"
-								leftIcon={<XCircleIcon width={16} />}
-								isLoading={bulkAction === "disable"}
-								isDisabled={
+							<Button disabled={
 									Boolean(bulkAction) ||
 									isPostLoading ||
 									disableTargets.length === 0
-								}
-								onClick={() => handleBulkToggleHosts(disableTargets, false)}
-							>
+								} onClick={() => handleBulkToggleHosts(disableTargets, false)} variant="outline" size="sm" loading={bulkAction === "disable"}>{<CircleX className="w-[16px]" />}
 								{t("phpmyadmin.disableAction")}
 							</Button>
 							<DeleteConfirmDialog
 								description={t("hostsPage.confirmBulkDelete", {
 									count: selectedRows.length,
 								})}
-								isLoading={bulkAction === "delete"}
-								isDisabled={selectedRows.length === 0}
+								loading={bulkAction === "delete"}
+								disabled={selectedRows.length === 0}
 								onConfirm={() => handleBulkDeleteHosts(selectedRows)}
 							>
-								<Button
-									size="sm"
-									variant="outline"
-									colorScheme="red"
-									leftIcon={<TrashIcon width={16} />}
-									isLoading={bulkAction === "delete"}
-									isDisabled={
+								<Button disabled={
 										Boolean(bulkAction) ||
 										isPostLoading ||
 										selectedRows.length === 0
-									}
-								>
+									} variant="outline" size="sm" loading={bulkAction === "delete"} className="border border-destructive/50 bg-transparent text-destructive hover:bg-destructive/10">{<Trash2 className="w-[16px]" />}
 									{t("delete")}
 								</Button>
 							</DeleteConfirmDialog>
@@ -2992,22 +2468,12 @@ export const HostsManager: FC = () => {
 					);
 				}}
 				mobileBreakpoint="md"
-				tableProps={{
-					w: "full",
-					sx: {
-						tableLayout: "fixed",
-						"& th, & td": {
-							px: { base: 2, xl: 2.5 },
-							py: 2.5,
-							verticalAlign: "middle",
-						},
-					},
-				}}
+				tableProps={{ className: "w-full [table-layout:fixed] [&_th]:px-2 [&_td]:px-2 [&_th]:py-2.5 [&_td]:py-2.5 [&_th]:align-middle [&_td]:align-middle xl:[&_th]:px-2.5 xl:[&_td]:px-2.5" }}
 			/>
 
 			{createOpen && (
 				<CreateHostModal
-					isOpen={createOpen}
+					open={createOpen}
 					onClose={() => setCreateOpen(false)}
 					inboundOptions={inboundOptions}
 					onSubmit={handleCreateHost}
@@ -3020,8 +2486,8 @@ export const HostsManager: FC = () => {
 				<HostDetailModal
 					host={selectedHost}
 					inboundOptions={inboundOptions}
-					isOpen={Boolean(selectedHost)}
-					onClose={() => setSelectedHostUid(null)}
+					open={Boolean(selectedHost)}
+					onClose={() => { resetHost(selectedHost.uid); setSelectedHostUid(null); }}
 					onChange={updateHost}
 					onChangeInbound={updateHostInbound}
 					onSave={saveHost}
@@ -3044,7 +2510,7 @@ export const HostsManager: FC = () => {
 				<HostDetailModal
 					host={cloneHost}
 					inboundOptions={inboundOptions}
-					isOpen={Boolean(cloneHost)}
+					open={Boolean(cloneHost)}
 					onClose={() => setCloneHost(null)}
 					onChange={updateCloneHost}
 					onChangeInbound={updateCloneInbound}
@@ -3059,7 +2525,7 @@ export const HostsManager: FC = () => {
 					nodes={nodes}
 				/>
 			)}
-		</VStack>
+		</div>
 	);
 };
 

@@ -80,6 +80,7 @@ func (s Service) wgProfiles(ctx context.Context, userID int64, hostTag string, i
 		}
 		item.ServiceHostOrders = orders[*item.ServiceID]
 	}
+	hosts = s.repo.personalizeConfigHosts(ctx, &item, hosts)
 	if strings.TrimSpace(item.ServerIP) == "" {
 		item.ServerIP = s.repo.configServerIP(ctx)
 	}
@@ -284,7 +285,7 @@ func wgHostDNSServers(host Host) []string {
 }
 
 func normalizeWGProfileSettings(settings map[string]any) map[string]any {
-	out := make(map[string]any, len(settings)+8)
+	out := make(map[string]any, len(settings))
 	for key, value := range settings {
 		out[key] = value
 	}
@@ -323,6 +324,9 @@ func buildWGConfigBody(privateKey string, clientAddress string, serverPublicKey 
 	writeWGLine(&b, "")
 	writeWGLine(&b, "[Peer]")
 	writeWGLine(&b, "PublicKey = "+serverPublicKey)
+	if psk := wgPresharedKey(settings); psk != "" {
+		writeWGLine(&b, "PresharedKey = "+psk)
+	}
 	writeWGLine(&b, "Endpoint = "+endpoint)
 	writeWGLine(&b, "AllowedIPs = "+strings.Join(stringList(settings["allowed_ips"]), ", "))
 	if keepalive := jsonvalue.Int(settings["persistent_keepalive"]); keepalive > 0 {
@@ -342,12 +346,15 @@ func buildAWGConfigBody(privateKey string, clientAddress string, serverPublicKey
 	if mtu := jsonvalue.Int(settings["mtu"]); mtu > 0 {
 		writeWGLine(&b, "MTU = "+fmt.Sprint(mtu))
 	}
-	for _, item := range []struct{ name, key string }{{"Jc", "jc"}, {"Jmin", "jmin"}, {"Jmax", "jmax"}, {"S1", "s1"}, {"S2", "s2"}, {"H1", "h1"}, {"H2", "h2"}, {"H3", "h3"}, {"H4", "h4"}} {
-		writeWGLine(&b, item.name+" = "+fmt.Sprint(jsonvalue.Int(settings[item.key])))
+	for _, line := range awgObfuscationLines(settings) {
+		writeWGLine(&b, line)
 	}
 	writeWGLine(&b, "")
 	writeWGLine(&b, "[Peer]")
 	writeWGLine(&b, "PublicKey = "+serverPublicKey)
+	if psk := wgPresharedKey(settings); psk != "" {
+		writeWGLine(&b, "PresharedKey = "+psk)
+	}
 	writeWGLine(&b, "Endpoint = "+endpoint)
 	writeWGLine(&b, "AllowedIPs = "+strings.Join(stringList(settings["allowed_ips"]), ", "))
 	if keepalive := jsonvalue.Int(settings["persistent_keepalive"]); keepalive > 0 {
@@ -356,18 +363,58 @@ func buildAWGConfigBody(privateKey string, clientAddress string, serverPublicKey
 	return b.String()
 }
 
+func awgObfuscationLines(settings map[string]any) []string {
+	text := func(key string) string {
+		return strings.TrimSpace(strings.NewReplacer("\r", "", "\n", "").Replace(jsonvalue.String(settings[key])))
+	}
+	lines := []string{}
+	for _, item := range []struct{ name, key string }{{"Jc", "jc"}, {"Jmin", "jmin"}, {"Jmax", "jmax"}, {"S1", "s1"}, {"S2", "s2"}} {
+		lines = append(lines, item.name+" = "+fmt.Sprint(jsonvalue.Int(settings[item.key])))
+	}
+	for _, item := range []struct{ name, key string }{{"S3", "s3"}, {"S4", "s4"}} {
+		if value := text(item.key); value != "" {
+			lines = append(lines, item.name+" = "+value)
+		}
+	}
+	for _, item := range []struct{ name, key string }{{"H1", "h1"}, {"H2", "h2"}, {"H3", "h3"}, {"H4", "h4"}} {
+		value := text(item.key)
+		if !strings.Contains(value, "-") {
+			value = fmt.Sprint(jsonvalue.Int(settings[item.key]))
+		}
+		lines = append(lines, item.name+" = "+value)
+	}
+	for _, item := range []struct{ name, key string }{
+		{"I1", "i1"}, {"I2", "i2"}, {"I3", "i3"}, {"I4", "i4"}, {"I5", "i5"},
+		{"HeaderProtectionKey", "header_protection_key"}, {"ContentPaddingAddition", "content_padding_addition"},
+		{"RekeyAfterTime", "rekey_after_time"}, {"RekeyTimeout", "rekey_timeout"}, {"RejectAfterTime", "reject_after_time"},
+		{"KeepaliveTimeout", "keepalive_timeout"}, {"MaxHandshakeAttempts", "max_handshake_attempts"},
+	} {
+		if value := text(item.key); value != "" {
+			lines = append(lines, item.name+" = "+value)
+		}
+	}
+	for _, item := range []struct{ name, key string }{{"RandomTrailers", "random_trailers"}, {"DisableCookies", "disable_cookies"}} {
+		if enabled, _ := settings[item.key].(bool); enabled {
+			lines = append(lines, item.name+" = on")
+		}
+	}
+	return lines
+}
+
 func buildWGURI(remark string, address string, port string, privateKey string, clientAddress string, serverPublicKey string, settings map[string]any) string {
 	values := url.Values{}
 	values.Set("address", clientAddress)
 	values.Set("publickey", serverPublicKey)
-	values.Set("reserved", wgReservedBytes(settings))
+	if reserved := wgReservedBytes(settings); reserved != "" {
+		values.Set("reserved", reserved)
+	}
 	if allowed := stringList(settings["allowed_ips"]); len(allowed) > 0 {
 		values.Set("allowedips", strings.Join(allowed, ","))
 	}
 	if dns := stringList(settings["dns_servers"]); len(dns) > 0 {
 		values.Set("dns", strings.Join(dns, ","))
 	}
-	if psk := strings.TrimSpace(jsonvalue.FirstNonEmpty(settings["pre_shared_key"], settings["preshared_key"], settings["presharedKey"])); psk != "" {
+	if psk := wgPresharedKey(settings); psk != "" {
 		values.Set("presharedkey", psk)
 	}
 	if mtu := jsonvalue.Int(settings["mtu"]); mtu > 0 {
@@ -395,7 +442,7 @@ func wgReservedBytes(settings map[string]any) string {
 			return strings.Join(parts, ",")
 		}
 	}
-	return "0,0,0"
+	return ""
 }
 
 func wgServerPublicKey(settings map[string]any) (string, error) {
@@ -524,4 +571,8 @@ func WGSafePathComponent(value string) string {
 		return "wireguard"
 	}
 	return out
+}
+
+func wgPresharedKey(settings map[string]any) string {
+	return strings.TrimSpace(jsonvalue.FirstNonEmpty(settings["pre_shared_key"], settings["preshared_key"], settings["presharedKey"]))
 }

@@ -49,8 +49,10 @@ type File struct {
 }
 
 type ProcessOperationsRequest struct {
-	NodeID int64 `json:"node_id,omitempty"`
-	Limit  int   `json:"limit,omitempty"`
+	NodeID     int64 `json:"node_id,omitempty"`
+	Limit      int   `json:"limit,omitempty"`
+	ConfigOnly bool  `json:"config_only,omitempty"`
+	GlobalOnly bool  `json:"global_only,omitempty"`
 }
 
 type ProcessOperationsResult struct {
@@ -210,7 +212,7 @@ type NodeListItem struct {
 	ProxyHost              *string          `json:"proxy_host"`
 	ProxyPort              *int64           `json:"proxy_port"`
 	ProxyUsername          *string          `json:"proxy_username"`
-	ProxyPassword          *string          `json:"proxy_password"`
+	ProxyHasPassword       bool             `json:"proxy_has_password"`
 	Status                 string           `json:"status"`
 	AgentStatus            string           `json:"agent_status"`
 	XrayStatus             string           `json:"xray_status"`
@@ -219,6 +221,9 @@ type NodeListItem struct {
 	Capabilities           []string         `json:"capabilities,omitempty"`
 	ProtocolStatuses       []ProtocolStatus `json:"protocol_statuses,omitempty"`
 	Message                *string          `json:"message"`
+	SyncError              *string          `json:"sync_error"`
+	SyncErrorDetail        *string          `json:"sync_error_detail"`
+	SyncErrorAttempts      int              `json:"sync_error_attempts"`
 	XrayVersion            *string          `json:"xray_version"`
 	NodeServiceVersion     *string          `json:"node_service_version"`
 	NodeInstallMode        *string          `json:"node_install_mode"`

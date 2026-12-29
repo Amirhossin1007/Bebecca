@@ -71,7 +71,7 @@ func TestRunMigrationsFreshSQLiteAndDoubleRun(t *testing.T) {
 	assertNoTable(t, ctx, db, "sqlite", "template_inbounds_association")
 	assertNoTable(t, ctx, db, "sqlite", "exclude_inbounds_association")
 	assertNoTable(t, ctx, db, "sqlite", "access_insights")
-	assertTableColumns(t, ctx, db, "sqlite", "hosts", []string{"id", "remark", "inbound_tag", "noise_setting", "finalmask", "random_user_agent", "dns_primary", "dns_secondary"})
+	assertTableColumns(t, ctx, db, "sqlite", "hosts", []string{"id", "remark", "inbound_tag", "noise_setting", "finalmask", "random_user_agent", "dns_primary", "dns_secondary", "xray_json_template"})
 	assertNoColumn(t, ctx, db, "sqlite", "hosts", "sort")
 	assertTableColumns(t, ctx, db, "sqlite", "nodes", []string{"id", "name", "note", "certificate", "certificate_key", "xray_config_mode"})
 	assertNoColumn(t, ctx, db, "sqlite", "nodes", "use_nobetci")
@@ -98,8 +98,9 @@ func TestRunMigrationsFreshSQLiteAndDoubleRun(t *testing.T) {
 	assertTableColumns(t, ctx, db, "sqlite", "services", []string{"id", "name", "description", "flow", "used_traffic", "lifetime_used_traffic", "users_usage", "subscription_placeholder_settings"})
 	assertTableColumns(t, ctx, db, "sqlite", "service_admins", []string{"admin_id", "service_id", "used_traffic", "lifetime_used_traffic", "created_traffic", "data_limit", "users_limit", "traffic_limit_mode", "show_user_traffic", "delete_user_usage_limit", "deleted_users_usage"})
 	assertTableColumns(t, ctx, db, "sqlite", "service_hosts", []string{"service_id", "host_id", "sort", "created_at"})
+	assertCompositeHostSchema(t, ctx, db, "sqlite")
 	assertTableColumns(t, ctx, db, "sqlite", "settings", []string{"dashboard_path", "record_node_usage", "phpmyadmin_enabled", "phpmyadmin_port", "phpmyadmin_path", "phpmyadmin_public_url", "phpmyadmin_login_mode", "phpmyadmin_username", "phpmyadmin_password"})
-	assertTableColumns(t, ctx, db, "sqlite", "subscription_settings", []string{"subscription_profile_title", "subscription_support_url", "subscription_aliases", "subscription_path", "subscription_ports", "happ_subscription_template", "incy_subscription_template", "client_routing_rules", "subscription_placeholder_enabled", "subscription_placeholder_remark"})
+	assertTableColumns(t, ctx, db, "sqlite", "subscription_settings", []string{"subscription_profile_title", "subscription_support_url", "subscription_aliases", "subscription_path", "subscription_ports", "happ_subscription_template", "incy_subscription_template", "client_routing_rules", "subscription_placeholder_enabled", "subscription_placeholder_remark", "subscription_web_push_enabled"})
 	assertTableColumns(t, ctx, db, "sqlite", "subscription_domains", []string{"domain", "admin_id", "email", "provider", "alt_names"})
 	assertTableColumns(t, ctx, db, "sqlite", "vpn_user_sessions", []string{"node_id", "user_id", "protocol", "session_id", "assigned_ip", "client_ip", "ended_at"})
 	assertTableColumns(t, ctx, db, "sqlite", "user_online_ips", []string{"node_id", "user_id", "protocol", "ip", "last_seen_at"})
@@ -117,6 +118,10 @@ func TestRunMigrationsFreshSQLiteAndDoubleRun(t *testing.T) {
 	assertNoIndex(t, ctx, db, "sqlite", "hosts", "ix_hosts_inbound_tag_sort_id")
 	assertIndex(t, ctx, db, "sqlite", "hosts", "ix_hosts_inbound_tag")
 	assertTableColumns(t, ctx, db, "sqlite", "warp_accounts", []string{"device_id", "access_token", "license_key", "private_key", "public_key"})
+	assertTableColumns(t, ctx, db, "sqlite", "user_push_subscriptions", []string{"id", "user_id", "endpoint_hash", "endpoint", "p256dh", "auth", "user_agent", "page_url", "lang", "created_at", "updated_at", "last_success_at"})
+	assertIndex(t, ctx, db, "sqlite", "user_push_subscriptions", "ux_user_push_subscriptions_endpoint")
+	assertIndex(t, ctx, db, "sqlite", "user_push_subscriptions", "ix_user_push_subscriptions_user")
+	assertTableColumns(t, ctx, db, "sqlite", "user_push_alert_states", []string{"user_id", "sent_mask", "alert_prefs", "updated_at"})
 
 	if err := RunMigrations(ctx, db, "sqlite"); err != nil {
 		t.Fatalf("second run migrations: %v", err)
@@ -173,6 +178,11 @@ func TestRunMigrationsExternalDatabase(t *testing.T) {
 	}
 	if !version.HasGoose || version.GooseVersion != latestGooseVersion {
 		t.Fatalf("unexpected external version: %#v", version)
+	}
+	assertTableColumns(t, ctx, pool.DB, pool.Dialect, "hosts", []string{"xray_json_template"})
+	assertCompositeHostSchema(t, ctx, pool.DB, pool.Dialect)
+	if NormalizeDialect(pool.Dialect) == "mysql" {
+		assertCompositeHostServiceCascade(t, ctx, pool.DB)
 	}
 	for _, table := range []string{"admins", "users", "nodes", "services", "subscription_settings", "goose_db_version"} {
 		hasTable, err := HasTable(ctx, pool.DB, pool.Dialect, table)
@@ -564,6 +574,80 @@ func TestRunMigrationsToSQLite(t *testing.T) {
 		t.Fatalf("unexpected final version: %#v", finalVersion)
 	}
 	assertTableColumns(t, ctx, db, "sqlite", "services", []string{"id", "name", "used_traffic"})
+}
+
+func TestHostXrayJSONTemplateUpgrade(t *testing.T) {
+	const rules = `[{"pattern":"(?i)^v2rayng/\\d+\\.\\d+","result":"v2ray-json"}]`
+	const template = `{"dns":{"servers":["9.9.9.9"]}}`
+	for _, source := range []struct {
+		name            string
+		upstreamVersion int64
+		templateVersion int64
+	}{
+		{"upstream-84", 84, 0},
+		{"upstream-85", 85, 0},
+		{"host-template-84", 83, 84},
+		{"host-template-85", 84, 85},
+	} {
+		t.Run(source.name, func(t *testing.T) {
+			ctx := t.Context()
+			db := openSQLiteTestDB(t)
+			if err := RunMigrationsTo(ctx, db, "sqlite", 83); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.ExecContext(ctx, `INSERT INTO subscription_settings (id, client_routing_rules) VALUES (1, ?)`, rules); err != nil {
+				t.Fatal(err)
+			}
+			if source.upstreamVersion >= 84 {
+				if err := RunMigrationsTo(ctx, db, "sqlite", source.upstreamVersion); err != nil {
+					t.Fatal(err)
+				}
+				assertNoColumn(t, ctx, db, "sqlite", "hosts", "xray_json_template")
+				// An admin may have removed the legacy rule after migrating.
+				if _, err := db.ExecContext(ctx, `UPDATE subscription_settings SET xray_json_format = 'legacy', client_routing_rules = ?`, rules); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if source.templateVersion != 0 {
+				assertNoTable(t, ctx, db, "sqlite", "service_composite_hosts")
+				if _, err := db.ExecContext(ctx, `ALTER TABLE hosts ADD COLUMN xray_json_template TEXT NULL`); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.ExecContext(ctx, `INSERT INTO goose_db_version (version_id, is_applied) VALUES (?, 1)`, source.templateVersion); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.ExecContext(ctx, `INSERT INTO hosts (id, remark, address, inbound_tag, xray_json_template) VALUES (5, 'h1', 'example.com', 'in', ?)`, template); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := RunMigrationsTo(ctx, db, "sqlite", 86); err != nil {
+				t.Fatal(err)
+			}
+			assertCompositeHostSchema(t, ctx, db, "sqlite")
+			assertTableColumns(t, ctx, db, "sqlite", "hosts", []string{"xray_json_template"})
+			var format, routing string
+			if err := db.QueryRowContext(ctx, `SELECT xray_json_format, client_routing_rules FROM subscription_settings LIMIT 1`).Scan(&format, &routing); err != nil {
+				t.Fatal(err)
+			}
+			if source.upstreamVersion >= 84 {
+				if format != "legacy" || routing != rules {
+					t.Fatalf("changed admin settings: %q, %s", format, routing)
+				}
+			} else if format != "flat" || strings.Count(routing, "v2ray-json-legacy") != 1 {
+				t.Fatalf("missing Xray format migration: %q, %s", format, routing)
+			}
+			if source.templateVersion == 0 {
+				return
+			}
+			var stored string
+			if err := db.QueryRowContext(ctx, `SELECT xray_json_template FROM hosts WHERE id = 5`).Scan(&stored); err != nil {
+				t.Fatal(err)
+			}
+			if stored != template {
+				t.Fatalf("changed host template: %s", stored)
+			}
+		})
+	}
 }
 
 func TestRepairDuplicateUsernamesPreservesExistingUsernames(t *testing.T) {

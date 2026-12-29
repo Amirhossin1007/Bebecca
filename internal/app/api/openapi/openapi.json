@@ -671,7 +671,7 @@
           "Users"
         ],
         "summary": "List users",
-        "description": "List users with search, filters, sorting, owner/service scope, optional links, and traffic visibility enforcement.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRoute details: Use repeated `username` or `filter` query parameters when needed. `links=true` asks the server to include subscription/config link fields, which costs extra DB/template work.",
+        "description": "List users with search, filters, sorting, owner/service scope, optional links, and traffic visibility enforcement.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRoute details: Use repeated `username` or `filter` query parameters when needed. `links=true` asks the server to include subscription/config link fields, which costs extra DB/template work.\n\nUse the repeatable `user_id` query parameter to filter by stable ID. A reassigned exact `username` filter returns 409.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Offset"
@@ -744,11 +744,26 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              }
+            }
           }
         ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "getUsers"
@@ -799,7 +814,7 @@
           "Users"
         ],
         "summary": "Get user",
-        "description": "Return a single user detail including subscription/config links and sanitized traffic values.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.",
+        "description": "Return a single user detail including subscription/config links and sanitized traffic values.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nFor a name held by more than one account over time, returns 409. Use the ID endpoint for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -811,6 +826,9 @@
           },
           "404": {
             "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "getUserUsername"
@@ -820,7 +838,7 @@
           "Users"
         ],
         "summary": "Update user",
-        "description": "Update user fields, service assignment, status, next plans, credential key, and node operation queue state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Only send fields you want to change. `next_plan` was removed; use `next_plans`. If a legacy `setservice-<id>` inbound is supplied, Rebecca converts it to service assignment; ordinary inbound selection is rejected.",
+        "description": "Update user fields, service assignment, status, next plans, credential key, and node operation queue state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Only send fields you want to change. `next_plan` was removed; use `next_plans`. If a legacy `setservice-<id>` inbound is supplied, Rebecca converts it to service assignment; ordinary inbound selection is rejected.\n\nFor a name held by more than one account over time, returns 409. Use the ID endpoint for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -832,6 +850,9 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "putUserUsername"
@@ -841,7 +862,7 @@
           "Users"
         ],
         "summary": "Delete user",
-        "description": "Soft-delete a user and enqueue remove_user for runtime nodes.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "description": "Soft-delete a user and enqueue remove_user for runtime nodes.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nFor a name held by more than one account over time, returns 409. Use the ID endpoint for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -850,9 +871,135 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "deleteUserUsername"
+      }
+    },
+    "/api/users/by-id/{id}": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get user",
+        "description": "Return a single user detail including subscription/config links and sanitized traffic values.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nThe response contains the stable numeric user ID in `id`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "getUserById"
+      },
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Update user",
+        "description": "Update user fields, service assignment, status, next plans, credential key, and node operation queue state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Only send fields you want to change. `next_plan` was removed; use `next_plans`. If a legacy `setservice-<id>` inbound is supplied, Rebecca converts it to service assignment; ordinary inbound selection is rejected.\n\nSend `username` to change the name and free the previous one. Names are case-insensitively unique among non-deleted users.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/requestBodies/JSON"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "putUserById"
+      },
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Delete user",
+        "description": "Soft-delete a user and enqueue remove_user for runtime nodes.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "deleteUserById"
+      },
+      "patch": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Partially update a user by ID",
+        "description": "Update user fields, service assignment, status, next plans, credential key, and node operation queue state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Only send fields you want to change. `next_plan` was removed; use `next_plans`. If a legacy `setservice-<id>` inbound is supplied, Rebecca converts it to service assignment; ordinary inbound selection is rejected.\n\nSend `username` to change the name and free the previous one. Names are case-insensitively unique among non-deleted users.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 32,
+                    "pattern": "^[A-Za-z0-9._@-]+$"
+                  }
+                },
+                "additionalProperties": true
+              },
+              "example": {
+                "username": "new_name"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "patchUserById"
       }
     },
     "/api/v2/users/{username}": {
@@ -861,7 +1008,7 @@
           "Users"
         ],
         "summary": "Update user",
-        "description": "Versioned alias for updating a user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Versioned update alias. Same validation and side effects as `PUT /api/user/{username}`.",
+        "description": "Versioned alias for updating a user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Versioned update alias. Same validation and side effects as `PUT /api/user/{username}`.\n\nReturns 409 if the name has been assigned to different accounts. Use `PUT /api/users/by-id/{id}` for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -873,6 +1020,9 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "putV2UsersUsername"
@@ -884,7 +1034,7 @@
           "Users"
         ],
         "summary": "User usage",
-        "description": "Return traffic usage points for one user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.",
+        "description": "Return traffic usage points for one user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nFor a name held by more than one account over time, returns 409. Use the ID endpoint for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -899,9 +1049,64 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "getUserUsernameUsage"
+      }
+    },
+    "/api/users/by-id/{id}/usage": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "User usage",
+        "description": "Return traffic usage points for one user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          },
+          {
+            "$ref": "#/components/parameters/Start"
+          },
+          {
+            "$ref": "#/components/parameters/End"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "getUserByIdUsage"
+      }
+    },
+    "/api/users/by-id/{id}/ips": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Get online IPs by user ID",
+        "description": "Return the online IPs for one user. Authenticate with an admin bearer token or API key. Existing user and traffic visibility permissions apply.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "getUserByIdIps"
       }
     },
     "/api/user/{username}/reset": {
@@ -910,7 +1115,7 @@
           "Users"
         ],
         "summary": "Reset user usage",
-        "description": "Reset a user's usage counters and enqueue runtime update if needed.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "description": "Reset a user's usage counters and enqueue runtime update if needed.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nFor a name held by more than one account over time, returns 409. Use the ID endpoint for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -919,9 +1124,35 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "postUserUsernameReset"
+      }
+    },
+    "/api/users/by-id/{id}/reset": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Reset user usage",
+        "description": "Reset a user's usage counters and enqueue runtime update if needed.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "postUserByIdReset"
       }
     },
     "/api/user/{username}/revoke_sub": {
@@ -930,7 +1161,7 @@
           "Users"
         ],
         "summary": "Revoke subscription",
-        "description": "Rotate user subscription credential, clear legacy proxy credentials, and update runtime state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Rotates the subscription credential and clears legacy per-protocol proxy rows for that user, moving the account to the new credential-key model.",
+        "description": "Rotate user subscription credential, clear legacy proxy credentials, and update runtime state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Rotates the subscription credential and clears legacy per-protocol proxy rows for that user, moving the account to the new credential-key model.\n\nFor a name held by more than one account over time, returns 409. Use the ID endpoint for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -939,9 +1170,35 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "postUserUsernameRevokeSub"
+      }
+    },
+    "/api/users/by-id/{id}/revoke_sub": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Revoke subscription",
+        "description": "Rotate user subscription credential, clear legacy proxy credentials, and update runtime state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Rotates the subscription credential and clears legacy per-protocol proxy rows for that user, moving the account to the new credential-key model.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "postUserByIdRevokeSub"
       }
     },
     "/api/user/{username}/active-next": {
@@ -950,7 +1207,7 @@
           "Users"
         ],
         "summary": "Activate next plan",
-        "description": "Apply the next queued plan to a user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "description": "Apply the next queued plan to a user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nFor a name held by more than one account over time, returns 409. Use the ID endpoint for that account.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Username"
@@ -959,9 +1216,35 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "postUserUsernameActiveNext"
+      }
+    },
+    "/api/users/by-id/{id}/active-next": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Activate next plan",
+        "description": "Apply the next queued plan to a user.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "postUserByIdActiveNext"
       }
     },
     "/api/users/actions": {
@@ -970,13 +1253,16 @@
           "Users"
         ],
         "summary": "Bulk user action",
-        "description": "Run bulk actions such as expire adjustment, traffic adjustment, status cleanup, activation, disable, and service change.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Supported actions include expire adjustments, traffic adjustments, cleanup_status, activate_users, disable_users, and change_service. Service/admin scopes and per-service limits are enforced server-side.",
+        "description": "Run bulk actions such as expire adjustment, traffic adjustment, status cleanup, activation, disable, and service change.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an active authenticated admin. Standard admins are limited to users they own and services assigned to them; traffic fields may be zeroed when visibility is disabled.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Supported actions include expire adjustments, traffic adjustments, cleanup_status, activate_users, disable_users, and change_service. Service/admin scopes and per-service limits are enforced server-side.\n\nUse the `user_ids` array to target accounts by ID. Legacy `usernames` requests return 409 if a selected name has been assigned to different accounts.",
         "requestBody": {
           "$ref": "#/components/requestBodies/JSON"
         },
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "operationId": "postUsersActions"
@@ -1032,14 +1318,47 @@
           "Services"
         ],
         "summary": "Create service",
-        "description": "Create a service, assign hosts, assign admins, and persist all changes transactionally.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an authenticated admin. Listing/detail respects service visibility. Service mutation, admin limits, reset, and auto-inbound actions require sudo/full_access.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "description": "Create a service with its host and admin assignments in one transaction. Requires full access or sudo with Services permission. Optional `composite_hosts` groups reference hosts assigned in this request. Omit group IDs on creation. Omitting the array or sending `[]` creates no groups. Invalid input, including `null`, returns 400. A duplicate service name returns 409.",
         "requestBody": {
-          "$ref": "#/components/requestBodies/JSON"
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {"$ref": "#/components/schemas/ServiceWrite"},
+                  {
+                    "type": "object",
+                    "required": ["name", "hosts"],
+                    "properties": {
+                      "composite_hosts": {"type": "array", "items": {"not": {"required": ["id"]}}}
+                    }
+                  }
+                ]
+              },
+              "example": {
+                "name": "Europe",
+                "hosts": [{"host_id": 11}, {"host_id": 12}, {"host_id": 13}],
+                "composite_hosts": [{
+                  "name": "Europe Auto",
+                  "members": [
+                    {"host_id": 11, "mode": "inherit"},
+                    {"host_id": 12, "mode": "inherit"},
+                    {"host_id": 13, "mode": "inherit"}
+                  ],
+                  "strategy": "roundRobin",
+                  "fallback_host_id": 12,
+                  "other_clients": "expand"
+                }]
+              }
+            }
+          }
         },
         "responses": {
           "201": {
-            "$ref": "#/components/responses/JSON"
-          }
+            "$ref": "#/components/responses/ServiceDetail"
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
         },
         "operationId": "postV2Services"
       }
@@ -1050,7 +1369,7 @@
           "Services"
         ],
         "summary": "Get service",
-        "description": "Return service detail, assigned hosts, assigned admins, and service limit state.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an authenticated admin. Listing/detail respects service visibility. Service mutation, admin limits, reset, and auto-inbound actions require sudo/full_access.",
+        "description": "Return host assignments, admins and limits for a service visible to the authenticated admin. Global admins and admins with Hosts permission can read `composite_hosts` here. Other callers receive service details without that field.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ServiceID"
@@ -1058,7 +1377,7 @@
         ],
         "responses": {
           "200": {
-            "$ref": "#/components/responses/JSON"
+            "$ref": "#/components/responses/ServiceDetail"
           }
         },
         "operationId": "getV2ServicesServiceId"
@@ -1068,19 +1387,44 @@
           "Services"
         ],
         "summary": "Update service",
-        "description": "Update service name, description, hosts, admin assignments, and enqueue config sync when hosts change.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an authenticated admin. Listing/detail respects service visibility. Service mutation, admin limits, reset, and auto-inbound actions require sudo/full_access.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "description": "Update the supplied service fields atomically. Requires full access or sudo with Services permission. Omit `composite_hosts` to preserve existing groups. An array replaces all groups in order, and `[]` clears them. Include each retained group's ID. Send `hosts` and `composite_hosts` together to change assignments and groups in one request. Changes to the service's active inbound tags trigger node synchronization. Invalid groups or `null` return 400. A duplicate service name or removing a host required by a preserved group returns 409.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ServiceID"
           }
         ],
         "requestBody": {
-          "$ref": "#/components/requestBodies/JSON"
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ServiceWrite"},
+              "examples": {
+                "replace": {
+                  "summary": "Keep group 7 and replace its members using configured host options",
+                  "value": {
+                    "composite_hosts": [{
+                      "id": 7,
+                      "name": "Europe Auto",
+                      "members": [
+                        {"host_id": 11, "mode": "pairs", "pairs": [{"address": "192.0.2.1", "sni": "a.example"}]},
+                        {"host_id": 12, "mode": "product", "addresses": ["192.0.2.2", "192.0.2.3"], "snis": ["b.example", "c.example"]}
+                      ],
+                      "strategy": "leastLoad",
+                      "monitoring": {"interval_seconds": 30, "sampling": 3, "timeout_seconds": 5},
+                      "other_clients": "omit"
+                    }]
+                  }
+                },
+                "clear": {"summary": "Remove all groups and keep the assigned hosts", "value": {"composite_hosts": []}}
+              }
+            }
+          }
         },
         "responses": {
           "200": {
-            "$ref": "#/components/responses/JSON"
-          }
+            "$ref": "#/components/responses/ServiceDetail"
+          },
+          "400": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"}
         },
         "operationId": "putV2ServicesServiceId"
       },
@@ -1364,6 +1708,115 @@
         "operationId": "getNodesUsage"
       }
     },
+    "/api/settings/node-connectivity": {
+      "get": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Get Node-to-Master listener settings",
+        "description": "Requires a full-access admin. Returns the current revision, configuration source, effective bind and advertised endpoint, certificate status, eligible certificates, and dependent node count. listener_bound describes the local socket; reverse_available also requires a usable TLS identity. Neither confirms external reachability. Certificate keys, proxy passwords and trust material are omitted.",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "getNodeConnectivitySettings"
+      },
+      "put": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Apply Node-to-Master listener settings",
+        "description": "Requires a full-access admin and an Authorization bearer header or a same-origin session. Validates the certificate, trust and state key, binds the local socket, and applies the change without restarting the panel. A stale revision, an occupied port, a conflicting legacy environment configuration or a change that would strand dependent nodes returns HTTP 409. Errors use a stable code in detail.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled",
+                  "mode"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "Controls whether Rebecca starts the listener. Fresh installations without saved listener settings use automatic mode."
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "automatic",
+                      "custom"
+                    ]
+                  },
+                  "primary_host": {
+                    "type": "string",
+                    "description": "Explicit primary hostname or IP for automatic mode."
+                  },
+                  "custom_host": {
+                    "type": "string",
+                    "description": "Advertised hostname or IP in custom mode."
+                  },
+                  "public_port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "default": 62443
+                  },
+                  "listen_port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535,
+                    "default": 62443
+                  },
+                  "bind_host": {
+                    "type": "string",
+                    "description": "Local IP. Empty binds all interfaces."
+                  },
+                  "certificate": {
+                    "type": "string",
+                    "description": "Managed certificate record name or @gateway for the configured gateway pair."
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Revision from GET; zero for first configuration."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "operationId": "putNodeConnectivitySettings"
+      }
+    },
     "/api/node/settings": {
       "get": {
         "tags": [
@@ -1400,7 +1853,7 @@
           "Nodes"
         ],
         "summary": "Create node",
-        "description": "Create a node using generated or pending certificate material and enqueue initial sync.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires sudo/full_access. Node calls use Go node controller and gRPC/mTLS where runtime communication is needed.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Create payload may include certificate material directly or a `certificate_token` returned by `/api/node/certificate/new`. The response includes `node_certificate` and one-time `node_certificate_key`; the dashboard combines them into a single node install bundle for the installer. `add_as_new_host` is removed and ignored by the Go flow.",
+        "description": "Create a node using generated or pending certificate material and enqueue initial sync.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires sudo/full_access. Node calls use Go node controller and gRPC/mTLS where runtime communication is needed.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.\n\nRoute details: Create payload may include certificate material directly or a `certificate_token` returned by `/api/node/certificate/new`. The optional `transport` object accepts the same direction and proxy fields as the transport endpoint, with generation 0 for creation. A node-to-master creation can omit the address and control port. The response includes `node_certificate` and one-time `node_certificate_key`; the dashboard combines them into a single node install bundle for the installer. `add_as_new_host` is removed and ignored by the Go flow.",
         "requestBody": {
           "$ref": "#/components/requestBodies/JSON"
         },
@@ -1413,6 +1866,455 @@
           }
         },
         "operationId": "postNode"
+      }
+    },
+    "/api/node/{node_id}/transport": {
+      "get": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Get node control transport",
+        "description": "Returns the requested and active management directions and their generations, connection and install availability, and the saved reverse proxy configuration. Use the requested generation when submitting another change. The proxy password is omitted.",
+        "operationId": "getNodeControlTransport",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Request a node control transport change",
+        "description": "Requests a management direction or reverse proxy change for this node. Send the current requested generation to detect concurrent edits. The panel verifies the proposed path before switching the active connection.",
+        "operationId": "putNodeControlTransport",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "direction",
+                  "generation"
+                ],
+                "properties": {
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "master_to_node",
+                      "node_to_master"
+                    ]
+                  },
+                  "generation": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Generation from the latest GET response."
+                  },
+                  "reverse_proxy": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "",
+                          "http",
+                          "socks5"
+                        ]
+                      },
+                      "host": {
+                        "type": "string"
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 65535
+                      },
+                      "username": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "reverse_proxy_password": {
+                    "type": "string",
+                    "writeOnly": true,
+                    "description": "Omit to keep the stored password. Send an empty value to clear it."
+                  },
+                  "node_certificate_pem": {
+                    "type": "string",
+                    "description": "Optional public reverse identity for offline enrollment."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/JSON"
+          },
+          "202": {
+            "description": "The requested transport is awaiting activation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/node/{node_id}/transport/diagnostics": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Diagnose the saved active node connection",
+        "description": "Requires sudo/full_access. Send an empty request body. The diagnostic uses the active saved route and a read-only management health RPC. A failed or unavailable node connection is reported in the diagnostic result.",
+        "operationId": "diagnoseNodeControlTransport",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connection diagnostic completed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["active_direction", "active_generation", "status", "stage", "code", "duration_ms"],
+                  "properties": {
+                    "active_direction": {"type": "string", "enum": ["master_to_node", "node_to_master"]},
+                    "active_generation": {"type": "integer", "minimum": 0},
+                    "status": {"type": "string", "enum": ["ok", "failed", "waiting", "skipped"]},
+                    "stage": {"type": "string", "enum": ["configuration", "proxy", "tls", "transport", "handshake", "reverse_session", "health"]},
+                    "code": {"type": "string", "description": "A stable outcome code. Examples include ok, proxy_authentication, waiting_for_node, and health_timeout."},
+                    "duration_ms": {"type": "integer", "minimum": 0},
+                    "runtime_running": {"type": "boolean", "description": "Present when the node reported runtime state."}
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/node/{node_id}/transport/install-token": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Create a 15-minute installation command for a new node",
+        "description": "A node administrator can issue a ticket for the current saved generation of an unused node. Issuing another ticket immediately supersedes the earlier one. Deliver it privately to the intended node.",
+        "operationId": "issueNodeInstallTicket",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replaces any unconsumed ticket for this node.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "expires": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Unix seconds"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "expires"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "generation": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "generation"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/node-install/{node_id}/prepare": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Read ports and the private bootstrap for this ticket",
+        "description": "The installer authenticates with its node-specific bearer ticket and reads the ports and transport profile. Keep the profile in a private file because it may contain a reverse proxy password.",
+        "operationId": "prepareNodeInstall",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Install configuration may include the saved reverse proxy password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "port": {
+                      "type": "integer"
+                    },
+                    "api_port": {
+                      "type": "integer"
+                    },
+                    "profile": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "port",
+                    "api_port",
+                    "profile"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "nodeInstallTicket": []
+          }
+        ]
+      }
+    },
+    "/api/node-install/{node_id}/binary/{arch}": {
+      "get": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Download the panel-provided Linux agent",
+        "description": "Streams the artifact selected by the panel administrator for the requested Linux architecture. The installer uses the same scoped authorization header as preparation and checks for a successful response before installation.",
+        "operationId": "downloadNodeInstallAgent",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          },
+          {
+            "in": "path",
+            "name": "arch",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amd64",
+                "arm64",
+                "386",
+                "armv5",
+                "armv6",
+                "armv7",
+                "s390x"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compatible Rebecca-node executable.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "nodeInstallTicket": []
+          }
+        ]
+      }
+    },
+    "/api/node-install/{node_id}/finish": {
+      "post": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Consume a ticket and register the node identity atomically",
+        "description": "The installer submits its dedicated service TLS pair and prepared ports over HTTPS. A node-to-master installation also submits its public reverse certificate. The server verifies the saved generation and consumes the ticket in the same transaction that registers the identities.",
+        "operationId": "finishNodeInstall",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Enrollment accepted."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "nodeInstallTicket": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reverse": {
+                    "type": "string"
+                  },
+                  "certificate": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "port": {
+                    "type": "integer"
+                  },
+                  "api_port": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "certificate",
+                  "key",
+                  "port",
+                  "api_port"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/node/{node_id}/transport/bootstrap": {
+      "get": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Download reverse control bootstrap",
+        "description": "Downloads the bootstrap configuration for a node that must enroll through a reverse connection. Install it on the node before starting the agent. Treat the download as a secret because it can contain a proxy credential.",
+        "operationId": "downloadNodeControlBootstrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JSON bootstrap file."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/node/{node_id}/transport/identity": {
+      "delete": {
+        "tags": [
+          "Nodes"
+        ],
+        "summary": "Revoke the reverse control identity",
+        "description": "Revokes the saved reverse identity and closes its active reverse sessions. Register a replacement identity before using reverse management for this node again.",
+        "operationId": "revokeNodeControlIdentity",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/NodeID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Identity revoked."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/api/node/{node_id}": {
@@ -1439,7 +2341,7 @@
           "Nodes"
         ],
         "summary": "Update node",
-        "description": "Update editable node settings and enqueue sync when runtime state changes.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires sudo/full_access. Node calls use Go node controller and gRPC/mTLS where runtime communication is needed.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "description": "Update editable node settings and enqueue sync when runtime state changes.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires sudo/full_access. Node calls use Go node controller and gRPC/mTLS where runtime communication is needed.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route. The optional `transport` object saves direction and reverse proxy changes atomically with the node. Send the current transport generation.",
         "parameters": [
           {
             "$ref": "#/components/parameters/NodeID"
@@ -2578,7 +3480,7 @@
           "Hosts"
         ],
         "summary": "List hosts",
-        "description": "Return subscription hosts grouped by inbound tag.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an authenticated admin with host/service permissions. Host updates can affect service config output.",
+        "description": "Return subscription hosts grouped by inbound tag. Each host includes xray_json_template, either a client template object or null for the admin/global default.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an authenticated admin with host/service permissions. Host updates can affect service config output.",
         "responses": {
           "200": {
             "$ref": "#/components/responses/JSON"
@@ -2591,9 +3493,35 @@
           "Hosts"
         ],
         "summary": "Update hosts",
-        "description": "Bulk modify host definitions and service host links. Host order is now controlled by service host assignments, not by standalone host records.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an authenticated admin with host/service permissions. Host updates can affect service config output.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
+        "description": "Bulk modify host definitions and service host links. For xray-json only, a non-empty xray_json_template object replaces the entire admin/global template. Omit it on update to preserve the stored template, or send null to reset. The server supplies remarks and prepends the user outbound tagged proxy. Rules may reference proxy but cannot redefine it. Invalid templates return 400 and roll back the batch. Host order is now controlled by service host assignments, not by standalone host records.\n\nAuthentication: send `Authorization: Bearer <api_key>` for bots and third-party integrations. Create personal admin API keys from My Account -> API Keys; each key inherits the owner admin permissions and limits. The current dashboard JWT from `POST /api/admin/token` is also accepted for interactive dashboard sessions and for Swagger UI when opened from inside the panel.\n\nPermissions: Requires an authenticated admin with host/service permissions. Host updates can affect service config output.\n\nRequest body: send JSON unless this operation explicitly declares multipart/form-data. Unknown fields are generally ignored only when the underlying handler is compatibility-oriented; business-rule violations return 400/403/409.\n\nSide effects: this is a mutation. Database writes are transactional where applicable; runtime-affecting changes enqueue node operations or call the node controller as documented by the route.",
         "requestBody": {
-          "$ref": "#/components/requestBodies/JSON"
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "xray_json_template": {
+                        "type": "object",
+                        "nullable": true,
+                        "minProperties": 1,
+                        "description": "Xray client configuration, up to 256 KiB. Only supported client fields and protocols are accepted. Contents are delivered to subscribers.",
+                        "example": {
+                          "dns": { "servers": ["1.1.1.1"] },
+                          "inbounds": [{ "protocol": "socks", "listen": "127.0.0.1", "port": 10808 }],
+                          "routing": { "rules": [{ "network": "tcp,udp", "outboundTag": "proxy" }] }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         },
         "responses": {
           "200": {
@@ -3195,7 +4123,7 @@
           "Settings"
         ],
         "summary": "Update a subscription placeholder policy",
-        "description": "Set separate expired, traffic-limited, and disabled subscription messages for one admin and service assignment.",
+        "description": "Sets the subscription messages returned for expired, traffic-limited, and disabled users associated with a specific administrator and service assignment.",
         "requestBody": {
           "$ref": "#/components/requestBodies/JSON"
         },
@@ -3380,7 +4308,7 @@
           "Settings"
         ],
         "summary": "Delete subscription certificate",
-        "description": "Remove one managed certificate and its metadata. Requires sudo/full_access.",
+        "description": "Removes the managed subscription TLS certificate and its stored metadata for the domain in the path. This operation requires a sudo or full-access administrator.",
         "parameters": [
           {
             "name": "domain",
@@ -3408,7 +4336,7 @@
           "Settings"
         ],
         "summary": "Revoke subscription certificate",
-        "description": "Revoke an ACME certificate at its issuing CA and stop serving it through SNI. Requires sudo/full_access.",
+        "description": "Revokes the managed subscription TLS certificate for the specified domain at its issuing ACME CA and stops serving it through SNI. This operation requires a sudo or full-access administrator.",
         "parameters": [
           {
             "name": "domain",
@@ -4437,6 +5365,11 @@
   },
   "components": {
     "securitySchemes": {
+      "nodeInstallTicket": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Short-lived node-scoped installation credential issued by a node administrator."
+      },
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
@@ -4451,6 +5384,17 @@
       }
     },
     "parameters": {
+      "UserID": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1
+        },
+        "description": "Stable ID returned by user creation and list endpoints."
+      },
       "Username": {
         "name": "username",
         "in": "path",
@@ -4678,6 +5622,14 @@
       }
     },
     "responses": {
+      "ServiceDetail": {
+        "description": "Service details with ordered composite hosts when the caller can view them.",
+        "content": {
+          "application/json": {
+            "schema": {"$ref": "#/components/schemas/ServiceDetail"}
+          }
+        }
+      },
       "JSON": {
         "description": "JSON response. Exact object fields follow the dashboard-compatible Rebecca API response for the route.",
         "content": {
@@ -4724,6 +5676,146 @@
       }
     },
     "schemas": {
+      "ServiceWrite": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "nullable": true},
+          "usage_coefficient": {"type": "number", "minimum": 0.01, "maximum": 100},
+          "admin_ids": {"type": "array", "items": {"type": "integer", "format": "int64"}},
+          "hosts": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Service assignments. Each host ID must be unique. Sort defaults to the zero-based array position.",
+            "items": {
+              "type": "object",
+              "required": ["host_id"],
+              "properties": {
+                "host_id": {"type": "integer", "format": "int64", "minimum": 1},
+                "sort": {"type": "integer", "format": "int64", "nullable": true}
+              }
+            }
+          },
+          "composite_hosts": {
+            "type": "array",
+            "description": "Optional ordered replacement. On update, omission preserves the groups and [] clears all groups. The server rejects null. Members must belong to the service after any host assignment changes.",
+            "items": {"$ref": "#/components/schemas/CompositeHost"}
+          }
+        }
+      },
+      "ServiceDetail": {
+        "type": "object",
+        "required": ["id", "name", "host_ids"],
+        "properties": {
+          "id": {"type": "integer", "format": "int64"},
+          "name": {"type": "string"},
+          "host_ids": {"type": "array", "items": {"type": "integer", "format": "int64"}},
+          "composite_hosts": {
+            "type": "array",
+            "description": "Ordered groups, including their assigned IDs and normalized settings. Only visible to global admins or admins with Hosts permission and access to this service. An empty array means no groups.",
+            "items": {
+              "allOf": [
+                {"$ref": "#/components/schemas/CompositeHost"},
+                {"type": "object", "required": ["id", "monitoring", "show_members_in_xray", "other_clients"]}
+              ]
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "CompositeHost": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "members", "strategy"],
+        "properties": {
+          "id": {
+            "type": "integer", "format": "int64", "minimum": 1,
+            "description": "Omit to create a group. On update, use an existing ID from this service at most once to keep that group."
+          },
+          "name": {"type": "string", "minLength": 1, "maxLength": 256, "description": "Trimmed profile name without control characters."},
+          "members": {
+            "type": "array", "minItems": 2, "maxItems": 32,
+            "description": "Ordered, distinct hosts. A host may belong to multiple groups. Each group can generate up to 32 outbounds across all address, SNI and effective port combinations.",
+            "items": {"$ref": "#/components/schemas/CompositeHostMember"}
+          },
+          "strategy": {"type": "string", "enum": ["random", "roundRobin", "leastPing", "leastLoad"]},
+          "fallback_host_id": {
+            "type": "integer", "format": "int64", "minimum": 1,
+            "description": "Optional member host ID. The first eligible outbound of this member is the fallback. Selecting a fallback requires monitoring."
+          },
+          "monitoring": {"$ref": "#/components/schemas/CompositeHostMonitoring"},
+          "show_members_in_xray": {
+            "type": "boolean", "default": false,
+            "description": "Also include standalone members alongside the combined Xray profile."
+          },
+          "other_clients": {
+            "type": "string", "enum": ["expand", "omit"], "default": "expand",
+            "description": "For other formats, expand includes standalone members and omit skips them. For either visibility setting, a shared member appears if any matching group allows it. Standalone entries keep normal host rotation and appear once per effective port."
+          }
+        }
+      },
+      "CompositeHostMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["host_id", "mode"],
+        "description": "Choose raw host options before variable and wildcard expansion. Use configured addresses and effective SNI values, including inherited inbound names. Choose an SNI only when the host has SNI options. Each selected combination produces an outbound per effective port.",
+        "properties": {
+          "host_id": {
+            "type": "integer", "format": "int64", "minimum": 1,
+            "description": "Assigned host using VLESS, VMess, Trojan, Shadowsocks or Hysteria. The inbound tag `info` is reserved, ignoring case and surrounding whitespace. A temporarily disabled host can remain a member."
+          },
+          "mode": {
+            "type": "string", "enum": ["inherit", "pairs", "product"],
+            "description": "inherit uses normal host rotation. pairs selects specific address and SNI combinations. product combines every selected address with every selected SNI."
+          },
+          "pairs": {
+            "type": "array", "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["address"],
+              "properties": {
+                "address": {"type": "string", "minLength": 1},
+                "sni": {"type": "string", "minLength": 1, "description": "Required when the host has SNI options."}
+              }
+            }
+          },
+          "addresses": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+          "snis": {
+            "type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1},
+            "description": "For product mode, send a non-empty list exactly when the host has SNI options."
+          }
+        },
+        "oneOf": [
+          {"properties": {"mode": {"enum": ["inherit"]}, "pairs": {"maxItems": 0}, "addresses": {"maxItems": 0}, "snis": {"maxItems": 0}}},
+          {"required": ["pairs"], "properties": {"mode": {"enum": ["pairs"]}, "pairs": {"minItems": 1}, "addresses": {"maxItems": 0}, "snis": {"maxItems": 0}}},
+          {"required": ["addresses"], "properties": {"mode": {"enum": ["product"]}, "pairs": {"maxItems": 0}, "addresses": {"minItems": 1}}}
+        ]
+      },
+      "CompositeHostMonitoring": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "leastPing, leastLoad and an explicit fallback require monitoring. Otherwise probes default to off unless enabled or configured. When disabled, omit all other monitoring settings.",
+        "properties": {
+          "enabled": {"type": "boolean"},
+          "url": {
+            "type": "string", "format": "uri",
+            "description": "HTTP or HTTPS probe URL without credentials or fragment. Defaults to https://www.google.com/generate_204 when enabled."
+          },
+          "interval_seconds": {
+            "type": "integer", "minimum": 1, "maximum": 9223372036,
+            "description": "Defaults to 30 when enabled. leastLoad requires at least 10 seconds and twice the sampling window must fit in a signed 64-bit duration in nanoseconds."
+          },
+          "sampling": {
+            "type": "integer", "minimum": 1, "maximum": 512,
+            "description": "leastLoad only. Defaults to 3 samples. The sample count multiplied by the number of expanded outbounds must not exceed 1024."
+          },
+          "timeout_seconds": {
+            "type": "integer", "minimum": 1, "maximum": 9223372036,
+            "description": "leastLoad only. Defaults to 5 seconds."
+          }
+        }
+      },
       "OperatorMetadata": {
         "type": "object",
         "required": ["ip"],

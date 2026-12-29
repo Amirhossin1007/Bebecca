@@ -237,7 +237,7 @@ func (s *Server) handleNodeHAProxyTemplate(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *Server) haproxyRepository() nodecontroller.Repository {
-	return nodecontroller.NewRepository(s.db, s.dialect, s.cfg.CertificateBase)
+	return nodecontroller.NewRepository(s.db, s.dialect, s.cfg.CertificateBase).WithProxyPasswords(s.nodeProxyPasswords)
 }
 
 func (s *Server) validateHAProxyTemplateToken(ctx context.Context, nodeID int64, token string) error {
@@ -261,6 +261,9 @@ func (s *Server) validateHAProxyTemplateToken(ctx context.Context, nodeID int64,
 }
 
 func writeHAProxyError(w http.ResponseWriter, err error) {
+	if writeCompositeConflict(w, err) {
+		return
+	}
 	message := strings.ToLower(err.Error())
 	if strings.Contains(message, "not found") {
 		writeError(w, http.StatusNotFound, err.Error())

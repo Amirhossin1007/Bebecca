@@ -1,3 +1,5 @@
+import type { HostClientInbound } from "utils/hostClientSettings";
+import type { FinalMaskObject } from "utils/finalmask";
 import { fetch } from "service/http";
 import type {
 	AdvancedUserActionPayload,
@@ -16,7 +18,7 @@ import { subscribeWithSelector } from "zustand/middleware";
 
 const DEFAULT_SORT = "-created_at";
 
-const StatisticsQueryKey = "statistics-query-key";
+const StatisticsQueryKey = ["statistics-query-key"] as const;
 
 export type FilterType = {
 	search?: string;
@@ -29,13 +31,17 @@ export type FilterType = {
 	advancedFilters?: string[];
 	owner?: string;
 	serviceId?: number;
+	groups?: string[];
+	tags?: string[];
+	tagMatchAll?: boolean;
 };
 export type ProtocolType =
 	| "vmess"
 	| "vless"
 	| "trojan"
 	| "shadowsocks"
-	| "hysteria";
+	| "hysteria"
+	| "masque";
 
 export type FilterUsageType = {
 	start?: string;
@@ -60,6 +66,9 @@ const createDefaultFilters = (): FilterType => ({
 	advancedFilters: [],
 	owner: undefined,
 	serviceId: undefined,
+	groups: [],
+	tags: [],
+	tagMatchAll: false,
 });
 
 const sanitizeFilterQuery = (query: FilterType): FilterType => {
@@ -180,7 +189,9 @@ const normalizeUsersListResponse = (
 	};
 };
 
-export type InboundType = {
+export type InboundType = HostClientInbound & {
+	method?: string;
+	finalmask?: FinalMaskObject | null;
 	tag: string;
 	protocol: ProtocolType;
 	network: string;
@@ -209,7 +220,7 @@ type DashboardStateType = {
 	quickEditUser: { user: UserListItem; field: "expire" | "data_limit" } | null;
 	version: string | null;
 	users: UsersListResponse;
-	liveUserStats: Record<string, LiveUserStats>;
+	liveUserStats: Record<number, LiveUserStats>;
 	linkTemplates?: Record<string, string[]>; // Link templates for generating user links
 	inbounds: Inbounds;
 	loading: boolean;
@@ -237,8 +248,8 @@ type DashboardStateType = {
 	onFilterChange: (filters: Partial<FilterType>) => void;
 	deleteUser: (user: UserListItem) => Promise<void>;
 	createUser: (user: UserCreate) => Promise<void>;
-	createUserWithService: (user: UserCreateWithService) => Promise<void>;
-	editUser: (username: string, body: UserCreate) => Promise<void>;
+	createUserWithService: (user: UserCreateWithService) => Promise<User>;
+	editUser: (userId: number, body: Partial<UserCreate>) => Promise<void>;
 	fetchUserUsage: (user: UserListItem, query: FilterUsageType) => Promise<void>;
 	setQRCode: (links: string[] | null, username?: string | null) => void;
 	setSubLink: (subscribeURL: string | null) => void;
@@ -295,12 +306,24 @@ const fetchUsers = (
 	if (sanitizedQuery.serviceId !== undefined) {
 		requestQuery.service_id = sanitizedQuery.serviceId;
 	}
+	if (sanitizedQuery.groups?.length) {
+		requestQuery.group_id = sanitizedQuery.groups;
+	}
+	if (sanitizedQuery.tags?.length) {
+		requestQuery.tag = sanitizedQuery.tags;
+		if (sanitizedQuery.tagMatchAll) {
+			requestQuery.tag_match = "all";
+		}
+	}
 	requestQuery.match_case = Boolean(sanitizedQuery.matchCase);
 	requestQuery.match_whole_word = Boolean(sanitizedQuery.matchWholeWord);
 	requestQuery.links = true;
 	delete requestQuery.advancedFilters;
 	delete requestQuery.owner;
 	delete requestQuery.serviceId;
+	delete requestQuery.groups;
+	delete requestQuery.tags;
+	delete requestQuery.tagMatchAll;
 	delete requestQuery.matchCase;
 	delete requestQuery.matchWholeWord;
 
@@ -492,7 +515,7 @@ export const useDashboard = create(
 				editingUserInitialTab: initialTab ?? null,
 			});
 			// Fetch full user detail before opening editor to keep list payload lightweight
-			fetch(`/user/${editingUser.username}`)
+			fetch(`/users/by-id/${editingUser.id}`)
 				.then((fullUser: User) => {
 					if (requestId !== editingUserFetchSequence) return;
 					set({ editingUser: fullUser });
@@ -520,27 +543,28 @@ export const useDashboard = create(
 		},
 		deleteUser: (user: UserListItem) => {
 			set({ editingUser: null });
-			return fetch(`/user/${user.username}`, { method: "DELETE" }).then(() => {
+			return fetch(`/users/by-id/${user.id}`, { method: "DELETE" }).then(() => {
 				get().refetchUsers(true);
-				queryClient.invalidateQueries(StatisticsQueryKey);
+				queryClient.invalidateQueries({ queryKey: StatisticsQueryKey });
 			});
 		},
 		createUser: (body: UserCreate) => {
 			return fetch(`/user`, { method: "POST", body }).then(() => {
 				set({ editingUser: null });
 				get().refetchUsers(true);
-				queryClient.invalidateQueries(StatisticsQueryKey);
+				queryClient.invalidateQueries({ queryKey: StatisticsQueryKey });
 			});
 		},
 		createUserWithService: (body: UserCreateWithService) => {
-			return fetch(`/v2/users`, { method: "POST", body }).then(() => {
+			return fetch<User>(`/v2/users`, { method: "POST", body }).then((user) => {
 				set({ editingUser: null });
 				get().refetchUsers(true);
-				queryClient.invalidateQueries(StatisticsQueryKey);
+				queryClient.invalidateQueries({ queryKey: StatisticsQueryKey });
+				return user;
 			});
 		},
-		editUser: (username: string, body: UserCreate) => {
-			return fetch(`/v2/users/${username}`, { method: "PUT", body }).then(
+		editUser: (userId: number, body: Partial<UserCreate>) => {
+			return fetch(`/users/by-id/${userId}`, { method: "PUT", body }).then(
 				() => {
 					get().onEditingUser(null);
 					get().refetchUsers(true);
@@ -551,7 +575,7 @@ export const useDashboard = create(
 			const sanitizedQuery = Object.fromEntries(
 				Object.entries(query).filter(([, value]) => Boolean(value)),
 			);
-			return fetch(`/user/${body.username}/usage`, {
+			return fetch(`/users/by-id/${body.id}/usage`, {
 				method: "GET",
 				query: sanitizedQuery,
 			});
@@ -563,7 +587,7 @@ export const useDashboard = create(
 			set({ subscribeUrl });
 		},
 		resetDataUsage: (user) => {
-			return fetch(`/user/${user.username}/reset`, { method: "POST" }).then(
+			return fetch(`/users/by-id/${user.id}/reset`, { method: "POST" }).then(
 				() => {
 					set({ resetUsageUser: null });
 					get().refetchUsers(true);
@@ -571,7 +595,7 @@ export const useDashboard = create(
 			);
 		},
 		revokeSubscription: (user) => {
-			return fetch(`/user/${user.username}/revoke_sub`, {
+			return fetch(`/users/by-id/${user.id}/revoke_sub`, {
 				method: "POST",
 			}).then((user) => {
 				set({ revokeSubscriptionUser: null, editingUser: user });
@@ -582,7 +606,7 @@ export const useDashboard = create(
 			return fetch(`/users/actions`, { method: "POST", body: payload }).then(
 				(response) => {
 					get().refetchUsers(true);
-					queryClient.invalidateQueries(StatisticsQueryKey);
+					queryClient.invalidateQueries({ queryKey: StatisticsQueryKey });
 					return response;
 				},
 			);

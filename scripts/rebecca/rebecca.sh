@@ -1575,15 +1575,59 @@ prepare_external_app_hosting() {
     colorized_echo green "PHP application hosting prerequisites are ready (Apache was not installed)."
 }
 
+prepare_external_app_php() {
+    if ! is_binary_install; then
+        colorized_echo red "PHP application hosting is available only in binary installations."
+        return 1
+    fi
+    local version="${1:-}" minimum="${2:-}" candidate extension
+    if ! [[ "$version" =~ ^8\.[0-9]$ && "$minimum" =~ ^8\.[0-9]\.[0-9]+$ ]]; then
+        colorized_echo red "Usage: prepare-external-app-php <branch> <minimum release>"
+        return 1
+    fi
+    command -v apt-get >/dev/null 2>&1 || {
+        colorized_echo red "Install PHP $minimum or newer with FPM manually, then retry."
+        return 1
+    }
+    apt-get update || return 1
+    candidate=$(apt-cache policy "php${version}-fpm" | awk '/Candidate:/{print $2}')
+    candidate="${candidate%%-*}"
+    if [ -z "$candidate" ] || ! dpkg --compare-versions "$candidate" ge "$minimum"; then
+        if ! grep -q '^ID=ubuntu' /etc/os-release; then
+            colorized_echo red "No PHP $minimum package is available. Add a repository that provides it, then retry."
+            return 1
+        fi
+        DEBIAN_FRONTEND=noninteractive apt-get install -y software-properties-common || return 1
+        add-apt-repository -y ppa:ondrej/php || return 1
+        apt-get update || return 1
+    fi
+    local packages=()
+    for extension in cli fpm mysql curl mbstring xml bcmath gd zip intl; do
+        packages+=("php${version}-${extension}")
+    done
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold "${packages[@]}" || return 1
+    systemctl enable "php${version}-fpm" >/dev/null 2>&1
+    systemctl restart "php${version}-fpm" || {
+        colorized_echo red "Could not start PHP $version FPM."
+        return 1
+    }
+    colorized_echo green "PHP $version is ready."
+}
+
 prepare_external_app_node_hosting() {
     if ! is_binary_install; then
         colorized_echo red "Node.js application hosting is available only in binary installations."
         return 1
     fi
 
+    local min_major="${1:-20}"
+    if ! [[ "$min_major" =~ ^[0-9]+$ ]] || [ "$min_major" -lt 20 ]; then
+        min_major=20
+    fi
+
     local install_root="/opt/rebecca/node"
     local current="$install_root/current"
-    if [ -x "$current/bin/node" ] && [ "$($current/bin/node -p 'Number(process.versions.node.split(".")[0])')" -ge 20 ]; then
+    if [ -x "$current/bin/node" ] && [ "$($current/bin/node -p 'Number(process.versions.node.split(".")[0])')" -ge "$min_major" ]; then
         colorized_echo green "Node.js application hosting prerequisites are ready."
         return 0
     fi
@@ -1602,7 +1646,7 @@ prepare_external_app_node_hosting() {
     esac
 
     local version archive tmp_dir target
-    version=$(curl -fsSL https://nodejs.org/dist/index.json | jq -r '[.[] | select(.lts != false) | select((.version | ltrimstr("v") | split(".")[0] | tonumber) >= 20)][0].version // empty')
+    version=$(curl -fsSL https://nodejs.org/dist/index.json | jq -r --argjson min "$min_major" '[.[] | select(.lts != false) | select((.version | ltrimstr("v") | split(".")[0] | tonumber) >= $min)][0].version // empty')
     if [ -z "$version" ]; then
         colorized_echo red "Could not resolve the current Node.js LTS release."
         return 1
@@ -1622,6 +1666,71 @@ prepare_external_app_node_hosting() {
     rm -rf "$tmp_dir"
     ln -sfn "$target" "$current"
     colorized_echo green "Node.js ${version} application hosting prerequisites are ready."
+}
+
+prepare_external_app_postgres_hosting() {
+    if ! is_binary_install; then
+        colorized_echo red "PostgreSQL application hosting is available only in binary installations."
+        return 1
+    fi
+
+    local minimum="${1:-15}"
+    if ! [[ "$minimum" =~ ^[0-9]+$ ]] || [ "$minimum" -lt 15 ]; then
+        minimum=15
+    fi
+    local min_num=$((minimum * 10000))
+    local server_num=""
+
+    if command -v psql >/dev/null 2>&1 && command -v pg_dump >/dev/null 2>&1 && systemctl is-active --quiet postgresql; then
+        server_num=$(runuser -u postgres -- psql -tAc "SHOW server_version_num;" 2>/dev/null | tr -d '[:space:]')
+        if [[ "$server_num" =~ ^[0-9]+$ ]]; then
+            if [ "$server_num" -ge "$min_num" ]; then
+                colorized_echo green "PostgreSQL application hosting prerequisites are ready."
+                return 0
+            fi
+            colorized_echo red "PostgreSQL $minimum or newer is required; an older PostgreSQL service is already active on this host."
+            return 1
+        fi
+    fi
+
+    command -v apt-get >/dev/null 2>&1 || {
+        colorized_echo red "Install PostgreSQL $minimum or newer manually, then retry."
+        return 1
+    }
+
+    apt-get update || return 1
+    local candidate candidate_major
+    candidate=$(apt-cache policy postgresql | awk '/Candidate:/{print $2}')
+    candidate_major="${candidate#*:}"
+    candidate_major="${candidate_major%%[!0-9]*}"
+    if [ -z "$candidate_major" ] || [ "$candidate_major" -lt "$minimum" ]; then
+        local os_id="" codename=""
+        if [ -r /etc/os-release ]; then
+            os_id=$(. /etc/os-release && printf '%s' "${ID:-}")
+            codename=$(. /etc/os-release && printf '%s' "${VERSION_CODENAME:-}")
+        fi
+        if { [ "$os_id" != "ubuntu" ] && [ "$os_id" != "debian" ]; } || [ -z "$codename" ]; then
+            colorized_echo red "No PostgreSQL $minimum package is available. Add the PostgreSQL repository manually, then retry."
+            return 1
+        fi
+        DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates gnupg || return 1
+        mkdir -p /usr/share/keyrings || return 1
+        curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor --yes -o /usr/share/keyrings/postgresql-archive-keyring.gpg || return 1
+        echo "deb [signed-by=/usr/share/keyrings/postgresql-archive-keyring.gpg] https://apt.postgresql.org/pub/repos/apt ${codename}-pgdg main" > /etc/apt/sources.list.d/pgdg.list || return 1
+        apt-get update || return 1
+    fi
+
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold postgresql postgresql-client || return 1
+    systemctl enable --now postgresql >/dev/null 2>&1 || {
+        colorized_echo red "Could not start PostgreSQL."
+        return 1
+    }
+    server_num=$(runuser -u postgres -- psql -tAc "SHOW server_version_num;" 2>/dev/null | tr -d '[:space:]')
+    if ! [[ "$server_num" =~ ^[0-9]+$ ]] || [ "$server_num" -lt "$min_num" ]; then
+        colorized_echo red "PostgreSQL $minimum or newer is required after installation."
+        return 1
+    fi
+    colorized_echo green "PostgreSQL application hosting prerequisites are ready."
 }
 
 phpmyadmin_nginx_config_path() {
@@ -1687,7 +1796,7 @@ add_phpmyadmin_to_compose() {
     # Add phpMyAdmin service to docker-compose.yml
     if command -v yq >/dev/null 2>&1; then
         yq eval '.services.phpmyadmin = {
-            "image": "phpmyadmin/phpmyadmin:latest",
+            "image": "phpmyadmin:latest",
             "restart": "always",
             "env_file": ".env",
             "network_mode": "host",
@@ -1702,7 +1811,7 @@ add_phpmyadmin_to_compose() {
         cat >> "$compose_file" <<EOF
 
   phpmyadmin:
-    image: phpmyadmin/phpmyadmin:latest
+    image: phpmyadmin:latest
     restart: always
     env_file: .env
     network_mode: host
@@ -3194,7 +3303,7 @@ get_binary_release_asset_metadata() {
     local cli_asset_name
 
     if [ "$rebecca_version" = "latest" ]; then
-        release_api="https://api.github.com/repos/${REBECCA_RELEASE_REPO}/releases/latest"
+        release_api="https://api.github.com/repos/${REBECCA_RELEASE_REPO}/releases?per_page=10"
     else
         release_api="https://api.github.com/repos/${REBECCA_RELEASE_REPO}/releases/tags/${rebecca_version}"
     fi
@@ -3203,6 +3312,9 @@ get_binary_release_asset_metadata() {
         colorized_echo red "Unable to read Rebecca release metadata: $release_api" >&2
         exit 1
     }
+    if [ "$rebecca_version" = "latest" ]; then
+        release_payload=$(echo "$release_payload" | jq -c '[.[]? | select(.draft == false and .prerelease == false and (.assets | length) > 0)][0] // empty') || release_payload=""
+    fi
 
     resolved_tag=$(echo "$release_payload" | jq -r '.tag_name // empty')
     package_asset_name="rebecca-linux-${binary_arch}.tar.gz"
@@ -4985,7 +5097,9 @@ usage() {
     colorized_echo yellow "  enable-phpmyadmin - Enable phpMyAdmin for local MySQL/MariaDB"
     colorized_echo yellow "  disable-phpmyadmin - Disable phpMyAdmin"
     colorized_echo yellow "  prepare-external-app-hosting - Install PHP-FPM hosting prerequisites without Apache"
+    colorized_echo yellow "  prepare-external-app-php - Install or update one PHP branch for an application template"
     colorized_echo yellow "  prepare-external-app-node-hosting - Install an isolated Node.js LTS runtime"
+    colorized_echo yellow "  prepare-external-app-postgres-hosting - Ensure PostgreSQL is available for external apps"
     colorized_echo yellow "  edit            - Edit docker-compose.yml (via nano or vi editor)"
     colorized_echo yellow "  edit-env        - Edit environment file (via nano or vi editor)"
     colorized_echo yellow "  ssl             - Issue or renew SSL certificates"
@@ -5045,7 +5159,9 @@ dispatch_command() {
         enable-phpmyadmin) enable_phpmyadmin "$@" ;;
         disable-phpmyadmin) disable_phpmyadmin "$@" ;;
         prepare-external-app-hosting) prepare_external_app_hosting "$@" ;;
+        prepare-external-app-php) prepare_external_app_php "$@" ;;
         prepare-external-app-node-hosting) prepare_external_app_node_hosting "$@" ;;
+        prepare-external-app-postgres-hosting) prepare_external_app_postgres_hosting "$@" ;;
         ssl) ssl_command "$@" ;;
         edit) edit_command "$@" ;;
         edit-env) edit_env_command "$@" ;;

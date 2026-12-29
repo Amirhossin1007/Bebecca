@@ -59,7 +59,13 @@ func BuildSubscriptionLinks(req SubscriptionLinkRequest, base SubscriptionSettin
 		links.Set(subscriptionTypeKeyUsername, urlPrefix+"/"+credentialKey+"#"+username)
 	}
 
-	token := createSubscriptionToken(username, secret, time.Now())
+	now := time.Now()
+	var token string
+	if req.UserID > 0 {
+		token = createIDSubscriptionToken(req.UserID, req.subscriptionRevision, secret, now)
+	} else {
+		token = createSubscriptionToken(username, secret, now)
+	}
 	links.Set(subscriptionTypeToken, urlPrefix+"/"+token)
 
 	for _, extraPrefix := range prefixes[1:] {
@@ -91,6 +97,8 @@ func effectiveSubscriptionSettings(base SubscriptionSettings, admin AdminLinkSet
 		SubscriptionProfileTitle:       jsonvalue.FirstNonEmpty(base.SubscriptionProfileTitle, "Subscription"),
 		SubscriptionSupportURL:         jsonvalue.FirstNonEmpty(base.SubscriptionSupportURL, "https://t.me/"),
 		SubscriptionUpdateInterval:     jsonvalue.FirstNonEmpty(base.SubscriptionUpdateInterval, "12"),
+		SubscriptionAnnounce:           base.SubscriptionAnnounce,
+		SubscriptionAnnounceURL:        base.SubscriptionAnnounceURL,
 		SubscriptionPath:               normalizePath(base.SubscriptionPath),
 		SubscriptionPorts:              normalizePorts(base.SubscriptionPorts),
 		SubscriptionAliases:            append([]string{}, base.SubscriptionAliases...),
@@ -99,6 +107,7 @@ func effectiveSubscriptionSettings(base SubscriptionSettings, admin AdminLinkSet
 		SubscriptionPlaceholderRemark:  jsonvalue.FirstNonEmpty(base.SubscriptionPlaceholderRemark, "disabled"),
 		RawPanelSettings:               base.RawPanelSettings,
 		RawSubscriptionSettings:        base.RawSubscriptionSettings,
+		XrayJSONFormat:                 base.XrayJSONFormat,
 	}
 
 	var overrides map[string]any
@@ -125,6 +134,14 @@ func effectiveSubscriptionSettings(base SubscriptionSettings, admin AdminLinkSet
 		case "subscription_update_interval":
 			if text, ok := coerceString(value); ok && text != "" {
 				effective.SubscriptionUpdateInterval = text
+			}
+		case "subscription_announce":
+			if text, ok := coerceString(value); ok && strings.TrimSpace(text) != "" {
+				effective.SubscriptionAnnounce = strings.TrimSpace(text)
+			}
+		case "subscription_announce_url":
+			if text, ok := coerceString(value); ok && strings.TrimSpace(text) != "" {
+				effective.SubscriptionAnnounceURL = strings.TrimSpace(text)
 			}
 		case "subscription_path":
 			if text, ok := coerceString(value); ok {
@@ -244,6 +261,14 @@ func buildSubscriptionBases(settings SubscriptionSettings, salt string, requestO
 	return bases
 }
 
+func createIDSubscriptionToken(id, revision int64, secret string, now time.Time) string {
+	payload := fmt.Sprintf("v4,%d,%d,%d", id, now.Unix(), revision)
+	body := base64.RawURLEncoding.EncodeToString([]byte(payload))
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(body))
+	return body + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+
 func createSubscriptionToken(username string, secret string, now time.Time) string {
 	timestamp := int64(math.Ceil(float64(now.UnixNano()) / 1_000_000_000))
 	data := username + "," + strconv.FormatInt(timestamp, 10)
@@ -264,13 +289,17 @@ func createSubscriptionTokenSignature(body string, secret string) string {
 	return signature
 }
 
+func createSubscriptionTokenHexSignature(body string, secret string) string {
+	sum := sha256.Sum256([]byte(body + secret))
+	return hex.EncodeToString(sum[:])[:10]
+}
+
 func subscriptionTokenSignatureMatches(body string, signature string, secret string) bool {
-	legacy := createSubscriptionTokenSignature(body, secret)
-	if hmac.Equal([]byte(signature), []byte(legacy)) {
-		return true
-	}
-	recentGo := createSubscriptionTokenHMACSignature(body, secret)
-	return hmac.Equal([]byte(signature), []byte(recentGo))
+	sig := []byte(signature)
+	legacy := hmac.Equal(sig, []byte(createSubscriptionTokenSignature(body, secret)))
+	legacyHex := hmac.Equal(sig, []byte(createSubscriptionTokenHexSignature(body, secret)))
+	recentGo := hmac.Equal(sig, []byte(createSubscriptionTokenHMACSignature(body, secret)))
+	return legacy || legacyHex || recentGo
 }
 
 func createSubscriptionTokenHMACSignature(body string, secret string) string {

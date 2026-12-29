@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/rebeccapanel/rebecca/internal/app/xrayconfig"
 )
 
 const DefaultPendingCertificateTTL = 30 * time.Minute
@@ -19,10 +21,14 @@ const (
 )
 
 type Repository struct {
-	db                   *sql.DB
-	dialect              string
-	now                  func() time.Time
-	recentActionRecorder RecentActionRecorder
+	db                     *sql.DB
+	dialect                string
+	now                    func() time.Time
+	recentActionRecorder   RecentActionRecorder
+	validateCompositeHosts func(context.Context, *sql.Tx) error
+	writeControlSettings   func(context.Context, *sql.Tx, int64) error
+	allowAddressless       bool
+	proxyPasswords         *ProxyPasswords
 }
 
 type RecentActionRecorder func(context.Context, *sql.Tx, string, string, string, string) error
@@ -36,8 +42,25 @@ func (r Repository) WithNow(now func() time.Time) Repository {
 	return r
 }
 
+func (r Repository) WithProxyPasswords(passwords *ProxyPasswords) Repository {
+	r.proxyPasswords = passwords
+	return r
+}
+
 func (r Repository) WithRecentActionRecorder(recorder RecentActionRecorder) Repository {
 	r.recentActionRecorder = recorder
+	return r
+}
+
+// WithCompositeHostValidator checks custom inbounds before committing node changes.
+func (r Repository) WithCompositeHostValidator(validate func(context.Context, *sql.Tx) error) Repository {
+	r.validateCompositeHosts = validate
+	return r
+}
+
+// WithControlSettings saves the management settings in the same transaction as the node.
+func (r Repository) WithControlSettings(allowAddressless bool, write func(context.Context, *sql.Tx, int64) error) Repository {
+	r.allowAddressless, r.writeControlSettings = allowAddressless, write
 	return r
 }
 
@@ -71,17 +94,24 @@ func (r Repository) CreatePendingCertificate(ctx context.Context, ttl time.Durat
 	return pending, nil
 }
 
+func (r Repository) beginNodeWrite(ctx context.Context, changesConfig bool) (*sql.Tx, error) {
+	if changesConfig {
+		return xrayconfig.BeginConfigWrite(ctx, r.db, r.dialect)
+	}
+	return r.db.BeginTx(ctx, nil)
+}
+
 func (r Repository) CreateNode(ctx context.Context, payload NodeCreate) (NodeResponse, error) {
 	if payload.ControlPort > 0 {
 		payload.Port = payload.ControlPort
 	}
-	if err := validateNodeCreate(payload); err != nil {
+	if err := validateNodeCreate(payload, r.allowAddressless); err != nil {
 		return NodeResponse{}, err
 	}
 	if err := r.DeleteExpiredPendingCertificates(ctx); err != nil {
 		return NodeResponse{}, err
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.beginNodeWrite(ctx, len(payload.XrayConfig) > 0)
 	if err != nil {
 		return NodeResponse{}, err
 	}
@@ -96,14 +126,15 @@ func (r Repository) CreateNode(ctx context.Context, payload NodeCreate) (NodeRes
 	if configMode != XrayConfigModeCustom {
 		payload.XrayConfig = nil
 	}
+	xrayConfig := nullableJSON(payload.XrayConfig)
 	now := r.now().UTC()
 	res, err := tx.ExecContext(ctx, `
 INSERT INTO nodes (
 	name, note, address, port, api_port, status, last_status_change, created_at,
 	uplink, downlink, usage_coefficient, geo_mode, data_limit,
 	proxy_enabled, proxy_type, proxy_host, proxy_port,
-	proxy_username, proxy_password, xray_config_mode, xray_config
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	proxy_username, xray_config_mode, xray_config
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		strings.TrimSpace(payload.Name),
 		nullableStringPtr(payload.Note, true),
 		strings.TrimSpace(payload.Address),
@@ -119,14 +150,13 @@ INSERT INTO nodes (
 		nullableProxyType(payload.ProxyType, payload.ProxyEnabled),
 		nullableStringPtr(payload.ProxyHost, payload.ProxyEnabled),
 		nullableInt64PtrIf(payload.ProxyPort, payload.ProxyEnabled),
-		nullableStringPtr(payload.ProxyUsername, payload.ProxyEnabled),
-		nullableStringPtr(payload.ProxyPassword, payload.ProxyEnabled),
+		nullableProxyCredential(payload.ProxyUsername, payload.ProxyEnabled),
 		configMode,
-		nullableJSON(payload.XrayConfig),
+		xrayConfig,
 	)
 	if err != nil {
 		if isUniqueConstraint(err) {
-			return NodeResponse{}, typedError(ErrorConflict, fmt.Sprintf(`Node "%s" already exists`, payload.Name))
+			return NodeResponse{}, typedError(ErrorConflict, fmt.Sprintf("Node %q already exists", payload.Name))
 		}
 		return NodeResponse{}, err
 	}
@@ -136,7 +166,23 @@ INSERT INTO nodes (
 			return NodeResponse{}, errors.Join(err, scanErr)
 		}
 	}
+	if xrayConfig != nil && r.validateCompositeHosts != nil {
+		if err := r.validateCompositeHosts(ctx, tx); err != nil {
+			return NodeResponse{}, err
+		}
+	}
+	if payload.ProxyEnabled && payload.ProxyPassword != nil && *payload.ProxyPassword != "" {
+		if _, err := tx.ExecContext(ctx, `UPDATE nodes SET `+r.proxyPasswords.Column()+` = ? WHERE id = ?`,
+			r.proxyPasswords.seal(nodeID, *payload.ProxyPassword), nodeID); err != nil {
+			return NodeResponse{}, err
+		}
+	}
 
+	if r.writeControlSettings != nil {
+		if err := r.writeControlSettings(ctx, tx, nodeID); err != nil {
+			return NodeResponse{}, err
+		}
+	}
 	cert, key, err := r.certificateForCreateTx(ctx, tx, nodeID, payload)
 	if err != nil {
 		return NodeResponse{}, err
@@ -170,7 +216,7 @@ func (r Repository) GetNode(ctx context.Context, nodeID int64) (NodeResponse, er
 }
 
 func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeModify) (NodeResponse, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.beginNodeWrite(ctx, len(payload.XrayConfig) > 0 || payload.XrayConfigMode != nil)
 	if err != nil {
 		return NodeResponse{}, err
 	}
@@ -221,6 +267,9 @@ func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeMo
 		if address != current.Address {
 			markConnectionChanged()
 		}
+	}
+	if r.writeControlSettings != nil && !r.allowAddressless && payload.Address == nil && strings.TrimSpace(current.Address) == "" {
+		return NodeResponse{}, wrapInvalid("address is required")
 	}
 	if payload.Port != nil {
 		add("port", *payload.Port)
@@ -281,7 +330,8 @@ func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeMo
 	if payload.GeoMode != nil {
 		add("geo_mode", defaultString(*payload.GeoMode, GeoModeDefault))
 	}
-	if len(payload.XrayConfig) > 0 {
+	xrayConfigChanged := len(payload.XrayConfig) > 0
+	if xrayConfigChanged {
 		add("xray_config", string(payload.XrayConfig))
 		add("xray_config_mode", XrayConfigModeCustom)
 		markConnectionChanged()
@@ -295,6 +345,7 @@ func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeMo
 		case XrayConfigModeCustom:
 			if current.XrayConfigMode != XrayConfigModeCustom {
 				add("xray_config_mode", XrayConfigModeCustom)
+				xrayConfigChanged = currentHasStoredConfig
 				markConnectionChanged()
 			}
 		case XrayConfigModeDefault:
@@ -315,46 +366,14 @@ func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeMo
 			add("message", nil)
 		}
 	}
-	if payload.ProxyEnabled != nil {
-		add("proxy_enabled", boolInt(*payload.ProxyEnabled))
-		if *payload.ProxyEnabled != current.ProxyEnabled {
-			markConnectionChanged()
+	if payload.HasForwardProxyUpdate() {
+		_, proxyChanged, err := updateForwardProxy(current, payload, add, func(password string) {
+			add(r.proxyPasswords.Column(), r.proxyPasswords.seal(nodeID, password))
+		})
+		if err != nil {
+			return NodeResponse{}, err
 		}
-		if !*payload.ProxyEnabled {
-			add("proxy_type", nil)
-			add("proxy_host", nil)
-			add("proxy_port", nil)
-			add("proxy_username", nil)
-			add("proxy_password", nil)
-		}
-	}
-	if payload.ProxyType != nil {
-		add("proxy_type", strings.TrimSpace(string(*payload.ProxyType)))
-		if current.ProxyType == nil || strings.TrimSpace(*current.ProxyType) != strings.TrimSpace(string(*payload.ProxyType)) {
-			markConnectionChanged()
-		}
-	}
-	if payload.ProxyHost != nil {
-		add("proxy_host", emptyStringAsNil(*payload.ProxyHost))
-		if stringPtrValue(current.ProxyHost) != strings.TrimSpace(*payload.ProxyHost) {
-			markConnectionChanged()
-		}
-	}
-	if payload.ProxyPort != nil {
-		add("proxy_port", nullableInt64Ptr(payload.ProxyPort))
-		if current.ProxyPort == nil || *current.ProxyPort != *payload.ProxyPort {
-			markConnectionChanged()
-		}
-	}
-	if payload.ProxyUsername != nil {
-		add("proxy_username", emptyStringAsNil(*payload.ProxyUsername))
-		if stringPtrValue(current.ProxyUsername) != strings.TrimSpace(*payload.ProxyUsername) {
-			markConnectionChanged()
-		}
-	}
-	if payload.ProxyPassword != nil {
-		add("proxy_password", emptyStringAsNil(*payload.ProxyPassword))
-		if stringPtrValue(current.ProxyPassword) != strings.TrimSpace(*payload.ProxyPassword) {
+		if proxyChanged {
 			markConnectionChanged()
 		}
 	}
@@ -374,6 +393,17 @@ func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeMo
 			return NodeResponse{}, err
 		}
 	}
+	if xrayConfigChanged && r.validateCompositeHosts != nil {
+		if err := r.validateCompositeHosts(ctx, tx); err != nil {
+			return NodeResponse{}, err
+		}
+	}
+	if connectionChanged {
+		if _, err := tx.ExecContext(ctx, `UPDATE node_control_transports SET install_digest=NULL, install_expiry=0
+			WHERE node_id=? AND desired_direction='master_to_node' AND install_digest IS NOT NULL`, nodeID); err != nil {
+			return NodeResponse{}, err
+		}
+	}
 	if (connectionChanged || statusReconnectRequested) && finalStatus != StatusDisabled && finalStatus != StatusLimited {
 		if err := r.enqueueNodeOperationTx(ctx, tx, NodeOperationSyncConfig, &nodeID, nil, map[string]any{"node_id": nodeID}, r.now().UTC()); err != nil {
 			return NodeResponse{}, err
@@ -389,6 +419,11 @@ func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeMo
 			return NodeResponse{}, err
 		}
 	}
+	if r.writeControlSettings != nil {
+		if err := r.writeControlSettings(ctx, tx, nodeID); err != nil {
+			return NodeResponse{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return NodeResponse{}, err
 	}
@@ -400,7 +435,7 @@ func (r Repository) UpdateNode(ctx context.Context, nodeID int64, payload NodeMo
 }
 
 func (r Repository) DeleteNode(ctx context.Context, nodeID int64) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := xrayconfig.BeginConfigWrite(ctx, r.db, r.dialect)
 	if err != nil {
 		return err
 	}
@@ -419,6 +454,11 @@ WHERE id = ? AND LOWER(COALESCE(status, '')) <> ?`, deletedName, StatusDeleted, 
 	}
 	if err := requireActiveNodeUpdate(result); err != nil {
 		return err
+	}
+	if node.XrayConfigMode == XrayConfigModeCustom && r.validateCompositeHosts != nil {
+		if err := r.validateCompositeHosts(ctx, tx); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE node_operations
 SET status = 'failed', last_error = 'node deleted', updated_at = ?
@@ -651,7 +691,7 @@ func (r Repository) getNode(ctx context.Context, q queryer, nodeID int64, defaul
 	err := q.QueryRowContext(ctx, `SELECT
 	id, COALESCE(name, ''), note, address, port, api_port, usage_coefficient, data_limit,
 	proxy_enabled, proxy_type, proxy_host, proxy_port,
-	proxy_username, proxy_password, status, message, xray_version,
+	proxy_username, `+r.proxyPasswords.Column()+`, status, message, xray_version,
 	COALESCE(geo_mode, 'default'), COALESCE(xray_config_mode, 'default'),
 	COALESCE(uplink, 0), COALESCE(downlink, 0), certificate
 FROM nodes WHERE id = ? AND LOWER(COALESCE(status, '')) <> ? LIMIT 1`, nodeID, StatusDeleted).Scan(
@@ -676,8 +716,17 @@ FROM nodes WHERE id = ? AND LOWER(COALESCE(status, '')) <> ? LIMIT 1`, nodeID, S
 	row.ProxyType = stringPtrFromNull(proxyType)
 	row.ProxyHost = stringPtrFromNull(proxyHost)
 	row.ProxyPort = int64PtrFromNull(proxyPort)
-	row.ProxyUsername = stringPtrFromNull(proxyUsername)
-	row.ProxyPassword = stringPtrFromNull(proxyPassword)
+	if proxyUsername.Valid {
+		row.ProxyUsername = &proxyUsername.String
+	}
+	if proxyPassword.Valid {
+		password, err := r.proxyPasswords.Open(nodeID, proxyPassword.String)
+		if err != nil {
+			return NodeResponse{}, err
+		}
+		row.proxyPassword = &password
+		row.ProxyHasPassword = password != ""
+	}
 	row.Message = stringPtrFromNull(message)
 	row.XrayVersion = stringPtrFromNull(xrayVersion)
 	if cert.Valid && strings.TrimSpace(cert.String) != "" {
@@ -719,7 +768,7 @@ func (r Repository) ensureNodeNameAvailableTx(ctx context.Context, tx *sql.Tx, n
 	if exceptID > 0 && existing == exceptID {
 		return nil
 	}
-	return typedError(ErrorConflict, fmt.Sprintf(`Node "%s" already exists`, name))
+	return typedError(ErrorConflict, fmt.Sprintf("Node %q already exists", name))
 }
 
 func (r Repository) enqueueNodeOperationTx(ctx context.Context, tx *sql.Tx, operationType string, nodeID *int64, userID *int64, payload any, now time.Time) error {
@@ -754,7 +803,7 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-func validateNodeCreate(payload NodeCreate) error {
+func validateNodeCreate(payload NodeCreate, allowAddressless bool) error {
 	name := strings.TrimSpace(payload.Name)
 	if name == "" {
 		return wrapInvalid("name is required")
@@ -765,7 +814,7 @@ func validateNodeCreate(payload NodeCreate) error {
 	if payload.Note != nil && len([]rune(strings.TrimSpace(*payload.Note))) > MaxNodeNoteLength {
 		return wrapInvalid("note can be a maximum of %d characters", MaxNodeNoteLength)
 	}
-	if strings.TrimSpace(payload.Address) == "" {
+	if !allowAddressless && strings.TrimSpace(payload.Address) == "" {
 		return wrapInvalid("address is required")
 	}
 	if payload.Port <= 0 {
@@ -778,15 +827,11 @@ func validateNodeCreate(payload NodeCreate) error {
 		return wrapInvalid("usage_coefficient must be greater than zero")
 	}
 	if payload.ProxyEnabled {
-		if payload.ProxyType == nil || strings.TrimSpace(string(*payload.ProxyType)) == "" {
-			return wrapInvalid("proxy_type is required when proxy is enabled")
+		kind := ""
+		if payload.ProxyType != nil {
+			kind = string(*payload.ProxyType)
 		}
-		if payload.ProxyHost == nil || strings.TrimSpace(*payload.ProxyHost) == "" {
-			return wrapInvalid("proxy_host is required when proxy is enabled")
-		}
-		if payload.ProxyPort == nil || *payload.ProxyPort <= 0 || *payload.ProxyPort > 65535 {
-			return wrapInvalid("proxy_port must be between 1 and 65535")
-		}
+		return validateForwardProxy(forwardProxy(kind, payload.ProxyHost, payload.ProxyPort, payload.ProxyUsername, payload.ProxyPassword))
 	}
 	return nil
 }
@@ -877,7 +922,7 @@ func nullableProxyType(value *NodeProxyType, ok bool) any {
 	if !ok || value == nil {
 		return nil
 	}
-	return emptyStringAsNil(string(*value))
+	return emptyStringAsNil(strings.ToLower(string(*value)))
 }
 
 func emptyStringAsNil(value string) any {

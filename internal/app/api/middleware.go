@@ -73,6 +73,9 @@ func (s *Server) requireSudo(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) authenticate(ctx context.Context, r *http.Request) (adminPrincipal, error) {
+	if principal, ok := ctx.Value(mcpPrincipalKey).(adminPrincipal); ok {
+		return principal, nil
+	}
 	token := bearerToken(r)
 	if token != "" {
 		authCtx, err := s.adminAuth.AuthenticateBearer(ctx, token)
@@ -142,6 +145,8 @@ func sudoScopeAllowed(scopes adminapp.SudoPermissionSettings, path string) bool 
 		return scopes.Subscriptions
 	case strings.HasPrefix(path, "/api/settings/phpmyadmin"):
 		return scopes.PHPMyAdmin
+	case path == "/api/maintenance/info":
+		return scopes.Maintenance || scopes.Backups || scopes.Settings || scopes.PHPMyAdmin || scopes.Nodes || scopes.Xray
 	case strings.HasPrefix(path, "/api/maintenance"):
 		return scopes.Maintenance
 	case strings.HasPrefix(path, "/api/settings"):

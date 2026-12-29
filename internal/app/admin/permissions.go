@@ -19,10 +19,12 @@ func RoleDefaultPermissions(role AdminRole) AdminPermissions {
 		AdvancedActions:      true,
 		SetFlow:              false,
 		AllowCustomKey:       false,
+		ManageSpeedLimit:     true,
+		ManageIPLimit:        true,
 	}
 	baseAdminManagement := AdminManagementPermissions{}
 	baseSections := SectionPermissionSettings{
-		Hosts: true,
+		Hosts: false,
 	}
 	baseSudo := SudoPermissionSettings{}
 
@@ -108,13 +110,14 @@ func defaultSelfPermissions() map[string]bool {
 		"self_sessions":        true,
 		"self_2fa":             true,
 		"self_placeholders":    false,
+		"self_myhosts":         true,
 	}
 }
 
 func allSudoPermissions() SudoPermissionSettings {
 	return SudoPermissionSettings{
 		Nodes: true, Xray: true, Settings: true, Subscriptions: true,
-		Backups: true, Maintenance: true, PHPMyAdmin: true,
+		Backups: true, Maintenance: true, PHPMyAdmin: true, Notes: true,
 	}
 }
 

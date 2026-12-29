@@ -22,14 +22,24 @@ const (
 func (s *Server) registerNotificationRoutes(r chi.Router) {
 	r.HandleFunc("/notifications", s.requireAdmin(s.handleNotificationsRoot))
 	r.HandleFunc("/notifications/read", s.requireAdmin(s.handleNotificationsRead))
+	r.HandleFunc("/notifications/delete", s.requireAdmin(s.handleNotificationsDelete))
 	r.HandleFunc("/notifications/sent", s.requireAdmin(s.handleNotificationsSent))
 	r.HandleFunc("/notifications/recipients", s.requireAdmin(s.handleNotificationRecipients))
 	r.HandleFunc("/notifications/rules", s.requireAdmin(s.handleNotificationRules))
 	r.HandleFunc("/notifications/rules/*", s.requireAdmin(s.handleNotificationRule))
+	r.Get("/notifications/push/config", s.requireAdmin(s.handleNotificationPushConfig))
+	r.Get("/notifications/push/manifest", s.handleNotificationPushManifest)
+	r.Post("/notifications/push/subscribe", s.requireSameOrigin(s.requireAdmin(s.handleNotificationPushSubscribe)))
+	r.Post("/notifications/push/unsubscribe", s.requireSameOrigin(s.requireAdmin(s.handleNotificationPushUnsubscribe)))
+	r.Post("/notifications/push/status", s.requireSameOrigin(s.requireAdmin(s.handleNotificationPushStatus)))
 }
 
 func (s *Server) notificationService() notifications.Service {
-	return notifications.NewService(s.db, s.dialect)
+	svc := notifications.NewService(s.db, s.dialect)
+	if s.pushClient != nil {
+		svc = svc.WithPushClient(s.pushClient)
+	}
+	return svc
 }
 
 func notificationPrincipal(r *http.Request) adminPrincipal {
@@ -150,6 +160,28 @@ func (s *Server) handleNotificationsRead(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"updated": updated})
+}
+
+func (s *Server) handleNotificationsDelete(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	principal := notificationPrincipal(r)
+	var payload struct {
+		IDs []int64 `json:"ids"`
+		All bool    `json:"all"`
+	}
+	if err := decodeOptionalJSON(r, &payload); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	deleted, err := s.notificationService().Delete(r.Context(), principal.ID, payload.IDs, payload.All)
+	if err != nil {
+		writeNotificationError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"deleted": deleted})
 }
 
 func (s *Server) handleNotificationsSent(w http.ResponseWriter, r *http.Request) {
