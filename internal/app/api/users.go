@@ -570,8 +570,6 @@ func (s *Server) handleUserMutationAction(w http.ResponseWriter, r *http.Request
 		result, err = s.userService.ResetUserTarget(r.Context(), principal.Context.Admin, target)
 	case "revoke_sub":
 		result, err = s.userService.RevokeUserSubscriptionTarget(r.Context(), principal.Context.Admin, target)
-	case "active-next":
-		result, err = s.userService.ActiveNextPlanTarget(r.Context(), principal.Context.Admin, target)
 	default:
 		writeError(w, http.StatusNotFound, "not found")
 		return
@@ -595,9 +593,6 @@ func (s *Server) handleUserMutationAction(w http.ResponseWriter, r *http.Request
 		_ = s.notificationService().ClearUserPushSubscriptions(r.Context(), result.UserID)
 		s.telegramReports.UserSubscriptionRevoked(r.Context(), report)
 		s.enqueueWebhook(r.Context(), webhookUserEvent(webhookapp.ActionSubscriptionRevoked, result.UserID, report))
-	case "active-next":
-		s.telegramReports.UserNextPlanApplied(r.Context(), report)
-		s.enqueueWebhook(r.Context(), webhookUserEvent(webhookapp.ActionAutoRenewApplied, result.UserID, report))
 	}
 	s.writeUserMutationDetail(w, r, principal, result, http.StatusOK)
 }

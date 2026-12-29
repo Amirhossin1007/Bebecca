@@ -1,5 +1,4 @@
 import type { SortingState } from "@tanstack/react-table";
-import { AddTrafficDialog } from "components/AddTrafficDialog";
 import {
 	ConfirmDialog,
 	DeleteConfirmDialog,
@@ -262,9 +261,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 		setIPDialog,
 		usageDialogUser,
 		setUsageDialogUser,
-		trafficDialogUser,
-		setTrafficDialogUser,
-		handleAddTraffic,
 		pendingConfirmAction,
 		setPendingConfirmAction,
 		confirmActionBusy,
@@ -746,20 +742,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 				)}
 			</BulkActionBar>
 
-			<AddTrafficDialog
-				target={
-					trafficDialogUser
-						? { kind: "user", name: trafficDialogUser.username }
-						: null
-				}
-				onClose={() => setTrafficDialogUser(null)}
-				onApply={(deltaBytes) =>
-					trafficDialogUser
-						? handleAddTraffic(trafficDialogUser, deltaBytes)
-						: Promise.resolve()
-				}
-			/>
-
 			<UserIPsModal
 				ipDialog={ipDialog}
 				loading={contextAction === "ips"}
@@ -829,9 +811,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				title={
 					pendingConfirmAction?.type === "disable"
 						? t("usersTable.disableUser")
-						: pendingConfirmAction?.type === "extend"
-							? t("usersTable.quickExtend30d")
-							: t("usersTable.enableUser")
+						: t("usersTable.enableUser")
 				}
 				description={
 					pendingConfirmAction ? (
@@ -849,9 +829,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 								{t(
 									pendingConfirmAction.type === "disable"
 										? "usersTable.disableUserPrompt"
-										: pendingConfirmAction.type === "extend"
-											? "usersTable.extendExpirePrompt"
-											: "usersTable.enableUserPrompt",
+										: "usersTable.enableUserPrompt",
 									{ username: pendingConfirmAction.user.username },
 								)}
 							</Trans>

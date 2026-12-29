@@ -1900,13 +1900,6 @@
 	"usersTable.subUpdatedAt": "Обновление подписки",
 	"usersTable.subClient": "Клиентское приложение",
 	"usersTable.createdAt": "Дата создания",
-	"usersTable.hasNextPlan": "В очереди планов: {{count}}",
-	"usersTable.activateNextPlan": "Активировать след. план",
-	"usersTable.nextPlanActivated": "Следующий план активирован для {{username}}",
 	"usersTable.cloneUser": "Дублировать",
-	"usersTable.quickAddTraffic": "Добавить трафик",
-	"usersTable.quickExtend30d": "Продлить +30 дней",
-	"usersTable.trafficAdded": "Трафик добавлен для {{username}}",
-	"usersTable.expireExtended": "Срок {{username}} продлён на {{days}} дн.",
 	"usersTable.retry": "Повторить"
 }

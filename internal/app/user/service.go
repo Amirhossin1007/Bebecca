@@ -230,16 +230,6 @@ func (s Service) RevokeUserSubscriptionTarget(ctx context.Context, admin adminap
 	})
 }
 
-func (s Service) ActiveNextPlan(ctx context.Context, admin adminapp.Admin, username string) (MutationResult, error) {
-	return s.ActiveNextPlanTarget(ctx, admin, UserTarget{Username: username})
-}
-
-func (s Service) ActiveNextPlanTarget(ctx context.Context, admin adminapp.Admin, target UserTarget) (MutationResult, error) {
-	return retryMutationResult(ctx, func() (MutationResult, error) {
-		return s.repo.activeNextMutation(ctx, admin, target)
-	})
-}
-
 func (s Service) BulkUsersAction(ctx context.Context, admin adminapp.Admin, payload BulkUsersActionRequest, opts BulkUsersActionOptions) (BulkUsersActionResult, error) {
 	if err := ValidateBulkUsersAction(&payload); err != nil {
 		return BulkUsersActionResult{}, clientError(400, err.Error())

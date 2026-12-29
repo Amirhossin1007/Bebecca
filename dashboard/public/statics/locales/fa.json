@@ -4804,13 +4804,6 @@
 	"usersTable.subUpdatedAt": "آخرین آپدیت ساب",
 	"usersTable.subClient": "اپلیکیشن کلاینت",
 	"usersTable.createdAt": "تاریخ ایجاد",
-	"usersTable.hasNextPlan": "{{count}} پلن بعدی در صف است",
-	"usersTable.activateNextPlan": "فعال‌سازی پلن بعدی",
-	"usersTable.nextPlanActivated": "پلن بعدی برای {{username}} فعال شد",
 	"usersTable.cloneUser": "ساخت مشابه",
-	"usersTable.quickAddTraffic": "افزودن حجم",
-	"usersTable.quickExtend30d": "تمدید ۳۰ روزه",
-	"usersTable.trafficAdded": "حجم به {{username}} اضافه شد",
-	"usersTable.expireExtended": "اعتبار {{username}} به مدت {{days}} روز تمدید شد",
 	"usersTable.retry": "تلاش مجدد"
 }

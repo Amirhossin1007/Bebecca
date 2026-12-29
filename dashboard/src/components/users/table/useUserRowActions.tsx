@@ -4,9 +4,7 @@ import { useDashboard } from "contexts/DashboardContext";
 import {
 	Ban,
 	BarChart3,
-	CalendarPlus,
 	Check,
-	CirclePlus,
 	Copy,
 	CopyPlus,
 	Globe,
@@ -59,8 +57,7 @@ const formatUserLink = (link?: string | null) => {
 
 export type PendingUserRowConfirmAction =
 	| { type: "disable"; user: UserListItem }
-	| { type: "enable"; user: UserListItem }
-	| { type: "extend"; user: UserListItem };
+	| { type: "enable"; user: UserListItem };
 
 export const useUserRowActions = ({
 	userData,
@@ -87,8 +84,6 @@ export const useUserRowActions = ({
 	const [usageDialogUser, setUsageDialogUser] = useState<UserListItem | null>(
 		null,
 	);
-	const [trafficDialogUser, setTrafficDialogUser] =
-		useState<UserListItem | null>(null);
 	const [pendingConfirmAction, setPendingConfirmAction] =
 		useState<PendingUserRowConfirmAction | null>(null);
 	const [confirmActionBusy, setConfirmActionBusy] = useState(false);
@@ -160,79 +155,19 @@ export const useUserRowActions = ({
 		[canToggleUserStatus],
 	);
 
-	const handleAddTraffic = useCallback(
-		async (user: UserListItem, deltaBytes: number) => {
-			if (!deltaBytes || deltaBytes <= 0) return;
-			const nextLimit = Math.max(0, user.data_limit ?? 0) + deltaBytes;
-			setContextAction("add-traffic");
-			try {
-				await fetch(`/users/by-id/${user.id}`, {
-					method: "PUT",
-					body: { data_limit: nextLimit },
-				});
-				notify(
-					t("usersTable.trafficAdded", { username: user.username }),
-					"success",
-				);
-				refetchUsers(true);
-			} catch (error) {
-				notify(getApiErrorMessage(error, t("error")), "error");
-				throw error;
-			} finally {
-				setContextAction(null);
-			}
-		},
-		[notify, refetchUsers, t],
-	);
-
-	const handleExtendExpire = useCallback(
-		async (user: UserListItem, days = 30) => {
-			const nowSec = Math.floor(Date.now() / 1000);
-			const baseSec =
-				user.expire && user.expire > nowSec ? user.expire : nowSec;
-			const nextExpire = baseSec + days * 86400;
-			setContextAction("extend");
-			try {
-				await fetch(`/users/by-id/${user.id}`, {
-					method: "PUT",
-					body: { expire: nextExpire },
-				});
-				notify(
-					t("usersTable.expireExtended", { username: user.username, days }),
-					"success",
-				);
-				refetchUsers(true);
-			} catch (error) {
-				notify(getApiErrorMessage(error, t("error")), "error");
-			} finally {
-				setContextAction(null);
-			}
-		},
-		[notify, refetchUsers, t],
-	);
-
 	const executePendingConfirmAction = useCallback(async () => {
 		if (!pendingConfirmAction || confirmActionBusy) return;
 		setConfirmActionBusy(true);
 		try {
-			if (pendingConfirmAction.type === "extend") {
-				await handleExtendExpire(pendingConfirmAction.user, 30);
-			} else {
-				await updateUserStatus(
-					pendingConfirmAction.user,
-					pendingConfirmAction.type === "disable" ? "disabled" : "active",
-				);
-			}
+			await updateUserStatus(
+				pendingConfirmAction.user,
+				pendingConfirmAction.type === "disable" ? "disabled" : "active",
+			);
 			setPendingConfirmAction(null);
 		} finally {
 			setConfirmActionBusy(false);
 		}
-	}, [
-		confirmActionBusy,
-		handleExtendExpire,
-		pendingConfirmAction,
-		updateUserStatus,
-	]);
+	}, [confirmActionBusy, pendingConfirmAction, updateUserStatus]);
 
 	const handleGetIPs = useCallback(
 		async (user: UserListItem) => {
@@ -321,24 +256,6 @@ export const useUserRowActions = ({
 					label: t("usersTable.cloneUser"),
 					icon: <CopyPlus className="size-4" />,
 					onClick: () => onCloneUser(user),
-				});
-				if (canViewTraffic) {
-					actions.push({
-						id: "add-traffic",
-						section: "manage",
-						label: t("usersTable.quickAddTraffic"),
-						icon: <CirclePlus className="size-4" />,
-						disabled: contextAction === "add-traffic",
-						onClick: () => setTrafficDialogUser(user),
-					});
-				}
-				actions.push({
-					id: "extend-expire",
-					section: "manage",
-					label: t("usersTable.quickExtend30d"),
-					icon: <CalendarPlus className="size-4" />,
-					disabled: contextAction === "extend",
-					onClick: () => setPendingConfirmAction({ type: "extend", user }),
 				});
 			}
 
@@ -494,9 +411,6 @@ export const useUserRowActions = ({
 		setIPDialog,
 		usageDialogUser,
 		setUsageDialogUser,
-		trafficDialogUser,
-		setTrafficDialogUser,
-		handleAddTraffic,
 		pendingConfirmAction,
 		setPendingConfirmAction,
 		confirmActionBusy,

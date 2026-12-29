@@ -1900,13 +1900,6 @@
 	"usersTable.subUpdatedAt": "订阅更新时间",
 	"usersTable.subClient": "客户端应用",
 	"usersTable.createdAt": "创建时间",
-	"usersTable.hasNextPlan": "队列中有 {{count}} 个后续套餐",
-	"usersTable.activateNextPlan": "立即启用后续套餐",
-	"usersTable.nextPlanActivated": "已为 {{username}} 启用后续套餐",
 	"usersTable.cloneUser": "克隆用户",
-	"usersTable.quickAddTraffic": "增加流量",
-	"usersTable.quickExtend30d": "延期 +30 天",
-	"usersTable.trafficAdded": "已为 {{username}} 增加流量",
-	"usersTable.expireExtended": "已为 {{username}} 延期 {{days}} 天",
 	"usersTable.retry": "重试"
 }

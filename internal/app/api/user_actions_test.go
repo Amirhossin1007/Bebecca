@@ -149,17 +149,6 @@ func TestUserMutationResetRevokeAndActiveNext(t *testing.T) {
 	if oldKey == newKey {
 		t.Fatalf("expected credential key to rotate")
 	}
-
-	userID := assertUserID(t, db, "plan_user")
-	if _, err := db.Exec(`INSERT INTO next_plans (user_id, position, data_limit, expire, add_remaining_traffic, fire_on_either, trigger_on) VALUES (?, 0, 4096, NULL, 0, 1, 'either')`, userID); err != nil {
-		t.Fatal(err)
-	}
-	rec = adminJSONRequest(t, server, http.MethodPost, "/api/user/plan_user/active-next", token, `{}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("active-next status = %d body=%s", rec.Code, rec.Body.String())
-	}
-	assertDBInt64(t, db, `SELECT data_limit FROM users WHERE username = 'plan_user'`, 4096)
-	assertDBInt64(t, db, `SELECT COUNT(*) FROM next_plans WHERE user_id = ?`, 0, userID)
 }
 
 func TestUserMutationRollsBackWhenNodeOperationFails(t *testing.T) {

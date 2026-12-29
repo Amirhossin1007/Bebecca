@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { DeleteConfirmDialog } from "components/dialogs/ConfirmDialog";
 import type {
 	DataTableColumn,
@@ -7,15 +7,12 @@ import type {
 } from "components/ui";
 import { Button } from "components/ui/button";
 import { toast } from "components/ui/sonner";
-import { getApiErrorMessage } from "components/users/apiError";
 import { resetStrategy } from "constants/UserSettings";
-import { useDashboard } from "contexts/DashboardContext";
 import dayjs from "dayjs";
 import { cn } from "lib/cn";
 import {
 	Check,
 	Copy,
-	FastForward,
 	Pencil,
 	Phone,
 	Send,
@@ -46,12 +43,7 @@ type UserExpandedPanelProps = {
 const ROW_HEADER_IDS = new Set(["username", "online", "status"]);
 const COPY_ACTION_IDS = new Set(["copy-subscription", "copy-configs"]);
 const ACCESS_ACTION_IDS = new Set(["copy-subscription", "copy-configs", "qr"]);
-const INSPECT_ACTION_IDS = new Set([
-	"usage-history",
-	"get-ips",
-	"add-traffic",
-	"extend-expire",
-]);
+const INSPECT_ACTION_IDS = new Set(["usage-history", "get-ips"]);
 const LIFECYCLE_ACTION_IDS = new Set(["disable", "enable", "reset", "revoke"]);
 const SKIPPED_EXPANDED_COLUMN_IDS = new Set([
 	"used_traffic",
@@ -122,8 +114,6 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 	const { t, i18n } = useTranslation();
 	const isFa = i18n.language.toLowerCase().startsWith("fa");
 	const isMobile = variant === "mobile";
-	const queryClient = useQueryClient();
-	const refetchUsers = useDashboard((state) => state.refetchUsers);
 	const [copiedActionId, setCopiedActionId] = useState<string | null>(null);
 
 	const detailQuery = useQuery<User>({
@@ -132,23 +122,6 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 		staleTime: 30_000,
 	});
 	const detail = detailQuery.data;
-
-	const activateNextMutation = useMutation({
-		mutationFn: () =>
-			apiFetch(`/users/by-id/${user.id}/active-next`, { method: "POST" }),
-		onSuccess: () => {
-			toast.success(
-				t("usersTable.nextPlanActivated", { username: user.username }),
-			);
-			void queryClient.invalidateQueries({
-				queryKey: ["user-detail", user.id],
-			});
-			refetchUsers(true);
-		},
-		onError: (error) => {
-			toast.error(getApiErrorMessage(error, t("error")));
-		},
-	});
 
 	const copyContact = (id: string, value: string) => {
 		void copyTextToClipboard(value)
@@ -398,12 +371,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			},
 		);
 
-		const resolvedInspect = [
-			"usage-history",
-			"get-ips",
-			"add-traffic",
-			"extend-expire",
-		].flatMap((id) => {
+		const resolvedInspect = ["usage-history", "get-ips"].flatMap((id) => {
 			const item = byId.get(id);
 			return item && INSPECT_ACTION_IDS.has(item.id) ? [item] : [];
 		});
@@ -666,34 +634,6 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 							</span>
 						</div>
 					) : null}
-				</div>
-			) : null}
-
-			{(detail?.next_plans?.length ?? 0) > 0 && hasFooter ? (
-				<div
-					role="toolbar"
-					aria-label={t("usersTable.activateNextPlan")}
-					onClick={(event) => event.stopPropagation()}
-					onKeyDown={(event) => event.stopPropagation()}
-					className="flex items-center justify-between gap-2 rounded-[12px] border border-panel-accent/25 bg-panel-accent/[0.06] px-3 py-2 text-xs"
-				>
-					<span className="font-medium text-panel-text">
-						{t("usersTable.hasNextPlan", {
-							count: detail?.next_plans.length ?? 0,
-						})}
-					</span>
-					<Button
-						type="button"
-						size="sm"
-						variant="outline"
-						loading={activateNextMutation.isPending}
-						disabled={activateNextMutation.isPending}
-						onClick={() => activateNextMutation.mutate()}
-						className="h-7 shrink-0 gap-1 rounded-[9px] border-panel-accent/40 bg-panel-surface px-2.5 text-[11px] font-semibold text-panel-accent min-[769px]:hover:bg-panel-accent min-[769px]:hover:text-white max-md:min-h-9"
-					>
-						<FastForward aria-hidden="true" className="size-3" />
-						<span>{t("usersTable.activateNextPlan")}</span>
-					</Button>
 				</div>
 			) : null}
 
