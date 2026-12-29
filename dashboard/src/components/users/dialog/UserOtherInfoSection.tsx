@@ -13,6 +13,7 @@ import { ChevronDown } from "lucide-react";
 import type { FC } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { normalizeDigits } from "./userDialog.helpers";
 import type { FormType } from "./userDialog.types";
 
 type UserOtherInfoSectionProps = {
@@ -80,7 +81,7 @@ export const UserOtherInfoSection: FC<UserOtherInfoSectionProps> = ({
 					error={errors.note?.message}
 				>
 					<Textarea
-						className="bg-panel-surface/75"
+						className="bg-panel-surface/75 max-md:text-base"
 						{...form.register("note")}
 					/>
 				</FormField>
@@ -90,7 +91,7 @@ export const UserOtherInfoSection: FC<UserOtherInfoSectionProps> = ({
 				>
 					<Input
 						dir="ltr"
-						className="bg-panel-surface/75 rb-tabular tabular-nums"
+						className="bg-panel-surface/75 rb-tabular tabular-nums max-md:min-h-11 max-md:text-base"
 						{...form.register("telegram_id")}
 					/>
 				</FormField>
@@ -100,8 +101,45 @@ export const UserOtherInfoSection: FC<UserOtherInfoSectionProps> = ({
 				>
 					<Input
 						dir="ltr"
-						className="bg-panel-surface/75 rb-tabular tabular-nums"
+						className="bg-panel-surface/75 rb-tabular tabular-nums max-md:min-h-11 max-md:text-base"
 						{...form.register("contact_number")}
+					/>
+				</FormField>
+				<FormField
+					label={t("bulkActions.create.autoDelete")}
+					description={t("bulkActions.create.autoDeleteHelp")}
+					className="sm:col-span-2"
+					error={errors.auto_delete_in_days?.message}
+				>
+					<Controller
+						control={form.control}
+						name="auto_delete_in_days"
+						render={({ field }) => (
+							<Input
+								type="text"
+								inputMode="numeric"
+								dir="ltr"
+								placeholder="0"
+								value={
+									field.value === null || field.value === undefined
+										? ""
+										: String(field.value)
+								}
+								onChange={(event) => {
+									const normalized = normalizeDigits(event.target.value).trim();
+									if (!normalized) {
+										field.onChange(null);
+										return;
+									}
+									if (/^\d+$/.test(normalized)) {
+										field.onChange(Number(normalized));
+										return;
+									}
+									field.onChange(normalized as unknown as number);
+								}}
+								className="bg-panel-surface/75 rb-tabular tabular-nums max-md:min-h-11 max-md:text-base"
+							/>
+						)}
 					/>
 				</FormField>
 			</CollapsibleContent>

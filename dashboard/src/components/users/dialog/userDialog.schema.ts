@@ -106,6 +106,24 @@ export const buildUserDialogSchema = (isEditing: boolean, t: TFunction) => {
 			.transform((value) =>
 				typeof value === "number" && Number.isFinite(value) ? value : null,
 			),
+		auto_delete_in_days: z
+			.union([z.string(), z.number(), z.null(), z.undefined()])
+			.transform((value, ctx) => {
+				const parsed = parseDecimalInput(value);
+				if (parsed === null || parsed === 0) return null;
+				if (
+					!Number.isFinite(parsed) ||
+					parsed < 0 ||
+					!Number.isInteger(parsed)
+				) {
+					ctx.addIssue({
+						code: z.ZodIssueCode.custom,
+						message: t("userDialog.validation.invalidAutoDeleteDays"),
+					});
+					return z.NEVER;
+				}
+				return parsed;
+			}),
 		manual_key_entry: z.boolean().default(false),
 		credential_key: z
 			.union([z.string(), z.null(), z.undefined()])

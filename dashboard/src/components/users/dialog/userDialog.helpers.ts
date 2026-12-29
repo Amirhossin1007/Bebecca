@@ -47,6 +47,10 @@ export const formatUserToForm = (user: User): FormType => {
 		next_plan_position: nextPlan?.position,
 		telegram_id: user.telegram_id ?? "",
 		contact_number: user.contact_number ?? "",
+		auto_delete_in_days:
+			user.auto_delete_in_days && user.auto_delete_in_days > 0
+				? user.auto_delete_in_days
+				: null,
 		group_id: user.group?.id ?? null,
 		tags: user.tags ?? [],
 	};
@@ -77,6 +81,7 @@ export const getDefaultUserFormValues = (): FormType => ({
 	next_plan_position: 0,
 	telegram_id: "",
 	contact_number: "",
+	auto_delete_in_days: null,
 	group_id: null,
 	tags: [],
 });

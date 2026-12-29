@@ -9,11 +9,7 @@ import {
 	BreadcrumbSeparator,
 } from "components/ui/breadcrumb";
 import { Button } from "components/ui/button";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "components/ui/sheet";
 import { motion, useReducedMotion } from "framer-motion";
 import { useDisclosure } from "hooks/useDisclosure";
@@ -552,9 +548,11 @@ function AppLayoutContent() {
 		i18n.language || i18n.resolvedLanguage,
 	);
 
-	const [openDockGroups, setOpenDockGroups] = useState<Record<string, boolean>>({
-		users_hub: true,
-	});
+	const [openDockGroups, setOpenDockGroups] = useState<Record<string, boolean>>(
+		{
+			users_hub: true,
+		},
+	);
 	const canSeeAdmins = Boolean(sectionAccess?.[AdminSection.Admins]);
 	const includeNotificationsInDock = !canSeeAdmins;
 
@@ -798,7 +796,11 @@ function AppLayoutContent() {
 			to: "/myaccount",
 		});
 		if (hasSettingsMenu) {
-			items.push({ key: "settings", label: t("header.settings"), kind: "menu" });
+			items.push({
+				key: "settings",
+				label: t("header.settings"),
+				kind: "menu",
+			});
 		}
 		items.splice(Math.floor((items.length + 1) / 2), 0, {
 			key: "dashboard",
@@ -1606,6 +1608,7 @@ function AppLayoutContent() {
 							: sidebarCollapsed
 								? "88px"
 								: "calc(var(--rb-sidebar-width, 240px) + 20px)",
+						"--rb-mobile-dock-height": isMobile ? "84px" : "16px",
 					} as CSSProperties
 				}
 			>
@@ -1655,735 +1658,783 @@ function AppLayoutContent() {
 							) : (
 								<>
 									<div className="flex h-full min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
-								<button
-									type="button"
-									aria-label={t("a11y.toggleSidebar")}
-									onClick={() => {
-										if (isMobile) sidebarDrawer.onOpen();
-										else setSidebarCollapsed(!sidebarCollapsed);
-									}}
-									className="inline-flex size-[34px] min-w-[34px]! shrink-0 items-center justify-center rounded-full border border-panel-border! bg-panel-surface dark:bg-input/30 text-panel-text-secondary shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-panel-accent/50 min-[769px]:rounded-[12px] min-[769px]:hover:border-panel-border-strong! min-[769px]:hover:bg-panel-elevated min-[769px]:dark:hover:bg-panel-elevated min-[769px]:hover:text-panel-text min-[769px]:hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
-								>
-									<AnimatedHamburger
-										isOpen={isMobile ? sidebarDrawer.isOpen : !sidebarCollapsed}
-										isRTL={isRTL}
-									/>
-								</button>
-
-								<span
-									aria-hidden="true"
-									className="mx-0.5 hidden h-4 w-px shrink-0 bg-panel-border min-[769px]:block"
-								/>
-
-								<Breadcrumb
-									data-header-breadcrumb="true"
-									dir={isRTL ? "rtl" : "ltr"}
-									className={cn(
-										"hidden min-[769px]:flex",
-										canTruncateLastCrumb
-											? "min-w-0 shrink overflow-hidden"
-											: "min-w-fit shrink-0 overflow-visible",
-									)}
-								>
-									<BreadcrumbList
-										className={cn(
-											canTruncateLastCrumb ? "min-w-0" : "min-w-fit",
-										)}
-									>
-										{breadcrumbItems.length === 1 ? (
-											<BreadcrumbItem
-												className={cn(
-													canTruncateLastCrumb
-														? "min-w-0 shrink"
-														: "min-w-fit shrink-0",
-												)}
-											>
-												<BreadcrumbPage isTruncated={canTruncateLastCrumb}>
-													{breadcrumbItems[0].label}
-												</BreadcrumbPage>
-											</BreadcrumbItem>
-										) : null}
-
-										{breadcrumbItems.length === 2 ? (
-											breadcrumbMode === "minimal" ? (
-												<>
-													<BreadcrumbItem className="shrink-0">
-														<BreadcrumbEllipsisDropdown
-															items={[breadcrumbItems[0]]}
-															onNavigate={(path) => navigate(path)}
-														/>
-													</BreadcrumbItem>
-													<BreadcrumbSeparator />
-													<BreadcrumbItem
-														className={cn(
-															canTruncateLastCrumb
-																? "min-w-0 shrink"
-																: "min-w-fit shrink-0",
-														)}
-													>
-														<BreadcrumbPage isTruncated={canTruncateLastCrumb}>
-															{breadcrumbItems[1].label}
-														</BreadcrumbPage>
-													</BreadcrumbItem>
-												</>
-											) : (
-												<>
-													<BreadcrumbItem className="shrink-0">
-														<BreadcrumbLink
-															isClickable={Boolean(breadcrumbItems[0].path)}
-															onClick={() => {
-																if (breadcrumbItems[0].path) {
-																	navigate(breadcrumbItems[0].path);
-																}
-															}}
-														>
-															{breadcrumbItems[0].label}
-														</BreadcrumbLink>
-													</BreadcrumbItem>
-													<BreadcrumbSeparator />
-													<BreadcrumbItem
-														className={cn(
-															canTruncateLastCrumb
-																? "min-w-0 shrink"
-																: "min-w-fit shrink-0",
-														)}
-													>
-														<BreadcrumbPage isTruncated={canTruncateLastCrumb}>
-															{breadcrumbItems[1].label}
-														</BreadcrumbPage>
-													</BreadcrumbItem>
-												</>
-											)
-										) : null}
-
-										{breadcrumbItems.length === 3 ? (
-											<>
-												{breadcrumbMode === "full" ? (
-													<>
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbLink
-																isClickable={Boolean(breadcrumbItems[0].path)}
-																onClick={() => {
-																	if (breadcrumbItems[0].path) {
-																		navigate(breadcrumbItems[0].path);
-																	}
-																}}
-															>
-																{breadcrumbItems[0].label}
-															</BreadcrumbLink>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbLink
-																isClickable={Boolean(breadcrumbItems[1].path)}
-																onClick={() => {
-																	if (breadcrumbItems[1].path) {
-																		navigate(breadcrumbItems[1].path);
-																	}
-																}}
-															>
-																{breadcrumbItems[1].label}
-															</BreadcrumbLink>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem
-															className={cn(
-																canTruncateLastCrumb
-																	? "min-w-0 shrink"
-																	: "min-w-fit shrink-0",
-															)}
-														>
-															<BreadcrumbPage
-																isTruncated={canTruncateLastCrumb}
-															>
-																{breadcrumbItems[2].label}
-															</BreadcrumbPage>
-														</BreadcrumbItem>
-													</>
-												) : null}
-
-												{breadcrumbMode === "compact" ? (
-													<>
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbLink
-																isClickable={Boolean(breadcrumbItems[0].path)}
-																onClick={() => {
-																	if (breadcrumbItems[0].path) {
-																		navigate(breadcrumbItems[0].path);
-																	}
-																}}
-															>
-																{breadcrumbItems[0].label}
-															</BreadcrumbLink>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbEllipsisDropdown
-																items={[breadcrumbItems[1]]}
-																onNavigate={(path) => navigate(path)}
-															/>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem
-															className={cn(
-																canTruncateLastCrumb
-																	? "min-w-0 shrink"
-																	: "min-w-fit shrink-0",
-															)}
-														>
-															<BreadcrumbPage
-																isTruncated={canTruncateLastCrumb}
-															>
-																{breadcrumbItems[2].label}
-															</BreadcrumbPage>
-														</BreadcrumbItem>
-													</>
-												) : null}
-
-												{breadcrumbMode === "minimal" ? (
-													<>
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbEllipsisDropdown
-																items={[breadcrumbItems[0], breadcrumbItems[1]]}
-																onNavigate={(path) => navigate(path)}
-															/>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem
-															className={cn(
-																canTruncateLastCrumb
-																	? "min-w-0 shrink"
-																	: "min-w-fit shrink-0",
-															)}
-														>
-															<BreadcrumbPage
-																isTruncated={canTruncateLastCrumb}
-															>
-																{breadcrumbItems[2].label}
-															</BreadcrumbPage>
-														</BreadcrumbItem>
-													</>
-												) : null}
-											</>
-										) : null}
-
-										{breadcrumbItems.length === 4 ? (
-											<>
-												{breadcrumbMode === "full" ? (
-													<>
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbLink
-																isClickable={Boolean(breadcrumbItems[0].path)}
-																onClick={() => {
-																	if (breadcrumbItems[0].path) {
-																		navigate(breadcrumbItems[0].path);
-																	}
-																}}
-															>
-																{breadcrumbItems[0].label}
-															</BreadcrumbLink>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbLink
-																isClickable={Boolean(breadcrumbItems[1].path)}
-																onClick={() => {
-																	if (breadcrumbItems[1].path) {
-																		navigate(breadcrumbItems[1].path);
-																	}
-																}}
-															>
-																{breadcrumbItems[1].label}
-															</BreadcrumbLink>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbLink
-																isClickable={Boolean(breadcrumbItems[2].path)}
-																onClick={() => {
-																	if (breadcrumbItems[2].path) {
-																		navigate(breadcrumbItems[2].path);
-																	}
-																}}
-															>
-																{breadcrumbItems[2].label}
-															</BreadcrumbLink>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem
-															className={cn(
-																canTruncateLastCrumb
-																	? "min-w-0 shrink"
-																	: "min-w-fit shrink-0",
-															)}
-														>
-															<BreadcrumbPage
-																isTruncated={canTruncateLastCrumb}
-															>
-																{breadcrumbItems[3].label}
-															</BreadcrumbPage>
-														</BreadcrumbItem>
-													</>
-												) : null}
-
-												{breadcrumbMode === "compact" ? (
-													<>
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbLink
-																isClickable={Boolean(breadcrumbItems[0].path)}
-																onClick={() => {
-																	if (breadcrumbItems[0].path) {
-																		navigate(breadcrumbItems[0].path);
-																	}
-																}}
-															>
-																{breadcrumbItems[0].label}
-															</BreadcrumbLink>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbEllipsisDropdown
-																items={[breadcrumbItems[1], breadcrumbItems[2]]}
-																onNavigate={(path) => navigate(path)}
-															/>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem
-															className={cn(
-																canTruncateLastCrumb
-																	? "min-w-0 shrink"
-																	: "min-w-fit shrink-0",
-															)}
-														>
-															<BreadcrumbPage
-																isTruncated={canTruncateLastCrumb}
-															>
-																{breadcrumbItems[3].label}
-															</BreadcrumbPage>
-														</BreadcrumbItem>
-													</>
-												) : null}
-
-												{breadcrumbMode === "minimal" ? (
-													<>
-														<BreadcrumbItem className="shrink-0">
-															<BreadcrumbEllipsisDropdown
-																items={[
-																	breadcrumbItems[0],
-																	breadcrumbItems[1],
-																	breadcrumbItems[2],
-																]}
-																onNavigate={(path) => navigate(path)}
-															/>
-														</BreadcrumbItem>
-														<BreadcrumbSeparator />
-														<BreadcrumbItem
-															className={cn(
-																canTruncateLastCrumb
-																	? "min-w-0 shrink"
-																	: "min-w-fit shrink-0",
-															)}
-														>
-															<BreadcrumbPage
-																isTruncated={canTruncateLastCrumb}
-															>
-																{breadcrumbItems[3].label}
-															</BreadcrumbPage>
-														</BreadcrumbItem>
-													</>
-												) : null}
-											</>
-										) : null}
-
-										{breadcrumbItems.length > 4 ? (
-											breadcrumbMode === "minimal" ? (
-												<>
-													<BreadcrumbItem className="shrink-0">
-														<BreadcrumbEllipsisDropdown
-															items={breadcrumbItems.slice(0, -1)}
-															onNavigate={(path) => navigate(path)}
-														/>
-													</BreadcrumbItem>
-													<BreadcrumbSeparator />
-													<BreadcrumbItem
-														className={cn(
-															canTruncateLastCrumb
-																? "min-w-0 shrink"
-																: "min-w-fit shrink-0",
-														)}
-													>
-														<BreadcrumbPage isTruncated={canTruncateLastCrumb}>
-															{
-																breadcrumbItems[breadcrumbItems.length - 1]
-																	.label
-															}
-														</BreadcrumbPage>
-													</BreadcrumbItem>
-												</>
-											) : (
-												<>
-													<BreadcrumbItem className="shrink-0">
-														<BreadcrumbLink
-															isClickable={Boolean(breadcrumbItems[0].path)}
-															onClick={() => {
-																if (breadcrumbItems[0].path) {
-																	navigate(breadcrumbItems[0].path);
-																}
-															}}
-														>
-															{breadcrumbItems[0].label}
-														</BreadcrumbLink>
-													</BreadcrumbItem>
-													<BreadcrumbSeparator />
-													<BreadcrumbItem className="shrink-0">
-														<BreadcrumbEllipsisDropdown
-															items={breadcrumbItems.slice(1, -1)}
-															onNavigate={(path) => navigate(path)}
-														/>
-													</BreadcrumbItem>
-													<BreadcrumbSeparator />
-													<BreadcrumbItem
-														className={cn(
-															canTruncateLastCrumb
-																? "min-w-0 shrink"
-																: "min-w-fit shrink-0",
-														)}
-													>
-														<BreadcrumbPage isTruncated={canTruncateLastCrumb}>
-															{
-																breadcrumbItems[breadcrumbItems.length - 1]
-																	.label
-															}
-														</BreadcrumbPage>
-													</BreadcrumbItem>
-												</>
-											)
-										) : null}
-									</BreadcrumbList>
-								</Breadcrumb>
-
-								{isMobile && mobileHeaderItems.length > 0 ? (
-									<div
-										data-header-mobile-banner="true"
-										aria-hidden={!bannersVisible}
-										className={cn(
-											"flex max-h-[38px] min-w-[40px] max-w-full shrink items-center justify-start overflow-hidden transition-transform duration-[540ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-											bannersVisible
-												? "translate-y-0"
-												: "pointer-events-none -translate-y-[54px]",
-										)}
-									>
-										<SponsorCarousel
-											items={mobileHeaderItems}
-											variant="banner"
-											animateIn={false}
-										/>
-									</div>
-								) : null}
-
-								{!isMobile && sponsorHeaderItems.length > 0 ? (
-									<div
-										data-header-banner="true"
-										aria-hidden={!bannersVisible}
-										style={{
-											width: bannerShrinkable
-												? "100%"
-												: `${bannerDimensions.natural}px`,
-											maxWidth: `${bannerDimensions.natural}px`,
-											minWidth: bannerShrinkable
-												? `${Math.max(Math.round(bannerDimensions.natural * 0.5), 60)}px`
-												: `${bannerDimensions.natural}px`,
-										}}
-										className={cn(
-											"flex max-h-[38px] items-center justify-center overflow-hidden transition-transform duration-[540ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-											bannerShrinkable ? "shrink" : "shrink-0",
-											bannersVisible
-												? "translate-y-0"
-												: "pointer-events-none -translate-y-[54px]",
-										)}
-									>
-										<SponsorCarousel
-											items={sponsorHeaderItems}
-											variant="banner"
-											animateIn={false}
-										/>
-									</div>
-								) : null}
-							</div>
-
-							<div
-								data-header-controls="true"
-								className="flex h-full shrink-0 items-center gap-1.5 sm:gap-2"
-							>
-								{!isMobile ? (
-									<HeaderCalendar isCompact={calendarCompact} />
-								) : null}
-
-								<GitHubStars compact={isMobile || starsCompact} />
-
-								{!isMobile && getUserIsSuccess && userData.username ? (
-									<NotificationBell />
-								) : null}
-
-								{getUserIsSuccess && userData.username ? (
-									<Popover
-										open={userMenu.isOpen}
-										onOpenChange={(open) => {
-											if (open) userMenu.onOpen();
-											else closeUserMenu();
-										}}
-									>
-										<PopoverTrigger asChild>
-											<Button
-												type="button"
-												data-header-profile="true"
-												variant="outline"
-												size="sm"
-												title={
-													isMobile || profileCompact
-														? userData.username
-														: undefined
-												}
-												aria-label={t("a11y.userMenu")}
-												className={cn(
-													"h-[34px] border-panel-border! bg-panel-surface text-panel-text shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-panel-surface dark:hover:bg-input/30 active:scale-[0.97] active:bg-panel-elevated min-[769px]:hover:border-panel-border-strong! min-[769px]:hover:bg-panel-elevated min-[769px]:dark:hover:bg-panel-elevated min-[769px]:hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]",
-													isMobile || profileCompact
-														? "w-[34px] min-w-[34px]! rounded-full px-0 min-[769px]:rounded-[12px]"
-														: "w-auto min-w-0 rounded-[12px] px-3",
-												)}
-											>
-												<span className="flex items-center justify-center gap-2">
-													<span className="relative inline-flex shrink-0 items-center justify-center">
-														<CircleUser
-															className="size-4 text-panel-text"
-															strokeWidth={1.75}
-														/>
-														{isMobile && unread > 0 ? (
-															<span className="absolute -top-0.5 -end-0.5 size-2 rounded-full border-[1.5px] border-panel-surface bg-panel-accent" />
-														) : null}
-													</span>
-													{!(isMobile || profileCompact) ? (
-														<span
-															dir="ltr"
-															style={{ unicodeBidi: "isolate" }}
-															className="max-w-[140px] truncate text-xs font-semibold leading-normal text-panel-text"
-														>
-															{userData.username}
-														</span>
-													) : null}
-												</span>
-											</Button>
-										</PopoverTrigger>
-										<PopoverContent
-											dir={isRTL ? "rtl" : "ltr"}
-											align={isRTL ? "start" : "end"}
-											sideOffset={8}
-											collisionPadding={12}
-											id="rb-user-menu"
-											data-profile-window="true"
-											data-profile-menu="true"
-											onOpenAutoFocus={(e) => e.preventDefault()}
-											className="z-[9999] w-[240px] min-w-[240px]! max-w-[240px] max-h-[min(calc(var(--radix-popover-content-available-height,76dvh)-8px),calc(100dvh-24px))] overflow-y-auto overscroll-contain rounded-[20px] border border-panel-border! bg-panel-surface p-2 text-panel-text shadow-[0_20px_48px_rgba(0,0,0,0.34)] select-none"
+										<button
+											type="button"
+											aria-label={t("a11y.toggleSidebar")}
+											onClick={() => {
+												if (isMobile) sidebarDrawer.onOpen();
+												else setSidebarCollapsed(!sidebarCollapsed);
+											}}
+											className="inline-flex size-[34px] min-w-[34px]! shrink-0 items-center justify-center rounded-full border border-panel-border! bg-panel-surface dark:bg-input/30 text-panel-text-secondary shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-panel-accent/50 min-[769px]:rounded-[12px] min-[769px]:hover:border-panel-border-strong! min-[769px]:hover:bg-panel-elevated min-[769px]:dark:hover:bg-panel-elevated min-[769px]:hover:text-panel-text min-[769px]:hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
 										>
-											<div
-												dir={isRTL ? "rtl" : "ltr"}
-												className="mb-1.5 flex w-full items-center justify-start gap-3 rounded-[14px] border border-panel-border! bg-panel-elevated p-2.5 text-start"
+											<AnimatedHamburger
+												isOpen={
+													isMobile ? sidebarDrawer.isOpen : !sidebarCollapsed
+												}
+												isRTL={isRTL}
+											/>
+										</button>
+
+										<span
+											aria-hidden="true"
+											className="mx-0.5 hidden h-4 w-px shrink-0 bg-panel-border min-[769px]:block"
+										/>
+
+										<Breadcrumb
+											data-header-breadcrumb="true"
+											dir={isRTL ? "rtl" : "ltr"}
+											className={cn(
+												"hidden min-[769px]:flex",
+												canTruncateLastCrumb
+													? "min-w-0 shrink overflow-hidden"
+													: "min-w-fit shrink-0 overflow-visible",
+											)}
+										>
+											<BreadcrumbList
+												className={cn(
+													canTruncateLastCrumb ? "min-w-0" : "min-w-fit",
+												)}
 											>
-												<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-panel-border! bg-panel-surface text-panel-text">
-													<CircleUser className="size-4" strokeWidth={1.75} />
-												</div>
-												<div className="flex min-w-0 flex-1 flex-col items-start text-start">
-													<span
-														dir="ltr"
-														style={{ unicodeBidi: "isolate" }}
-														className="max-w-full truncate text-[13px] font-bold text-panel-text"
+												{breadcrumbItems.length === 1 ? (
+													<BreadcrumbItem
+														className={cn(
+															canTruncateLastCrumb
+																? "min-w-0 shrink"
+																: "min-w-fit shrink-0",
+														)}
 													>
-														{userData.username}
-													</span>
-													<span className="max-w-full truncate text-[11px] font-medium text-panel-text-muted">
-														{roleLabel}
-													</span>
-												</div>
+														<BreadcrumbPage isTruncated={canTruncateLastCrumb}>
+															{breadcrumbItems[0].label}
+														</BreadcrumbPage>
+													</BreadcrumbItem>
+												) : null}
+
+												{breadcrumbItems.length === 2 ? (
+													breadcrumbMode === "minimal" ? (
+														<>
+															<BreadcrumbItem className="shrink-0">
+																<BreadcrumbEllipsisDropdown
+																	items={[breadcrumbItems[0]]}
+																	onNavigate={(path) => navigate(path)}
+																/>
+															</BreadcrumbItem>
+															<BreadcrumbSeparator />
+															<BreadcrumbItem
+																className={cn(
+																	canTruncateLastCrumb
+																		? "min-w-0 shrink"
+																		: "min-w-fit shrink-0",
+																)}
+															>
+																<BreadcrumbPage
+																	isTruncated={canTruncateLastCrumb}
+																>
+																	{breadcrumbItems[1].label}
+																</BreadcrumbPage>
+															</BreadcrumbItem>
+														</>
+													) : (
+														<>
+															<BreadcrumbItem className="shrink-0">
+																<BreadcrumbLink
+																	isClickable={Boolean(breadcrumbItems[0].path)}
+																	onClick={() => {
+																		if (breadcrumbItems[0].path) {
+																			navigate(breadcrumbItems[0].path);
+																		}
+																	}}
+																>
+																	{breadcrumbItems[0].label}
+																</BreadcrumbLink>
+															</BreadcrumbItem>
+															<BreadcrumbSeparator />
+															<BreadcrumbItem
+																className={cn(
+																	canTruncateLastCrumb
+																		? "min-w-0 shrink"
+																		: "min-w-fit shrink-0",
+																)}
+															>
+																<BreadcrumbPage
+																	isTruncated={canTruncateLastCrumb}
+																>
+																	{breadcrumbItems[1].label}
+																</BreadcrumbPage>
+															</BreadcrumbItem>
+														</>
+													)
+												) : null}
+
+												{breadcrumbItems.length === 3 ? (
+													<>
+														{breadcrumbMode === "full" ? (
+															<>
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbLink
+																		isClickable={Boolean(
+																			breadcrumbItems[0].path,
+																		)}
+																		onClick={() => {
+																			if (breadcrumbItems[0].path) {
+																				navigate(breadcrumbItems[0].path);
+																			}
+																		}}
+																	>
+																		{breadcrumbItems[0].label}
+																	</BreadcrumbLink>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbLink
+																		isClickable={Boolean(
+																			breadcrumbItems[1].path,
+																		)}
+																		onClick={() => {
+																			if (breadcrumbItems[1].path) {
+																				navigate(breadcrumbItems[1].path);
+																			}
+																		}}
+																	>
+																		{breadcrumbItems[1].label}
+																	</BreadcrumbLink>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem
+																	className={cn(
+																		canTruncateLastCrumb
+																			? "min-w-0 shrink"
+																			: "min-w-fit shrink-0",
+																	)}
+																>
+																	<BreadcrumbPage
+																		isTruncated={canTruncateLastCrumb}
+																	>
+																		{breadcrumbItems[2].label}
+																	</BreadcrumbPage>
+																</BreadcrumbItem>
+															</>
+														) : null}
+
+														{breadcrumbMode === "compact" ? (
+															<>
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbLink
+																		isClickable={Boolean(
+																			breadcrumbItems[0].path,
+																		)}
+																		onClick={() => {
+																			if (breadcrumbItems[0].path) {
+																				navigate(breadcrumbItems[0].path);
+																			}
+																		}}
+																	>
+																		{breadcrumbItems[0].label}
+																	</BreadcrumbLink>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbEllipsisDropdown
+																		items={[breadcrumbItems[1]]}
+																		onNavigate={(path) => navigate(path)}
+																	/>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem
+																	className={cn(
+																		canTruncateLastCrumb
+																			? "min-w-0 shrink"
+																			: "min-w-fit shrink-0",
+																	)}
+																>
+																	<BreadcrumbPage
+																		isTruncated={canTruncateLastCrumb}
+																	>
+																		{breadcrumbItems[2].label}
+																	</BreadcrumbPage>
+																</BreadcrumbItem>
+															</>
+														) : null}
+
+														{breadcrumbMode === "minimal" ? (
+															<>
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbEllipsisDropdown
+																		items={[
+																			breadcrumbItems[0],
+																			breadcrumbItems[1],
+																		]}
+																		onNavigate={(path) => navigate(path)}
+																	/>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem
+																	className={cn(
+																		canTruncateLastCrumb
+																			? "min-w-0 shrink"
+																			: "min-w-fit shrink-0",
+																	)}
+																>
+																	<BreadcrumbPage
+																		isTruncated={canTruncateLastCrumb}
+																	>
+																		{breadcrumbItems[2].label}
+																	</BreadcrumbPage>
+																</BreadcrumbItem>
+															</>
+														) : null}
+													</>
+												) : null}
+
+												{breadcrumbItems.length === 4 ? (
+													<>
+														{breadcrumbMode === "full" ? (
+															<>
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbLink
+																		isClickable={Boolean(
+																			breadcrumbItems[0].path,
+																		)}
+																		onClick={() => {
+																			if (breadcrumbItems[0].path) {
+																				navigate(breadcrumbItems[0].path);
+																			}
+																		}}
+																	>
+																		{breadcrumbItems[0].label}
+																	</BreadcrumbLink>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbLink
+																		isClickable={Boolean(
+																			breadcrumbItems[1].path,
+																		)}
+																		onClick={() => {
+																			if (breadcrumbItems[1].path) {
+																				navigate(breadcrumbItems[1].path);
+																			}
+																		}}
+																	>
+																		{breadcrumbItems[1].label}
+																	</BreadcrumbLink>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbLink
+																		isClickable={Boolean(
+																			breadcrumbItems[2].path,
+																		)}
+																		onClick={() => {
+																			if (breadcrumbItems[2].path) {
+																				navigate(breadcrumbItems[2].path);
+																			}
+																		}}
+																	>
+																		{breadcrumbItems[2].label}
+																	</BreadcrumbLink>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem
+																	className={cn(
+																		canTruncateLastCrumb
+																			? "min-w-0 shrink"
+																			: "min-w-fit shrink-0",
+																	)}
+																>
+																	<BreadcrumbPage
+																		isTruncated={canTruncateLastCrumb}
+																	>
+																		{breadcrumbItems[3].label}
+																	</BreadcrumbPage>
+																</BreadcrumbItem>
+															</>
+														) : null}
+
+														{breadcrumbMode === "compact" ? (
+															<>
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbLink
+																		isClickable={Boolean(
+																			breadcrumbItems[0].path,
+																		)}
+																		onClick={() => {
+																			if (breadcrumbItems[0].path) {
+																				navigate(breadcrumbItems[0].path);
+																			}
+																		}}
+																	>
+																		{breadcrumbItems[0].label}
+																	</BreadcrumbLink>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbEllipsisDropdown
+																		items={[
+																			breadcrumbItems[1],
+																			breadcrumbItems[2],
+																		]}
+																		onNavigate={(path) => navigate(path)}
+																	/>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem
+																	className={cn(
+																		canTruncateLastCrumb
+																			? "min-w-0 shrink"
+																			: "min-w-fit shrink-0",
+																	)}
+																>
+																	<BreadcrumbPage
+																		isTruncated={canTruncateLastCrumb}
+																	>
+																		{breadcrumbItems[3].label}
+																	</BreadcrumbPage>
+																</BreadcrumbItem>
+															</>
+														) : null}
+
+														{breadcrumbMode === "minimal" ? (
+															<>
+																<BreadcrumbItem className="shrink-0">
+																	<BreadcrumbEllipsisDropdown
+																		items={[
+																			breadcrumbItems[0],
+																			breadcrumbItems[1],
+																			breadcrumbItems[2],
+																		]}
+																		onNavigate={(path) => navigate(path)}
+																	/>
+																</BreadcrumbItem>
+																<BreadcrumbSeparator />
+																<BreadcrumbItem
+																	className={cn(
+																		canTruncateLastCrumb
+																			? "min-w-0 shrink"
+																			: "min-w-fit shrink-0",
+																	)}
+																>
+																	<BreadcrumbPage
+																		isTruncated={canTruncateLastCrumb}
+																	>
+																		{breadcrumbItems[3].label}
+																	</BreadcrumbPage>
+																</BreadcrumbItem>
+															</>
+														) : null}
+													</>
+												) : null}
+
+												{breadcrumbItems.length > 4 ? (
+													breadcrumbMode === "minimal" ? (
+														<>
+															<BreadcrumbItem className="shrink-0">
+																<BreadcrumbEllipsisDropdown
+																	items={breadcrumbItems.slice(0, -1)}
+																	onNavigate={(path) => navigate(path)}
+																/>
+															</BreadcrumbItem>
+															<BreadcrumbSeparator />
+															<BreadcrumbItem
+																className={cn(
+																	canTruncateLastCrumb
+																		? "min-w-0 shrink"
+																		: "min-w-fit shrink-0",
+																)}
+															>
+																<BreadcrumbPage
+																	isTruncated={canTruncateLastCrumb}
+																>
+																	{
+																		breadcrumbItems[breadcrumbItems.length - 1]
+																			.label
+																	}
+																</BreadcrumbPage>
+															</BreadcrumbItem>
+														</>
+													) : (
+														<>
+															<BreadcrumbItem className="shrink-0">
+																<BreadcrumbLink
+																	isClickable={Boolean(breadcrumbItems[0].path)}
+																	onClick={() => {
+																		if (breadcrumbItems[0].path) {
+																			navigate(breadcrumbItems[0].path);
+																		}
+																	}}
+																>
+																	{breadcrumbItems[0].label}
+																</BreadcrumbLink>
+															</BreadcrumbItem>
+															<BreadcrumbSeparator />
+															<BreadcrumbItem className="shrink-0">
+																<BreadcrumbEllipsisDropdown
+																	items={breadcrumbItems.slice(1, -1)}
+																	onNavigate={(path) => navigate(path)}
+																/>
+															</BreadcrumbItem>
+															<BreadcrumbSeparator />
+															<BreadcrumbItem
+																className={cn(
+																	canTruncateLastCrumb
+																		? "min-w-0 shrink"
+																		: "min-w-fit shrink-0",
+																)}
+															>
+																<BreadcrumbPage
+																	isTruncated={canTruncateLastCrumb}
+																>
+																	{
+																		breadcrumbItems[breadcrumbItems.length - 1]
+																			.label
+																	}
+																</BreadcrumbPage>
+															</BreadcrumbItem>
+														</>
+													)
+												) : null}
+											</BreadcrumbList>
+										</Breadcrumb>
+
+										{isMobile && mobileHeaderItems.length > 0 ? (
+											<div
+												data-header-mobile-banner="true"
+												aria-hidden={!bannersVisible}
+												className={cn(
+													"flex max-h-[38px] min-w-[40px] max-w-full shrink items-center justify-start overflow-hidden transition-transform duration-[540ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+													bannersVisible
+														? "translate-y-0"
+														: "pointer-events-none -translate-y-[54px]",
+												)}
+											>
+												<SponsorCarousel
+													items={mobileHeaderItems}
+													variant="banner"
+													animateIn={false}
+												/>
 											</div>
+										) : null}
 
-											<div className="flex flex-col gap-0.5">
-												{isMobile ? (
-													<NotificationMenuItem
-														key={`notif-menu-${isRTL ? "rtl" : "ltr"}`}
-														onNavigate={closeUserMenu}
-														isOpen={activeProfileSubmenu === "notifications"}
-														isPressing={
-															pressingProfileSubmenu === "notifications"
-														}
-														onToggle={() =>
-															toggleProfileSubmenu("notifications")
-														}
-														onClose={() => {
-															if (activeProfileSubmenu === "notifications") {
-																setActiveProfileSubmenu(null);
-															}
-														}}
-													/>
-												) : null}
+										{!isMobile && sponsorHeaderItems.length > 0 ? (
+											<div
+												data-header-banner="true"
+												aria-hidden={!bannersVisible}
+												style={{
+													width: bannerShrinkable
+														? "100%"
+														: `${bannerDimensions.natural}px`,
+													maxWidth: `${bannerDimensions.natural}px`,
+													minWidth: bannerShrinkable
+														? `${Math.max(Math.round(bannerDimensions.natural * 0.5), 60)}px`
+														: `${bannerDimensions.natural}px`,
+												}}
+												className={cn(
+													"flex max-h-[38px] items-center justify-center overflow-hidden transition-transform duration-[540ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+													bannerShrinkable ? "shrink" : "shrink-0",
+													bannersVisible
+														? "translate-y-0"
+														: "pointer-events-none -translate-y-[54px]",
+												)}
+											>
+												<SponsorCarousel
+													items={sponsorHeaderItems}
+													variant="banner"
+													animateIn={false}
+												/>
+											</div>
+										) : null}
+									</div>
 
-												{isMobile ? (
-													<HeaderCalendar
-														key={`cal-menu-${isRTL ? "rtl" : "ltr"}`}
-														inMenu
-														isOpen={activeProfileSubmenu === "calendar"}
-														isPressing={pressingProfileSubmenu === "calendar"}
-														onToggle={() => toggleProfileSubmenu("calendar")}
-														onClose={() => {
-															if (activeProfileSubmenu === "calendar") {
-																setActiveProfileSubmenu(null);
-															}
-														}}
-													/>
-												) : null}
+									<div
+										data-header-controls="true"
+										className="flex h-full shrink-0 items-center gap-1.5 sm:gap-2"
+									>
+										{!isMobile ? (
+											<HeaderCalendar isCompact={calendarCompact} />
+										) : null}
 
-												<Popover
-													open={activeProfileSubmenu === "language"}
-													onOpenChange={(open) => {
-														if (open) {
-															setActiveProfileSubmenu("language");
-														} else if (activeProfileSubmenu === "language") {
-															setActiveProfileSubmenu(null);
+										<GitHubStars compact={isMobile || starsCompact} />
+
+										{!isMobile && getUserIsSuccess && userData.username ? (
+											<NotificationBell />
+										) : null}
+
+										{getUserIsSuccess && userData.username ? (
+											<Popover
+												open={userMenu.isOpen}
+												onOpenChange={(open) => {
+													if (open) userMenu.onOpen();
+													else closeUserMenu();
+												}}
+											>
+												<PopoverTrigger asChild>
+													<Button
+														type="button"
+														data-header-profile="true"
+														variant="outline"
+														size="sm"
+														title={
+															isMobile || profileCompact
+																? userData.username
+																: undefined
 														}
-													}}
-												>
-													<PopoverTrigger asChild>
-														<button
-															type="button"
-															data-submenu-trigger="true"
-															onClick={(event: ReactMouseEvent) => {
-																event.stopPropagation();
-																toggleProfileSubmenu("language");
-															}}
-															className={cn(
-																"flex h-[38px] w-full items-center justify-between gap-2.5 rounded-[12px] px-3 text-[13px] font-medium text-panel-text transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none select-none active:scale-[0.97] active:bg-panel-elevated focus-visible:bg-panel-elevated min-[769px]:hover:bg-panel-elevated",
-																pressingProfileSubmenu === "language" ||
-																	activeProfileSubmenu === "language"
-																	? "bg-panel-elevated"
-																	: "bg-transparent",
-																pressingProfileSubmenu === "language" &&
-																	"scale-[0.97]",
-															)}
-														>
-															<span className="flex min-w-0 items-center gap-2.5">
-																<Languages
-																	className="size-4 shrink-0 text-panel-text"
+														aria-label={t("a11y.userMenu")}
+														className={cn(
+															"h-[34px] border-panel-border! bg-panel-surface text-panel-text shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-panel-surface dark:hover:bg-input/30 active:scale-[0.97] active:bg-panel-elevated min-[769px]:hover:border-panel-border-strong! min-[769px]:hover:bg-panel-elevated min-[769px]:dark:hover:bg-panel-elevated min-[769px]:hover:shadow-[0_4px_12px_rgba(0,0,0,0.08)]",
+															isMobile || profileCompact
+																? "w-[34px] min-w-[34px]! rounded-full px-0 min-[769px]:rounded-[12px]"
+																: "w-auto min-w-0 rounded-[12px] px-3",
+														)}
+													>
+														<span className="flex items-center justify-center gap-2">
+															<span className="relative inline-flex shrink-0 items-center justify-center">
+																<CircleUser
+																	className="size-4 text-panel-text"
 																	strokeWidth={1.75}
 																/>
-																<span className="truncate">
-																	{t("header.language")}
+																{isMobile && unread > 0 ? (
+																	<span className="absolute -top-0.5 -end-0.5 size-2 rounded-full border-[1.5px] border-panel-surface bg-panel-accent" />
+																) : null}
+															</span>
+															{!(isMobile || profileCompact) ? (
+																<span
+																	dir="ltr"
+																	style={{ unicodeBidi: "isolate" }}
+																	className="max-w-[140px] truncate text-xs font-semibold leading-normal text-panel-text"
+																>
+																	{userData.username}
 																</span>
-															</span>
-															<span className="shrink-0 text-[11px] font-semibold text-panel-text-muted">
-																{languageItems.find(
-																	(item) => item.code === activeLanguage,
-																)?.label || "English"}
-															</span>
-														</button>
-													</PopoverTrigger>
-													<PopoverContent
-														dir={isRTL ? "rtl" : "ltr"}
-														side={isMobile ? "bottom" : isRTL ? "left" : "right"}
-														align={isMobile ? "center" : "start"}
-														sideOffset={8}
-														collisionPadding={12}
-														data-profile-window="true"
-														data-profile-submenu="true"
-														data-language-menu-list="true"
-														className="z-[10005] w-[min(220px,calc(100vw-24px))] min-w-[176px]! max-h-[min(calc(var(--radix-popover-content-available-height,72dvh)-8px),calc(100dvh-24px))] overflow-y-auto overscroll-contain rounded-[20px] border border-panel-border! bg-panel-surface p-1.5 text-panel-text shadow-[0_20px_48px_rgba(0,0,0,0.35)] select-none"
-													>
-														<div className="flex flex-col gap-0.5">
-															{languageItems.map(({ code, label, flag }) => {
-																const isActiveLang = activeLanguage === code;
-																return (
-																	<button
-																		key={code}
-																		type="button"
-																		onClick={(e) => {
-																			e.preventDefault();
-																			e.stopPropagation();
-																			i18n.changeLanguage(code);
-																			closeUserMenu();
-																		}}
-																		className={cn(
-																			"flex h-9 w-full items-center justify-between gap-3 rounded-[10px] px-2.5 text-xs transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none active:scale-[0.98] focus-visible:bg-panel-elevated min-[769px]:hover:bg-panel-elevated",
-																			isActiveLang
-																				? "bg-panel-elevated font-bold text-panel-text"
-																				: "font-medium text-panel-text-secondary min-[769px]:hover:text-panel-text",
-																		)}
-																	>
-																		<span className="flex items-center gap-2.5">
-																			{code === "fa" ? (
-																				<ImperialIranFlag
-																					style={{
-																						width: "16px",
-																						height: "12px",
-																						borderRadius: "2px",
-																					}}
-																				/>
-																			) : (
-																				<ReactCountryFlag
-																					countryCode={flag}
-																					svg
-																					style={{
-																						width: "16px",
-																						height: "12px",
-																						borderRadius: "2px",
-																					}}
-																				/>
-																			)}
-																			<span>{label}</span>
-																		</span>
-																		{isActiveLang ? (
-																			<Check className="size-3.5 text-panel-accent" />
-																		) : null}
-																	</button>
-																);
-															})}
-														</div>
-													</PopoverContent>
-												</Popover>
-
-												<ThemeSelector
-													key={`theme-menu-${isRTL ? "rtl" : "ltr"}`}
-													trigger="menuItem"
-													triggerLabel={t("header.theme")}
-													isOpen={activeProfileSubmenu === "theme"}
-													isPressing={pressingProfileSubmenu === "theme"}
-													onToggle={() => toggleProfileSubmenu("theme")}
-													onClose={() => {
-														if (activeProfileSubmenu === "theme") {
-															setActiveProfileSubmenu(null);
-														}
-													}}
-												/>
-
-												<div className="my-1 h-px bg-panel-border opacity-70" />
-
-												<button
-													type="button"
-													onClick={async () => {
-														try {
-															await logoutSession();
-														} finally {
-															clearClientSession();
-															navigate("/login");
-														}
-													}}
-													className="flex h-[38px] w-full items-center gap-2.5 rounded-[12px] px-3 text-[13px] font-semibold text-red-600 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none select-none active:scale-[0.98] active:bg-red-500/20 focus-visible:bg-red-500/14 min-[769px]:hover:bg-red-500/14 dark:text-red-400"
+															) : null}
+														</span>
+													</Button>
+												</PopoverTrigger>
+												<PopoverContent
+													dir={isRTL ? "rtl" : "ltr"}
+													align={isRTL ? "start" : "end"}
+													sideOffset={8}
+													collisionPadding={12}
+													id="rb-user-menu"
+													data-profile-window="true"
+													data-profile-menu="true"
+													onOpenAutoFocus={(e) => e.preventDefault()}
+													className="z-[9999] w-[240px] min-w-[240px]! max-w-[240px] max-h-[min(calc(var(--radix-popover-content-available-height,76dvh)-8px),calc(100dvh-24px))] overflow-y-auto overscroll-contain rounded-[20px] border border-panel-border! bg-panel-surface p-2 text-panel-text shadow-[0_20px_48px_rgba(0,0,0,0.34)] select-none"
 												>
-													<LogOut className="size-4 shrink-0" />
-													<span>{t("header.logout")}</span>
-												</button>
-											</div>
-										</PopoverContent>
-									</Popover>
-								) : null}
-							</div>
+													<div
+														dir={isRTL ? "rtl" : "ltr"}
+														className="mb-1.5 flex w-full items-center justify-start gap-3 rounded-[14px] border border-panel-border! bg-panel-elevated p-2.5 text-start"
+													>
+														<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-panel-border! bg-panel-surface text-panel-text">
+															<CircleUser
+																className="size-4"
+																strokeWidth={1.75}
+															/>
+														</div>
+														<div className="flex min-w-0 flex-1 flex-col items-start text-start">
+															<span
+																dir="ltr"
+																style={{ unicodeBidi: "isolate" }}
+																className="max-w-full truncate text-[13px] font-bold text-panel-text"
+															>
+																{userData.username}
+															</span>
+															<span className="max-w-full truncate text-[11px] font-medium text-panel-text-muted">
+																{roleLabel}
+															</span>
+														</div>
+													</div>
+
+													<div className="flex flex-col gap-0.5">
+														{isMobile ? (
+															<NotificationMenuItem
+																key={`notif-menu-${isRTL ? "rtl" : "ltr"}`}
+																onNavigate={closeUserMenu}
+																isOpen={
+																	activeProfileSubmenu === "notifications"
+																}
+																isPressing={
+																	pressingProfileSubmenu === "notifications"
+																}
+																onToggle={() =>
+																	toggleProfileSubmenu("notifications")
+																}
+																onClose={() => {
+																	if (
+																		activeProfileSubmenu === "notifications"
+																	) {
+																		setActiveProfileSubmenu(null);
+																	}
+																}}
+															/>
+														) : null}
+
+														{isMobile ? (
+															<HeaderCalendar
+																key={`cal-menu-${isRTL ? "rtl" : "ltr"}`}
+																inMenu
+																isOpen={activeProfileSubmenu === "calendar"}
+																isPressing={
+																	pressingProfileSubmenu === "calendar"
+																}
+																onToggle={() =>
+																	toggleProfileSubmenu("calendar")
+																}
+																onClose={() => {
+																	if (activeProfileSubmenu === "calendar") {
+																		setActiveProfileSubmenu(null);
+																	}
+																}}
+															/>
+														) : null}
+
+														<Popover
+															open={activeProfileSubmenu === "language"}
+															onOpenChange={(open) => {
+																if (open) {
+																	setActiveProfileSubmenu("language");
+																} else if (
+																	activeProfileSubmenu === "language"
+																) {
+																	setActiveProfileSubmenu(null);
+																}
+															}}
+														>
+															<PopoverTrigger asChild>
+																<button
+																	type="button"
+																	data-submenu-trigger="true"
+																	onClick={(event: ReactMouseEvent) => {
+																		event.stopPropagation();
+																		toggleProfileSubmenu("language");
+																	}}
+																	className={cn(
+																		"flex h-[38px] w-full items-center justify-between gap-2.5 rounded-[12px] px-3 text-[13px] font-medium text-panel-text transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none select-none active:scale-[0.97] active:bg-panel-elevated focus-visible:bg-panel-elevated min-[769px]:hover:bg-panel-elevated",
+																		pressingProfileSubmenu === "language" ||
+																			activeProfileSubmenu === "language"
+																			? "bg-panel-elevated"
+																			: "bg-transparent",
+																		pressingProfileSubmenu === "language" &&
+																			"scale-[0.97]",
+																	)}
+																>
+																	<span className="flex min-w-0 items-center gap-2.5">
+																		<Languages
+																			className="size-4 shrink-0 text-panel-text"
+																			strokeWidth={1.75}
+																		/>
+																		<span className="truncate">
+																			{t("header.language")}
+																		</span>
+																	</span>
+																	<span className="shrink-0 text-[11px] font-semibold text-panel-text-muted">
+																		{languageItems.find(
+																			(item) => item.code === activeLanguage,
+																		)?.label || "English"}
+																	</span>
+																</button>
+															</PopoverTrigger>
+															<PopoverContent
+																dir={isRTL ? "rtl" : "ltr"}
+																side={
+																	isMobile ? "bottom" : isRTL ? "left" : "right"
+																}
+																align={isMobile ? "center" : "start"}
+																sideOffset={8}
+																collisionPadding={12}
+																data-profile-window="true"
+																data-profile-submenu="true"
+																data-language-menu-list="true"
+																className="z-[10005] w-[min(220px,calc(100vw-24px))] min-w-[176px]! max-h-[min(calc(var(--radix-popover-content-available-height,72dvh)-8px),calc(100dvh-24px))] overflow-y-auto overscroll-contain rounded-[20px] border border-panel-border! bg-panel-surface p-1.5 text-panel-text shadow-[0_20px_48px_rgba(0,0,0,0.35)] select-none"
+															>
+																<div className="flex flex-col gap-0.5">
+																	{languageItems.map(
+																		({ code, label, flag }) => {
+																			const isActiveLang =
+																				activeLanguage === code;
+																			return (
+																				<button
+																					key={code}
+																					type="button"
+																					onClick={(e) => {
+																						e.preventDefault();
+																						e.stopPropagation();
+																						i18n.changeLanguage(code);
+																						closeUserMenu();
+																					}}
+																					className={cn(
+																						"flex h-9 w-full items-center justify-between gap-3 rounded-[10px] px-2.5 text-xs transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none active:scale-[0.98] focus-visible:bg-panel-elevated min-[769px]:hover:bg-panel-elevated",
+																						isActiveLang
+																							? "bg-panel-elevated font-bold text-panel-text"
+																							: "font-medium text-panel-text-secondary min-[769px]:hover:text-panel-text",
+																					)}
+																				>
+																					<span className="flex items-center gap-2.5">
+																						{code === "fa" ? (
+																							<ImperialIranFlag
+																								style={{
+																									width: "16px",
+																									height: "12px",
+																									borderRadius: "2px",
+																								}}
+																							/>
+																						) : (
+																							<ReactCountryFlag
+																								countryCode={flag}
+																								svg
+																								style={{
+																									width: "16px",
+																									height: "12px",
+																									borderRadius: "2px",
+																								}}
+																							/>
+																						)}
+																						<span>{label}</span>
+																					</span>
+																					{isActiveLang ? (
+																						<Check className="size-3.5 text-panel-accent" />
+																					) : null}
+																				</button>
+																			);
+																		},
+																	)}
+																</div>
+															</PopoverContent>
+														</Popover>
+
+														<ThemeSelector
+															key={`theme-menu-${isRTL ? "rtl" : "ltr"}`}
+															trigger="menuItem"
+															triggerLabel={t("header.theme")}
+															isOpen={activeProfileSubmenu === "theme"}
+															isPressing={pressingProfileSubmenu === "theme"}
+															onToggle={() => toggleProfileSubmenu("theme")}
+															onClose={() => {
+																if (activeProfileSubmenu === "theme") {
+																	setActiveProfileSubmenu(null);
+																}
+															}}
+														/>
+
+														<div className="my-1 h-px bg-panel-border opacity-70" />
+
+														<button
+															type="button"
+															onClick={async () => {
+																try {
+																	await logoutSession();
+																} finally {
+																	clearClientSession();
+																	navigate("/login");
+																}
+															}}
+															className="flex h-[38px] w-full items-center gap-2.5 rounded-[12px] px-3 text-[13px] font-semibold text-red-600 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none select-none active:scale-[0.98] active:bg-red-500/20 focus-visible:bg-red-500/14 min-[769px]:hover:bg-red-500/14 dark:text-red-400"
+														>
+															<LogOut className="size-4 shrink-0" />
+															<span>{t("header.logout")}</span>
+														</button>
+													</div>
+												</PopoverContent>
+											</Popover>
+										) : null}
+									</div>
 								</>
 							)}
 						</header>
@@ -2403,7 +2454,12 @@ function AppLayoutContent() {
 						}}
 						className="min-h-0 flex-1 overflow-auto overscroll-contain bg-transparent p-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+88px)] min-[769px]:p-4 min-[769px]:pt-3 min-[769px]:pb-3"
 					>
-						<div className={cn("flex min-h-full flex-col", editorPageSection && "hidden")}>
+						<div
+							className={cn(
+								"flex min-h-full flex-col",
+								editorPageSection && "hidden",
+							)}
+						>
 							<Outlet />
 						</div>
 						<div
@@ -2490,473 +2546,487 @@ function AppLayoutContent() {
 								{isShellLoading ? (
 									<MobileDockSkeletonContent count={bottomNavItems.length} />
 								) : (
-								<div
-									className="relative flex items-center justify-between"
-									dir={isRTL ? "rtl" : "ltr"}
-									onPointerDown={handleNavPointerDown}
-									onPointerMove={handleNavPointerMove}
-									onPointerUp={handleNavPointerUp}
-									onPointerCancel={handleNavPointerCancel}
-									style={{ touchAction: "pan-y" }}
-								>
-									{bottomNavItems.map((item) => {
-										const isActive = resolveActive(item);
-										const isSelected = selectedTabKey === item.key;
-										const settingsLabel =
-											item.key === "settings" && activeSettingsItem?.title
-												? activeSettingsItem.title
-												: item.label;
-										const customIcon =
-											item.key === "settings"
-												? activeSettingsItem?.icon
-												: undefined;
-										const TabIcon = customIcon ?? TAB_ICONS[item.key] ?? CircleUser;
+									<div
+										className="relative flex items-center justify-between"
+										dir={isRTL ? "rtl" : "ltr"}
+										onPointerDown={handleNavPointerDown}
+										onPointerMove={handleNavPointerMove}
+										onPointerUp={handleNavPointerUp}
+										onPointerCancel={handleNavPointerCancel}
+										style={{ touchAction: "pan-y" }}
+									>
+										{bottomNavItems.map((item) => {
+											const isActive = resolveActive(item);
+											const isSelected = selectedTabKey === item.key;
+											const settingsLabel =
+												item.key === "settings" && activeSettingsItem?.title
+													? activeSettingsItem.title
+													: item.label;
+											const customIcon =
+												item.key === "settings"
+													? activeSettingsItem?.icon
+													: undefined;
+											const TabIcon =
+												customIcon ?? TAB_ICONS[item.key] ?? CircleUser;
 
-										const tabButtonClass = cn(
-											"relative z-[1] h-auto min-h-12 min-w-0 flex-1 select-none rounded-[16px] px-0 hover:bg-transparent focus:bg-transparent active:bg-transparent dark:hover:bg-transparent dark:focus:bg-transparent dark:active:bg-transparent",
-											isActive
-												? "text-panel-accent"
-												: "text-panel-text-secondary",
-										);
+											const tabButtonClass = cn(
+												"relative z-[1] h-auto min-h-12 min-w-0 flex-1 select-none rounded-[16px] px-0 hover:bg-transparent focus:bg-transparent active:bg-transparent dark:hover:bg-transparent dark:focus:bg-transparent dark:active:bg-transparent",
+												isActive
+													? "text-panel-accent"
+													: "text-panel-text-secondary",
+											);
 
-										const navContent = (
-											<motion.div
-												whileTap={reduceMotion ? undefined : { scale: 0.9 }}
-												transition={tapSpring}
-												className="w-full"
-											>
-												<div className="flex w-full flex-col items-center gap-0.5 py-1">
-													<div className="relative grid h-7 w-12 place-items-center">
-														{isSelected ? (
-															<motion.span
-																layoutId="mobile-bottom-nav-indicator"
-																transition={navSpring}
-																className={cn(
-																	"absolute inset-0 rounded-[14px]",
-																	TINT_CLASS,
-																)}
-															/>
-														) : null}
-														<TabIcon
-															className={cn(
-																"relative z-[1] size-5 transition-colors duration-200",
-																isSelected
-																	? "text-panel-accent"
-																	: "text-panel-text-secondary",
-															)}
-															strokeWidth={1.75}
-														/>
-														{item.key === "notifications" && unread > 0 ? (
-															<span className="absolute top-0.5 end-2 z-[2] size-2 rounded-full border border-panel-surface bg-panel-accent" />
-														) : null}
-													</div>
-													<span
-														className={cn(
-															"max-w-full truncate px-1 text-center text-[10px] leading-[1.1] transition-colors duration-200",
-															isSelected
-																? "font-bold text-panel-accent"
-																: "font-medium text-panel-text-secondary",
-														)}
-													>
-														{settingsLabel}
-													</span>
-												</div>
-											</motion.div>
-										);
-
-										if (item.key === "settings") {
-											return (
-												<Popover
-													key={item.key}
-													open={settingsMenu.isOpen}
-													onOpenChange={(open) => {
-														if (open) openSettingsMenu();
-														else handleSettingsMenuClose();
-													}}
+											const navContent = (
+												<motion.div
+													whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+													transition={tapSpring}
+													className="w-full"
 												>
-													<PopoverTrigger asChild>
-														<Button
-															ref={(node) => {
-																tabContentRefs.current[item.key] = node;
-															}}
-															onClick={(event) => {
-																event.preventDefault();
-																if (settingsHoldOpened.current) return;
-																handleSettingsMenuToggle();
-															}}
-															onPointerDown={(event) => {
-																if (event.pointerType === "mouse") return;
-																settingsHoldStartPoint.current = {
-																	x: event.clientX,
-																	y: event.clientY,
-																};
-																handleSettingsHoldStart();
-															}}
-															onPointerMove={(event) => {
-																if (event.pointerType === "mouse") return;
-																handleSettingsHoldMove(
-																	event.clientX,
-																	event.clientY,
-																);
-															}}
-															onPointerUp={handleSettingsHoldEnd}
-															onPointerCancel={handleSettingsHoldEnd}
-															onPointerLeave={handleSettingsHoldEnd}
-															onContextMenu={(event) => {
-																if (isMobile) event.preventDefault();
-															}}
-															variant="ghost"
-															size="sm"
-															className={tabButtonClass}
-														>
-															{navContent}
-														</Button>
-													</PopoverTrigger>
-													<PopoverContent
-														data-dock-settings-popover="true"
-														dir={isRTL ? "rtl" : "ltr"}
-														side="top"
-														align="center"
-														sideOffset={12}
-														collisionPadding={12}
-														className="pointer-events-none z-[1600] flex h-[min(calc(var(--radix-popover-content-available-height,calc(100dvh-116px))-6px),calc(100dvh-116px))] w-[min(272px,calc(100vw-24px))] max-w-[calc(100vw-24px)] origin-bottom flex-col justify-end overflow-visible! border-0! bg-transparent! p-0! shadow-none! data-[state=open]:animate-rb-dock-in data-[state=closed]:animate-rb-dock-out"
-													>
-														<div
-															ref={setDockSettingsScrollNode}
+													<div className="flex w-full flex-col items-center gap-0.5 py-1">
+														<div className="relative grid h-7 w-12 place-items-center">
+															{isSelected ? (
+																<motion.span
+																	layoutId="mobile-bottom-nav-indicator"
+																	transition={navSpring}
+																	className={cn(
+																		"absolute inset-0 rounded-[14px]",
+																		TINT_CLASS,
+																	)}
+																/>
+															) : null}
+															<TabIcon
+																className={cn(
+																	"relative z-[1] size-5 transition-colors duration-200",
+																	isSelected
+																		? "text-panel-accent"
+																		: "text-panel-text-secondary",
+																)}
+																strokeWidth={1.75}
+															/>
+															{item.key === "notifications" && unread > 0 ? (
+																<span className="absolute top-0.5 end-2 z-[2] size-2 rounded-full border border-panel-surface bg-panel-accent" />
+															) : null}
+														</div>
+														<span
 															className={cn(
-																"relative pointer-events-auto max-h-full w-full origin-bottom overflow-y-auto overscroll-contain rounded-[22px] border p-2.5 text-panel-text",
-																DOCK_SURFACE_CLASS,
+																"max-w-full truncate px-1 text-center text-[10px] leading-[1.1] transition-colors duration-200",
+																isSelected
+																	? "font-bold text-panel-accent"
+																	: "font-medium text-panel-text-secondary",
 															)}
 														>
-															<div className="flex flex-col gap-3.5">
-																{dockSettingsSections.map((section) => (
-																	<div
-																		key={section.id}
-																		data-dock-section={section.id}
-																		className="flex flex-col gap-0.5"
-																	>
-																		<span className="px-2.5 pb-1 text-[10.5px] font-bold tracking-[0.06em] uppercase text-panel-text-muted">
-																			{section.title}
-																		</span>
+															{settingsLabel}
+														</span>
+													</div>
+												</motion.div>
+											);
 
-																		<div className="flex flex-col gap-0.5">
-																			{section.items.map((navEntry) => {
-																				if (navEntry.type === "direct") {
-																					const EntryIcon = navEntry.icon;
-																					const entrySelected =
-																						activeSettingsId === navEntry.id;
-																					const isNotifEntry =
-																						navEntry.url === "/notifications";
-																					const showBadge =
-																						Boolean(navEntry.badge) ||
-																						(isNotifEntry && unread > 0);
+											if (item.key === "settings") {
+												return (
+													<Popover
+														key={item.key}
+														open={settingsMenu.isOpen}
+														onOpenChange={(open) => {
+															if (open) openSettingsMenu();
+															else handleSettingsMenuClose();
+														}}
+													>
+														<PopoverTrigger asChild>
+															<Button
+																ref={(node) => {
+																	tabContentRefs.current[item.key] = node;
+																}}
+																onClick={(event) => {
+																	event.preventDefault();
+																	if (settingsHoldOpened.current) return;
+																	handleSettingsMenuToggle();
+																}}
+																onPointerDown={(event) => {
+																	if (event.pointerType === "mouse") return;
+																	settingsHoldStartPoint.current = {
+																		x: event.clientX,
+																		y: event.clientY,
+																	};
+																	handleSettingsHoldStart();
+																}}
+																onPointerMove={(event) => {
+																	if (event.pointerType === "mouse") return;
+																	handleSettingsHoldMove(
+																		event.clientX,
+																		event.clientY,
+																	);
+																}}
+																onPointerUp={handleSettingsHoldEnd}
+																onPointerCancel={handleSettingsHoldEnd}
+																onPointerLeave={handleSettingsHoldEnd}
+																onContextMenu={(event) => {
+																	if (isMobile) event.preventDefault();
+																}}
+																variant="ghost"
+																size="sm"
+																className={tabButtonClass}
+															>
+																{navContent}
+															</Button>
+														</PopoverTrigger>
+														<PopoverContent
+															data-dock-settings-popover="true"
+															dir={isRTL ? "rtl" : "ltr"}
+															side="top"
+															align="center"
+															sideOffset={12}
+															collisionPadding={12}
+															className="pointer-events-none z-[1600] flex h-[min(calc(var(--radix-popover-content-available-height,calc(100dvh-116px))-6px),calc(100dvh-116px))] w-[min(272px,calc(100vw-24px))] max-w-[calc(100vw-24px)] origin-bottom flex-col justify-end overflow-visible! border-0! bg-transparent! p-0! shadow-none! data-[state=open]:animate-rb-dock-in data-[state=closed]:animate-rb-dock-out"
+														>
+															<div
+																ref={setDockSettingsScrollNode}
+																className={cn(
+																	"relative pointer-events-auto max-h-full w-full origin-bottom overflow-y-auto overscroll-contain rounded-[22px] border p-2.5 text-panel-text",
+																	DOCK_SURFACE_CLASS,
+																)}
+															>
+																<div className="flex flex-col gap-3.5">
+																	{dockSettingsSections.map((section) => (
+																		<div
+																			key={section.id}
+																			data-dock-section={section.id}
+																			className="flex flex-col gap-0.5"
+																		>
+																			<span className="px-2.5 pb-1 text-[10.5px] font-bold tracking-[0.06em] uppercase text-panel-text-muted">
+																				{section.title}
+																			</span>
 
-																					return (
-																						<button
-																							key={navEntry.id}
-																							type="button"
-																							aria-current={
-																								entrySelected
-																									? "page"
-																									: undefined
-																							}
-																							onClick={() =>
-																								navigateToSettingsItem(
-																									navEntry.url,
-																								)
-																							}
-																							className={cn(
-																								"relative flex min-h-[38px] w-full items-center gap-2.5 overflow-hidden rounded-[12px] px-2.5 text-start text-[13px] transition-[background-color,color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-panel-elevated",
-																								entrySelected
-																									? "bg-panel-elevated font-bold text-panel-accent"
-																									: "bg-transparent font-medium text-panel-text-secondary",
-																							)}
-																						>
-																							{entrySelected ? (
-																								<span className="pointer-events-none absolute inset-s-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-panel-accent" />
-																							) : null}
-																							<EntryIcon className="size-[18px] shrink-0" />
-																							<span className="min-w-0 flex-1 truncate">
-																								{navEntry.title}
-																							</span>
-																							{isNotifEntry && unread > 0 ? (
-																								<span
-																									dir="ltr"
-																									className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-panel-accent px-1.5 text-[10px] font-bold text-white tabular-nums [unicode-bidi:isolate]"
-																								>
-																									{unread > 99 ? "99+" : unread}
-																								</span>
-																							) : showBadge ? (
-																								<span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-panel-accent text-white">
-																									<BellRing className="size-2.5" />
-																								</span>
-																							) : null}
-																						</button>
-																					);
-																				}
+																			<div className="flex flex-col gap-0.5">
+																				{section.items.map((navEntry) => {
+																					if (navEntry.type === "direct") {
+																						const EntryIcon = navEntry.icon;
+																						const entrySelected =
+																							activeSettingsId === navEntry.id;
+																						const isNotifEntry =
+																							navEntry.url === "/notifications";
+																						const showBadge =
+																							Boolean(navEntry.badge) ||
+																							(isNotifEntry && unread > 0);
 
-																				const isGroupActive =
-																					navEntry.subItems.some((sub) =>
-																						isDockItemActive(sub.url),
-																					);
-																				const isGroupOpen = Boolean(
-																					openDockGroups[navEntry.id],
-																				);
-																				const GroupIcon = navEntry.icon;
-
-																				return (
-																					<div
-																						key={navEntry.id}
-																						data-dock-group={navEntry.id}
-																						data-dock-group-active={
-																							isGroupActive ? "true" : undefined
-																						}
-																					>
-																						<button
-																							type="button"
-																							aria-expanded={isGroupOpen}
-																							onClick={(e) => {
-																								const willOpen = !isGroupOpen;
-																								const groupEl = e.currentTarget.closest(
-																									"[data-dock-group]",
-																								) as HTMLElement | null;
-																								setOpenDockGroups((prev) => ({
-																									...prev,
-																									[navEntry.id]: willOpen,
-																								}));
-																								if (willOpen && groupEl) {
-																									window.setTimeout(() => {
-																										groupEl.scrollIntoView({
-																											block: "nearest",
-																											behavior: "smooth",
-																										});
-																									}, 220);
+																						return (
+																							<button
+																								key={navEntry.id}
+																								type="button"
+																								aria-current={
+																									entrySelected
+																										? "page"
+																										: undefined
 																								}
-																							}}
-																							className={cn(
-																								"relative flex min-h-[38px] w-full items-center justify-between gap-2.5 overflow-hidden rounded-[12px] px-2.5 text-start text-[13px] transition-[background-color,color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-panel-elevated",
-																								isGroupActive && !isGroupOpen
-																									? "bg-panel-elevated font-bold text-panel-accent"
-																									: isGroupActive
-																										? "bg-transparent font-bold text-panel-text"
+																								onClick={() =>
+																									navigateToSettingsItem(
+																										navEntry.url,
+																									)
+																								}
+																								className={cn(
+																									"relative flex min-h-[38px] w-full items-center gap-2.5 overflow-hidden rounded-[12px] px-2.5 text-start text-[13px] transition-[background-color,color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-panel-elevated",
+																									entrySelected
+																										? "bg-panel-elevated font-bold text-panel-accent"
 																										: "bg-transparent font-medium text-panel-text-secondary",
-																							)}
-																						>
-																							{isGroupActive && !isGroupOpen ? (
-																								<span className="pointer-events-none absolute inset-s-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-panel-accent" />
-																							) : null}
-
-																							<span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
-																								<GroupIcon
-																									className={cn(
-																										"size-[18px] shrink-0",
-																										isGroupActive &&
-																											"text-panel-accent",
-																									)}
-																								/>
-																								<span className="truncate">
+																								)}
+																							>
+																								{entrySelected ? (
+																									<span className="pointer-events-none absolute inset-s-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-panel-accent" />
+																								) : null}
+																								<EntryIcon className="size-[18px] shrink-0" />
+																								<span className="min-w-0 flex-1 truncate">
 																									{navEntry.title}
 																								</span>
-																							</span>
+																								{isNotifEntry && unread > 0 ? (
+																									<span
+																										dir="ltr"
+																										className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-panel-accent px-1.5 text-[10px] font-bold text-white tabular-nums [unicode-bidi:isolate]"
+																									>
+																										{unread > 99
+																											? "99+"
+																											: unread}
+																									</span>
+																								) : showBadge ? (
+																									<span className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-panel-accent text-white">
+																										<BellRing className="size-2.5" />
+																									</span>
+																								) : null}
+																							</button>
+																						);
+																					}
 
-																							<ChevronDown
-																								className={cn(
-																									"size-3.5 shrink-0 text-panel-text-muted transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
-																									isGroupOpen
-																										? "rotate-0"
-																										: isRTL
-																											? "rotate-90"
-																											: "-rotate-90",
-																								)}
-																							/>
-																						</button>
+																					const isGroupActive =
+																						navEntry.subItems.some((sub) =>
+																							isDockItemActive(sub.url),
+																						);
+																					const isGroupOpen = Boolean(
+																						openDockGroups[navEntry.id],
+																					);
+																					const GroupIcon = navEntry.icon;
 
+																					return (
 																						<div
-																							aria-hidden={!isGroupOpen}
-																							inert={!isGroupOpen ? true : undefined}
-																							className={cn(
-																								"grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
-																								isGroupOpen
-																									? "grid-rows-[1fr] opacity-100"
-																									: "grid-rows-[0fr] opacity-0",
-																							)}
+																							key={navEntry.id}
+																							data-dock-group={navEntry.id}
+																							data-dock-group-active={
+																								isGroupActive
+																									? "true"
+																									: undefined
+																							}
 																						>
-																							<div className="min-h-0 overflow-hidden">
-																								<div
+																							<button
+																								type="button"
+																								aria-expanded={isGroupOpen}
+																								onClick={(e) => {
+																									const willOpen = !isGroupOpen;
+																									const groupEl =
+																										e.currentTarget.closest(
+																											"[data-dock-group]",
+																										) as HTMLElement | null;
+																									setOpenDockGroups((prev) => ({
+																										...prev,
+																										[navEntry.id]: willOpen,
+																									}));
+																									if (willOpen && groupEl) {
+																										window.setTimeout(() => {
+																											groupEl.scrollIntoView({
+																												block: "nearest",
+																												behavior: "smooth",
+																											});
+																										}, 220);
+																									}
+																								}}
+																								className={cn(
+																									"relative flex min-h-[38px] w-full items-center justify-between gap-2.5 overflow-hidden rounded-[12px] px-2.5 text-start text-[13px] transition-[background-color,color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-panel-elevated",
+																									isGroupActive && !isGroupOpen
+																										? "bg-panel-elevated font-bold text-panel-accent"
+																										: isGroupActive
+																											? "bg-transparent font-bold text-panel-text"
+																											: "bg-transparent font-medium text-panel-text-secondary",
+																								)}
+																							>
+																								{isGroupActive &&
+																								!isGroupOpen ? (
+																									<span className="pointer-events-none absolute inset-s-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-panel-accent" />
+																								) : null}
+
+																								<span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+																									<GroupIcon
+																										className={cn(
+																											"size-[18px] shrink-0",
+																											isGroupActive &&
+																												"text-panel-accent",
+																										)}
+																									/>
+																									<span className="truncate">
+																										{navEntry.title}
+																									</span>
+																								</span>
+
+																								<ChevronDown
 																									className={cn(
-																										"ms-[19px] flex flex-col gap-0.5 border-s border-panel-border! ps-2.5 pt-1 pb-0.5 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+																										"size-3.5 shrink-0 text-panel-text-muted transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
 																										isGroupOpen
-																											? "translate-y-0"
-																											: "translate-y-1.5",
+																											? "rotate-0"
+																											: isRTL
+																												? "rotate-90"
+																												: "-rotate-90",
 																									)}
-																								>
-																									{navEntry.subItems.map(
-																										(sub) => {
-																											const SubIcon = sub.icon;
-																											const subSelected =
-																												activeSettingsId ===
-																												sub.id;
-																											const isSubNotif =
-																												sub.url ===
-																												"/notifications";
-																											return (
-																												<button
-																													key={sub.id}
-																													type="button"
-																													aria-current={
-																														subSelected
-																															? "page"
-																															: undefined
-																													}
-																													onClick={() =>
-																														navigateToSettingsItem(
-																															sub.url,
-																														)
-																													}
-																													className={cn(
-																														"relative flex min-h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-start text-xs transition-[background-color,color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-panel-elevated",
-																														subSelected
-																															? "bg-panel-elevated font-bold text-panel-accent"
-																															: "bg-transparent font-medium text-panel-text-secondary",
-																													)}
-																												>
-																													{subSelected ? (
-																														<span className="pointer-events-none absolute -inset-s-[11.5px] top-1/2 h-3.5 w-[2px] -translate-y-1/2 rounded-full bg-panel-accent" />
-																													) : null}
-																													<SubIcon className="size-4 shrink-0" />
-																													<span className="min-w-0 flex-1 truncate">
-																														{sub.title}
-																													</span>
-																													{isSubNotif &&
-																													unread > 0 ? (
-																														<span
-																															dir="ltr"
-																															className="inline-flex h-[17px] min-w-[17px] shrink-0 items-center justify-center rounded-full bg-panel-accent px-1 text-[10px] font-bold text-white tabular-nums [unicode-bidi:isolate]"
-																														>
-																															{unread > 99
-																																? "99+"
-																																: unread}
+																								/>
+																							</button>
+
+																							<div
+																								aria-hidden={!isGroupOpen}
+																								inert={
+																									!isGroupOpen
+																										? true
+																										: undefined
+																								}
+																								className={cn(
+																									"grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+																									isGroupOpen
+																										? "grid-rows-[1fr] opacity-100"
+																										: "grid-rows-[0fr] opacity-0",
+																								)}
+																							>
+																								<div className="min-h-0 overflow-hidden">
+																									<div
+																										className={cn(
+																											"ms-[19px] flex flex-col gap-0.5 border-s border-panel-border! ps-2.5 pt-1 pb-0.5 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+																											isGroupOpen
+																												? "translate-y-0"
+																												: "translate-y-1.5",
+																										)}
+																									>
+																										{navEntry.subItems.map(
+																											(sub) => {
+																												const SubIcon =
+																													sub.icon;
+																												const subSelected =
+																													activeSettingsId ===
+																													sub.id;
+																												const isSubNotif =
+																													sub.url ===
+																													"/notifications";
+																												return (
+																													<button
+																														key={sub.id}
+																														type="button"
+																														aria-current={
+																															subSelected
+																																? "page"
+																																: undefined
+																														}
+																														onClick={() =>
+																															navigateToSettingsItem(
+																																sub.url,
+																															)
+																														}
+																														className={cn(
+																															"relative flex min-h-[34px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-start text-xs transition-[background-color,color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-panel-elevated",
+																															subSelected
+																																? "bg-panel-elevated font-bold text-panel-accent"
+																																: "bg-transparent font-medium text-panel-text-secondary",
+																														)}
+																													>
+																														{subSelected ? (
+																															<span className="pointer-events-none absolute -inset-s-[11.5px] top-1/2 h-3.5 w-[2px] -translate-y-1/2 rounded-full bg-panel-accent" />
+																														) : null}
+																														<SubIcon className="size-4 shrink-0" />
+																														<span className="min-w-0 flex-1 truncate">
+																															{sub.title}
 																														</span>
-																													) : null}
-																												</button>
-																											);
-																										},
-																									)}
+																														{isSubNotif &&
+																														unread > 0 ? (
+																															<span
+																																dir="ltr"
+																																className="inline-flex h-[17px] min-w-[17px] shrink-0 items-center justify-center rounded-full bg-panel-accent px-1 text-[10px] font-bold text-white tabular-nums [unicode-bidi:isolate]"
+																															>
+																																{unread > 99
+																																	? "99+"
+																																	: unread}
+																															</span>
+																														) : null}
+																													</button>
+																												);
+																											},
+																										)}
+																									</div>
 																								</div>
 																							</div>
 																						</div>
-																					</div>
-																				);
-																			})}
+																					);
+																				})}
+																			</div>
 																		</div>
-																	</div>
-																))}
+																	))}
+																</div>
 															</div>
-														</div>
-													</PopoverContent>
-												</Popover>
-											);
-										}
+														</PopoverContent>
+													</Popover>
+												);
+											}
 
-										if (item.key === "myaccount") {
-											return (
-												<Popover
-													key={item.key}
-													open={accountMenu.isOpen}
-													onOpenChange={(open) => {
-														if (!open) handleAccountMenuClose();
-													}}
-												>
-													<PopoverTrigger asChild>
-														<Button
-															ref={(node) => {
-																tabContentRefs.current[item.key] = node;
-															}}
-															onClick={(event) => {
-																event.preventDefault();
-																if (accountHoldOpened.current) return;
-																handleAccountMenuClose();
-																handleNavClick(item.to);
-															}}
-															onPointerDown={(event) => {
-																if (event.pointerType === "mouse") return;
-																accountHoldStartPoint.current = {
-																	x: event.clientX,
-																	y: event.clientY,
-																};
-																handleAccountHoldStart();
-															}}
-															onPointerMove={(event) => {
-																if (event.pointerType === "mouse") return;
-																handleAccountHoldMove(
-																	event.clientX,
-																	event.clientY,
-																);
-															}}
-															onPointerUp={handleAccountHoldEnd}
-															onPointerCancel={handleAccountHoldEnd}
-															onPointerLeave={handleAccountHoldEnd}
-															onContextMenu={(event) => {
-																if (isMobile) event.preventDefault();
-															}}
-															variant="ghost"
-															size="sm"
-															className={tabButtonClass}
-														>
-															{navContent}
-														</Button>
-													</PopoverTrigger>
-													<PopoverContent
-														dir={isRTL ? "rtl" : "ltr"}
-														side="top"
-														align="center"
-														sideOffset={12}
-														collisionPadding={12}
-														onOpenAutoFocus={(event) => event.preventDefault()}
-														className={cn(
-															"z-[1600] w-[min(188px,calc(100vw-24px))] max-w-[calc(100vw-24px)] rounded-[20px] border p-2",
-															DOCK_SURFACE_CLASS,
-														)}
+											if (item.key === "myaccount") {
+												return (
+													<Popover
+														key={item.key}
+														open={accountMenu.isOpen}
+														onOpenChange={(open) => {
+															if (!open) handleAccountMenuClose();
+														}}
 													>
-														<button
-															type="button"
-															onClick={async () => {
-																try {
-																	await logoutSession();
-																} finally {
-																	clearClientSession();
+														<PopoverTrigger asChild>
+															<Button
+																ref={(node) => {
+																	tabContentRefs.current[item.key] = node;
+																}}
+																onClick={(event) => {
+																	event.preventDefault();
+																	if (accountHoldOpened.current) return;
 																	handleAccountMenuClose();
-																	navigate("/login");
-																}
-															}}
-															className="flex min-h-[38px] w-full items-center gap-2.5 rounded-[12px] px-3 text-[13px] font-semibold text-red-600 transition-[background-color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-red-500/20 dark:text-red-400"
+																	handleNavClick(item.to);
+																}}
+																onPointerDown={(event) => {
+																	if (event.pointerType === "mouse") return;
+																	accountHoldStartPoint.current = {
+																		x: event.clientX,
+																		y: event.clientY,
+																	};
+																	handleAccountHoldStart();
+																}}
+																onPointerMove={(event) => {
+																	if (event.pointerType === "mouse") return;
+																	handleAccountHoldMove(
+																		event.clientX,
+																		event.clientY,
+																	);
+																}}
+																onPointerUp={handleAccountHoldEnd}
+																onPointerCancel={handleAccountHoldEnd}
+																onPointerLeave={handleAccountHoldEnd}
+																onContextMenu={(event) => {
+																	if (isMobile) event.preventDefault();
+																}}
+																variant="ghost"
+																size="sm"
+																className={tabButtonClass}
+															>
+																{navContent}
+															</Button>
+														</PopoverTrigger>
+														<PopoverContent
+															dir={isRTL ? "rtl" : "ltr"}
+															side="top"
+															align="center"
+															sideOffset={12}
+															collisionPadding={12}
+															onOpenAutoFocus={(event) =>
+																event.preventDefault()
+															}
+															className={cn(
+																"z-[1600] w-[min(188px,calc(100vw-24px))] max-w-[calc(100vw-24px)] rounded-[20px] border p-2",
+																DOCK_SURFACE_CLASS,
+															)}
 														>
-															<LogOut className="size-4 shrink-0" />
-															<span>{t("header.logout")}</span>
-														</button>
-													</PopoverContent>
-												</Popover>
-											);
-										}
+															<button
+																type="button"
+																onClick={async () => {
+																	try {
+																		await logoutSession();
+																	} finally {
+																		clearClientSession();
+																		handleAccountMenuClose();
+																		navigate("/login");
+																	}
+																}}
+																className="flex min-h-[38px] w-full items-center gap-2.5 rounded-[12px] px-3 text-[13px] font-semibold text-red-600 transition-[background-color,transform] duration-150 outline-none select-none active:scale-[0.98] active:bg-red-500/20 dark:text-red-400"
+															>
+																<LogOut className="size-4 shrink-0" />
+																<span>{t("header.logout")}</span>
+															</button>
+														</PopoverContent>
+													</Popover>
+												);
+											}
 
-										return (
-											<Button
-												key={item.key}
-												ref={(node) => {
-													tabContentRefs.current[item.key] = node;
-												}}
-												onClick={() => {
-													if (item.to) handleNavClick(item.to);
-												}}
-												variant="ghost"
-												size="sm"
-												className={tabButtonClass}
-											>
-												{navContent}
-											</Button>
-										);
-									})}
-								</div>
+											return (
+												<Button
+													key={item.key}
+													ref={(node) => {
+														tabContentRefs.current[item.key] = node;
+													}}
+													onClick={() => {
+														if (item.to) handleNavClick(item.to);
+													}}
+													variant="ghost"
+													size="sm"
+													className={tabButtonClass}
+												>
+													{navContent}
+												</Button>
+											);
+										})}
+									</div>
 								)}
 							</div>
 						</div>
@@ -2974,4 +3044,3 @@ export function AppLayout() {
 		</NotificationProvider>
 	);
 }
-

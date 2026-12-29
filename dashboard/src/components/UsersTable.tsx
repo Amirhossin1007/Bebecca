@@ -4,6 +4,7 @@ import {
 	DeleteConfirmDialog,
 } from "components/dialogs/ConfirmDialog";
 import { BulkActionBar } from "components/ui";
+import type { BulkActionCapsuleItem } from "components/ui/BulkActionBar";
 import { Button } from "components/ui/button";
 import { DataTableColumnMenu } from "components/ui/DataTableColumnMenu";
 import { toast } from "components/ui/sonner";
@@ -46,7 +47,7 @@ import {
 	type UsersOverviewTarget,
 	usersOverviewSelection,
 } from "utils/usersOverview";
-import { UserExpandedRow } from "./users/table/UserExpandedRow";
+import { UserInspectorSheet } from "./users/table/UserInspectorSheet";
 import { UserIPsModal } from "./users/table/UserIPsModal";
 import {
 	toMenuItems,
@@ -92,11 +93,17 @@ export const UsersTable: FC<UsersTableProps> = ({
 	const usersResponse = useDashboard((state) => state.users);
 	const usersError = useDashboard((state) => state.usersError);
 	const refetchUsers = useDashboard((state) => state.refetchUsers);
-	const linkTemplates = useDashboard((state) => state.linkTemplates);
-	const setQRCode = useDashboard((state) => state.setQRCode);
-	const setSubLink = useDashboard((state) => state.setSubLink);
 	const onEditingUser = useDashboard((state) => state.onEditingUser);
 	const loading = useDashboard((state) => state.loading);
+	const isDialogOverlayOpen = useDashboard((state) =>
+		Boolean(
+			state.isCreatingNewUser ||
+				state.editingUser ||
+				state.QRcodeLinks !== null ||
+				state.resetUsageUser ||
+				state.revokeSubscriptionUser,
+		),
+	);
 
 	const { t, i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
@@ -185,7 +192,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 		"jump",
 	);
 
-	const [expandedUsername, setExpandedUsername] = useState<string | null>(null);
+	const [inspectedUsername, setInspectedUsername] = useState<string | null>(
+		null,
+	);
 	const [selectedUsernames, setSelectedUsernames] =
 		useState<string[]>(EMPTY_STRING_ARRAY);
 	const [userPendingDelete, setUserPendingDelete] =
@@ -205,7 +214,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				size: rowsToRender,
 			};
 			setPageDirection(direction);
-			setExpandedUsername(null);
+			setInspectedUsername(null);
 			pendingPageScrollRef.current = true;
 		}
 		if (!pendingPageScrollRef.current || loading) return;
@@ -363,8 +372,28 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[filters, onFilterChange],
 	);
 
-	const handleToggleExpand = useCallback((username: string) => {
-		setExpandedUsername((current) => (current === username ? null : username));
+	const inspectedUser = useMemo(
+		() =>
+			inspectedUsername
+				? (usersResponse.users.find(
+						(user) => user.username === inspectedUsername,
+					) ?? null)
+				: null,
+		[inspectedUsername, usersResponse.users],
+	);
+
+	const handleInspectUser = useCallback((user: UserListItem) => {
+		setInspectedUsername((current) =>
+			current === user.username ? null : user.username,
+		);
+	}, []);
+
+	const handleCloseInspector = useCallback(() => {
+		setInspectedUsername(null);
+	}, []);
+
+	const handleSelectInspectedUser = useCallback((user: UserListItem) => {
+		setInspectedUsername(user.username);
 	}, []);
 
 	const handleClearSelection = useCallback(() => {
@@ -376,14 +405,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 			onEditingUser(user);
 		},
 		[onEditingUser],
-	);
-
-	const handleOpenQr = useCallback(
-		(links: string[], subLink: string, username: string) => {
-			setQRCode(links, username);
-			setSubLink(subLink);
-		},
-		[setQRCode, setSubLink],
 	);
 
 	const INLINE_ROW_ACTION_IDS = useMemo(
@@ -429,35 +450,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 			canEditRow,
 			handleEditUser,
 			isRTL,
-		],
-	);
-
-	const renderExpandedRow = useCallback(
-		(
-			user: UserListItem,
-			hiddenColumnIds: Set<string>,
-			compactActions: boolean,
-		) => (
-			<UserExpandedRow
-				user={user}
-				columns={userColumns}
-				hiddenColumnIds={hiddenColumnIds}
-				compactActions={compactActions}
-				rowActions={getUserRowActions(user)}
-				isRTL={isRTL}
-				onEdit={canEditRow(user) ? () => onEditingUser(user) : undefined}
-				onRequestDelete={
-					canDeleteRow(user) ? () => setUserPendingDelete(user) : undefined
-				}
-			/>
-		),
-		[
-			canDeleteRow,
-			canEditRow,
-			getUserRowActions,
-			isRTL,
-			onEditingUser,
-			userColumns,
 		],
 	);
 
@@ -639,20 +631,12 @@ export const UsersTable: FC<UsersTableProps> = ({
 								pageDirection={pageDirection}
 								selectedUsernames={selectedUsernames}
 								onSelectionChange={setSelectedUsernames}
-								expandedUsername={expandedUsername}
-								onToggleExpand={handleToggleExpand}
+								inspectedUsername={inspectedUsername}
+								onInspectUser={handleInspectUser}
 								sorting={userSorting}
 								onSortingChange={handleTableSortingChange}
 								getUserRowActions={getUserRowActions}
 								renderRowActions={renderRowActions}
-								renderExpandedRow={renderExpandedRow}
-								canEditUser={canEditRow}
-								canDeleteUser={canDeleteRow}
-								onEditUser={handleEditUser}
-								onDeleteUser={handleDeleteUser}
-								onRequestDeleteUser={setUserPendingDelete}
-								onOpenQr={handleOpenQr}
-								linkTemplates={linkTemplates}
 								canViewTraffic={canViewTraffic}
 								onUnavailableColumnsChange={handleUnavailableColumnsChange}
 								emptyState={emptyStateNode}
@@ -679,101 +663,157 @@ export const UsersTable: FC<UsersTableProps> = ({
 				)}
 			</div>
 
-			<BulkActionBar
-				selectedCount={selectedUsers.length}
-				onClear={handleClearSelection}
-				selectedLabel={t("usersTable.selectedPageCount", {
-					count: selectedUsers.length,
-				})}
-			>
-				{canToggleUserStatus && (
-					<Button
-						onClick={() => bulk.setPendingBulkConfirm("disable")}
-						disabled={
-							Boolean(bulk.bulkAction) ||
-							bulk.selectedUsersManagementLocked ||
-							bulk.bulkDisableTargets.length === 0
-						}
-						variant="outline"
-						size="sm"
-						loading={bulk.bulkAction === "disable"}
-						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
-					>
-						<Ban aria-hidden="true" className="size-4" />
-						<span>{t("usersTable.disableUser")}</span>
-					</Button>
-				)}
-				{canToggleUserStatus && (
-					<Button
-						onClick={() => bulk.setPendingBulkConfirm("enable")}
-						disabled={
-							Boolean(bulk.bulkAction) ||
-							bulk.selectedUsersManagementLocked ||
-							bulk.bulkEnableTargets.length === 0
-						}
-						variant="outline"
-						size="sm"
-						loading={bulk.bulkAction === "enable"}
-						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
-					>
-						<Check aria-hidden="true" className="size-4" />
-						<span>{t("usersTable.enableUser")}</span>
-					</Button>
-				)}
-				{canResetUsageActions && (
-					<Button
-						onClick={() => bulk.setIsBulkResetOpen(true)}
-						disabled={
-							Boolean(bulk.bulkAction) ||
-							bulk.selectedUsersManagementLocked ||
-							selectedUsers.length === 0
-						}
-						variant="outline"
-						size="sm"
-						loading={bulk.bulkAction === "reset"}
-						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
-					>
-						<RefreshCw aria-hidden="true" className="size-4" />
-						<span>{t("usersTable.resetUsage")}</span>
-					</Button>
-				)}
-				{canRevokeSubActions && (
-					<Button
-						onClick={() => bulk.setPendingBulkConfirm("revoke")}
-						disabled={
-							Boolean(bulk.bulkAction) ||
-							bulk.selectedUsersManagementLocked ||
-							selectedUsers.length === 0
-						}
-						variant="outline"
-						size="sm"
-						loading={bulk.bulkAction === "revoke"}
-						className="rounded-[12px] border-panel-border/85 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
-					>
-						<Unlink aria-hidden="true" className="size-4" />
-						<span>{t("usersTable.revokeSub")}</span>
-					</Button>
-				)}
-				{canDeleteUserActions && (
+			{(() => {
+				const lockReason = bulk.selectedUsersManagementLocked
+					? t("usersTable.bulkManagementLocked")
+					: undefined;
+				const noTargetsReason = t("usersTable.bulkNoEligibleTargets");
+				const secondaryActions: BulkActionCapsuleItem[] = [];
+				if (canToggleUserStatus) {
+					const disabled =
+						Boolean(bulk.bulkAction) ||
+						bulk.selectedUsersManagementLocked ||
+						bulk.bulkDisableTargets.length === 0;
+					secondaryActions.push({
+						id: "disable",
+						label: t("usersTable.disableUser"),
+						icon: <Ban aria-hidden="true" />,
+						disabled,
+						disabledReason:
+							lockReason ??
+							(bulk.bulkDisableTargets.length === 0
+								? noTargetsReason
+								: undefined),
+						onClick: () => bulk.setPendingBulkConfirm("disable"),
+					});
+					const enableDisabled =
+						Boolean(bulk.bulkAction) ||
+						bulk.selectedUsersManagementLocked ||
+						bulk.bulkEnableTargets.length === 0;
+					secondaryActions.push({
+						id: "enable",
+						label: t("usersTable.enableUser"),
+						icon: <Check aria-hidden="true" />,
+						disabled: enableDisabled,
+						disabledReason:
+							lockReason ??
+							(bulk.bulkEnableTargets.length === 0
+								? noTargetsReason
+								: undefined),
+						onClick: () => bulk.setPendingBulkConfirm("enable"),
+					});
+				}
+				if (canResetUsageActions) {
+					const resetDisabled =
+						Boolean(bulk.bulkAction) ||
+						bulk.selectedUsersManagementLocked ||
+						selectedUsers.length === 0;
+					secondaryActions.push({
+						id: "reset",
+						label: t("usersTable.resetUsage"),
+						icon: <RefreshCw aria-hidden="true" />,
+						disabled: resetDisabled,
+						disabledReason: lockReason,
+						onClick: () => bulk.setIsBulkResetOpen(true),
+					});
+				}
+				if (canRevokeSubActions) {
+					const revokeDisabled =
+						Boolean(bulk.bulkAction) ||
+						bulk.selectedUsersManagementLocked ||
+						selectedUsers.length === 0;
+					secondaryActions.push({
+						id: "revoke",
+						label: t("usersTable.revokeSub"),
+						icon: <Unlink aria-hidden="true" />,
+						disabled: revokeDisabled,
+						disabledReason: lockReason,
+						onClick: () => bulk.setPendingBulkConfirm("revoke"),
+					});
+				}
+
+				const deleteDisabled =
+					Boolean(bulk.bulkAction) || bulk.bulkDeleteTargets.length === 0;
+				const primaryActionNode = canDeleteUserActions ? (
 					<DeleteConfirmDialog
 						description={t("usersTable.bulkDeletePrompt")}
 						onConfirm={bulk.handleBulkDelete}
 					>
 						<Button
-							disabled={
-								Boolean(bulk.bulkAction) || bulk.bulkDeleteTargets.length === 0
-							}
+							disabled={deleteDisabled}
 							variant="outline"
 							size="sm"
 							loading={bulk.bulkAction === "delete"}
-							className="rounded-[12px] border-red-500/40 bg-red-500/[0.06] text-red-700 dark:border-red-400/35 dark:bg-red-500/[0.08] dark:text-red-400 min-[769px]:hover:border-red-500/55 min-[769px]:hover:bg-red-500/14 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300 max-md:min-h-11"
+							title={
+								bulk.bulkDeleteTargets.length === 0
+									? t("usersTable.bulkManagementLocked")
+									: undefined
+							}
+							className="h-8 rounded-full border-red-600/35 bg-red-600/[0.08] px-3 text-xs font-semibold text-red-700 dark:border-red-400/35 dark:bg-red-500/[0.08] dark:text-red-400 min-[769px]:hover:border-red-600/55 min-[769px]:hover:bg-red-600/14 min-[769px]:hover:text-red-700 dark:min-[769px]:hover:text-red-300 max-md:min-h-11"
 						>
-							<Trash2 aria-hidden="true" className="size-4" />
+							<Trash2 aria-hidden="true" className="size-3.5" />
 							<span>{t("delete")}</span>
 						</Button>
 					</DeleteConfirmDialog>
-				)}
-			</BulkActionBar>
+				) : secondaryActions[0] ? (
+					(() => {
+						const firstAction = secondaryActions.shift()!;
+						return (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={firstAction.disabled}
+								title={firstAction.disabledReason}
+								onClick={firstAction.onClick}
+								className="h-8 rounded-full border-panel-border/85 bg-panel-surface px-3 text-xs font-semibold text-panel-text min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-11"
+							>
+								<span className="inline-flex size-3.5 items-center justify-center [&>svg]:size-3.5">
+									{firstAction.icon}
+								</span>
+								<span>{firstAction.label}</span>
+							</Button>
+						);
+					})()
+				) : null;
+
+				const isCapsuleHidden = Boolean(
+					isDialogOverlayOpen ||
+						inspectedUser ||
+						ipDialog ||
+						usageDialogUser ||
+						userPendingDelete ||
+						pendingConfirmAction ||
+						bulk.isBulkResetOpen ||
+						bulk.pendingBulkConfirm,
+				);
+
+				return (
+					<BulkActionBar
+						selectedCount={selectedUsers.length}
+						onClear={handleClearSelection}
+						selectedLabel={t("usersTable.selectedPageCount", {
+							count: selectedUsers.length,
+						})}
+						hidden={isCapsuleHidden}
+						lockNote={lockReason}
+						primaryAction={primaryActionNode}
+						menuActions={secondaryActions}
+					/>
+				);
+			})()}
+
+			<UserInspectorSheet
+				open={Boolean(inspectedUser)}
+				user={inspectedUser}
+				users={usersResponse.users}
+				isRTL={isRTL}
+				canViewTraffic={canViewTraffic}
+				hasPrivilegedRole={hasPrivilegedRole}
+				getRowActions={getUserRowActions}
+				onClose={handleCloseInspector}
+				onSelectUser={handleSelectInspectedUser}
+			/>
 
 			<UserIPsModal
 				ipDialog={ipDialog}

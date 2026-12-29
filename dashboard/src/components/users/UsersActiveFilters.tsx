@@ -16,6 +16,7 @@ type ActiveFilterChip = {
 	label: string;
 	dotClass?: string;
 	ltrValue?: string;
+	valueDir?: "ltr" | "auto";
 	onRemove: () => void;
 };
 
@@ -120,6 +121,7 @@ export const UsersActiveFilters: FC<UsersActiveFiltersProps> = ({
 					? `${t("groups.filterLabel")}: ${resolvedGroupName}`
 					: `${t("groups.filterLabel")}:`,
 				ltrValue: isNoGroup ? undefined : resolvedGroupName,
+				valueDir: "auto",
 				onRemove: () =>
 					onFilterChange({
 						groups: groupIds.filter((item) => item !== groupId),
@@ -214,7 +216,7 @@ export const UsersActiveFilters: FC<UsersActiveFiltersProps> = ({
 							</span>
 							{chip.ltrValue ? (
 								<span
-									dir="ltr"
+									dir={chip.valueDir ?? "ltr"}
 									className="max-w-[160px] truncate font-semibold text-panel-text [unicode-bidi:isolate]"
 								>
 									<AppleEmojiText>{chip.ltrValue}</AppleEmojiText>

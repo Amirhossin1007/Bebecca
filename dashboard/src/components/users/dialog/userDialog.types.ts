@@ -16,6 +16,7 @@ export type FormType = Pick<
 	| "contact_number"
 	| "flow"
 	| "credential_key"
+	| "auto_delete_in_days"
 > & {
 	credential_key: string | null;
 	manual_key_entry: boolean;
