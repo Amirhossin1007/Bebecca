@@ -1,4 +1,3 @@
-import { DeleteConfirmDialog } from "components/dialogs/ConfirmDialog";
 import {
 	type DataTableRowAction,
 	type RowActionItem,
@@ -8,12 +7,20 @@ import { RowActionButton } from "components/ui/row-actions";
 import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
 import { cn } from "lib/cn";
-import { Check, Link2, Pencil, QrCode, Trash2 } from "lucide-react";
+import { Check, Eye, Link2, Pencil, QrCode } from "lucide-react";
 import { type FC, memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { User, UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
 import { generateUserLinks } from "utils/userLinks";
+
+export const USER_MENU_SECTION_PRIORITY: Record<string, number> = {
+	access: 10,
+	inspect: 20,
+	manage: 30,
+	lifecycle: 40,
+	danger: 90,
+};
 
 export const toMenuItems = (
 	actions: DataTableRowAction<UserListItem>[],
@@ -39,9 +46,7 @@ const EMPTY_MENU_ACTIONS: RowActionItem[] = [];
 
 type UserRowActionButtonsProps = {
 	user: ActionButtonsUser;
-	onDelete?: () => void | Promise<void>;
-	onDeleteUser?: (user: UserListItem) => void | Promise<void>;
-	onRequestDeleteUser?: (user: UserListItem) => void;
+	onViewDetails?: (user: UserListItem) => void;
 	onEdit?: () => void;
 	onEditUser?: (user: UserListItem) => void;
 	isRTL?: boolean;
@@ -58,9 +63,7 @@ const formatLink = (link?: string | null) => {
 
 const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 	user,
-	onDelete,
-	onDeleteUser,
-	onRequestDeleteUser,
+	onViewDetails,
 	onEdit,
 	onEditUser,
 	isRTL,
@@ -75,9 +78,6 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 	const linkTemplates = useDashboard((state) => state.linkTemplates);
 
 	const subscriptionLink = formatLink(user.subscription_url);
-	const canDeleteAction = Boolean(
-		onRequestDeleteUser || onDelete || onDeleteUser,
-	);
 
 	const [copied, setCopied] = useState(false);
 
@@ -147,6 +147,14 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 							setSubLink(subscriptionLink);
 						}}
 					/>
+					{onViewDetails && (
+						<RowActionButton
+							nativeTooltip
+							label={t("usersTable.viewDetails")}
+							icon={<Eye aria-hidden="true" />}
+							onClick={() => onViewDetails(user as UserListItem)}
+						/>
+					)}
 					{(onEdit || onEditUser) && (
 						<RowActionButton
 							nativeTooltip
@@ -161,35 +169,6 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 							}}
 						/>
 					)}
-					{canDeleteAction &&
-						(onRequestDeleteUser ? (
-							<RowActionButton
-								nativeTooltip
-								label={t("deleteUser.title")}
-								icon={<Trash2 aria-hidden="true" />}
-								danger
-								onClick={() => onRequestDeleteUser(user as UserListItem)}
-							/>
-						) : (
-							<DeleteConfirmDialog
-								description={t("deleteUser.prompt", {
-									username: user.username,
-								})}
-								onConfirm={() =>
-									onDelete
-										? onDelete()
-										: (onDeleteUser?.(user as UserListItem) ??
-											Promise.resolve())
-								}
-							>
-								<RowActionButton
-									nativeTooltip
-									label={t("deleteUser.title")}
-									icon={<Trash2 aria-hidden="true" />}
-									danger
-								/>
-							</DeleteConfirmDialog>
-						))}
 				</>
 			)}
 			{(buildMenuActions
@@ -197,6 +176,7 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 				: Boolean(menuActions && menuActions.length > 0)) && (
 				<RowActionsMenu
 					nativeTooltip
+					sectionPriority={USER_MENU_SECTION_PRIORITY}
 					actions={
 						buildMenuActions
 							? () => buildMenuActions(user as UserListItem)

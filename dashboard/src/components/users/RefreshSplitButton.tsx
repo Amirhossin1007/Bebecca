@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
+import { formatLocalizedNumber } from "utils/userFormatting";
 
 type RefreshSplitButtonProps = {
 	onRefresh: () => void;
@@ -35,11 +36,16 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 	onIntervalChange,
 }) => {
 	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 
 	const active = interval > 0;
 	const intervalLabel = active
-		? t("usersTable.autoRefreshEvery", { seconds: interval / 1000 })
+		? t("usersTable.autoRefreshEvery", {
+				seconds: formatLocalizedNumber(interval / 1000, lang, {
+					useGrouping: false,
+				}),
+			})
 		: t("usersTable.autoRefreshOff");
 
 	return (
@@ -126,7 +132,11 @@ export const RefreshSplitButton: FC<RefreshSplitButtonProps> = ({
 								)}
 							>
 								<span>
-									{t("usersTable.autoRefreshEvery", { seconds: value / 1000 })}
+									{t("usersTable.autoRefreshEvery", {
+										seconds: formatLocalizedNumber(value / 1000, lang, {
+											useGrouping: false,
+										}),
+									})}
 								</span>
 								{selected ? (
 									<Check aria-hidden="true" className="size-3.5" />

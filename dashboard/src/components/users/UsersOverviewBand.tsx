@@ -1,29 +1,16 @@
 import { cn } from "lib/cn";
 import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { formatBytes } from "utils/formatByte";
+import { LocalizedBytesText } from "components/users/LocalizedNumber";
+import {
+	formatLocalizedNumber,
+	formatLocalizedSharePercent,
+	isPersianLanguage,
+} from "utils/userFormatting";
 import type {
 	UsersOverviewSelection,
 	UsersOverviewTarget,
 } from "utils/usersOverview";
-
-const latinNumber = new Intl.NumberFormat("en-US", {
-	maximumFractionDigits: 1,
-});
-
-const count = (value: number | null | undefined) =>
-	value === null || value === undefined ? "—" : latinNumber.format(value);
-
-const percent = (value: number) => latinNumber.format(value);
-
-const formatSharePercent = (part: number, whole: number) => {
-	if (whole <= 0 || part <= 0) return "0";
-	if (part >= whole) return "100";
-	const raw = (part / whole) * 100;
-	if (raw < 0.1) return "<0.1";
-	if (raw > 99.9) return ">99.9";
-	return percent(raw);
-};
 
 export type OverviewStatusKey =
 	| "active"
@@ -54,7 +41,7 @@ const STATUS_ORDER: OverviewStatusKey[] = [
 	"disabled",
 ];
 
-type OverviewTileButtonProps = {
+type OverviewCellButtonProps = {
 	label: string;
 	active?: boolean;
 	onSelect: () => void;
@@ -68,7 +55,7 @@ const OverviewCellButton = ({
 	onSelect,
 	className,
 	children,
-}: OverviewTileButtonProps) => (
+}: OverviewCellButtonProps) => (
 	<button
 		type="button"
 		aria-label={label}
@@ -76,7 +63,7 @@ const OverviewCellButton = ({
 		title={label}
 		onClick={onSelect}
 		className={cn(
-			"group relative flex h-full w-full cursor-pointer touch-manipulation flex-col justify-between gap-1 px-3 py-2 text-start transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:bg-panel-elevated/70 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/50 max-md:min-h-11 sm:px-4 sm:py-2.5",
+			"group relative flex h-full w-full cursor-pointer touch-manipulation flex-col justify-between gap-1 px-3 py-2 text-start transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:bg-panel-elevated/70 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/50 max-md:min-h-11 sm:px-3.5 md:flex-row md:items-center md:justify-start md:gap-2.5 md:py-2.5",
 			active &&
 				"bg-panel-accent/[0.07] shadow-[inset_0_2px_0_0_var(--rb-panel-accent)] min-[769px]:hover:bg-panel-accent/[0.11]",
 			className,
@@ -94,12 +81,18 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 	usage,
 	usageLabel,
 	breakdown,
-	locale: _locale,
+	locale,
 	bare = false,
 	selection,
 	onSelect,
 }: UsersOverviewBandProps) {
 	const { t } = useTranslation();
+	const isFa = isPersianLanguage(locale);
+	const numDir = isFa ? "rtl" : "ltr";
+	const fmtCount = (value: number | null | undefined) =>
+		value === null || value === undefined
+			? "—"
+			: formatLocalizedNumber(value, locale, { maximumFractionDigits: 1 });
 	const totals = STATUS_ORDER.reduce(
 		(sum, key) => sum + (breakdown[key] ?? 0),
 		0,
@@ -112,32 +105,34 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 			className={cn(
 				"relative overflow-hidden",
 				!bare &&
-					"rounded-[20px] border border-panel-border/80 bg-panel-surface",
+					"w-full rounded-[16px] border border-panel-border/80 bg-panel-surface md:w-fit md:max-w-full",
 			)}
 			aria-label={t("usersStatusBreakdown")}
 		>
-			<div className="grid grid-cols-2 md:grid-cols-4">
+			<div className="grid grid-cols-2 md:flex md:flex-wrap md:items-stretch">
 				<OverviewCellButton
 					label={t("usersTable.total")}
 					onSelect={() => onSelect({ kind: "all" })}
-					className="border-b border-e border-panel-border/60 md:border-b-0"
+					className="border-b border-e border-panel-border/60 md:w-auto md:border-b-0"
 				>
-					<span className="w-full truncate text-[11.5px] font-medium text-panel-text-secondary">
+					<span className="truncate text-xs font-medium text-panel-text-secondary">
 						{t("usersTable.total")}
 					</span>
-					<div className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 						<span
-							dir="ltr"
-							className="text-[1.125rem] font-semibold leading-none tracking-[-0.025em] text-panel-text rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]"
+							dir={numDir}
+							className="text-[1.05rem] font-semibold leading-none text-panel-text rb-tabular tabular-nums sm:text-[1.125rem] [unicode-bidi:isolate]"
 						>
-							{count(total)}
+							{fmtCount(total)}
 						</span>
 						{usersLimit ? (
 							<span
-								dir="ltr"
+								dir={numDir}
 								className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 							>
-								/ {count(usersLimit)}
+								{isFa
+									? `از ${fmtCount(usersLimit)}`
+									: `/ ${fmtCount(usersLimit)}`}
 							</span>
 						) : null}
 					</div>
@@ -147,9 +142,9 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					label={t("onlineStatus.online")}
 					active={selection.online}
 					onSelect={() => onSelect({ kind: "online" })}
-					className="border-b border-panel-border/60 md:border-b-0 md:border-e"
+					className="border-b border-panel-border/60 md:w-auto md:border-b-0 md:border-e"
 				>
-					<span className="inline-flex w-full min-w-0 items-center gap-1.5">
+					<span className="inline-flex min-w-0 items-center gap-1.5">
 						<span
 							aria-hidden="true"
 							className={cn(
@@ -161,7 +156,7 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 						/>
 						<span
 							className={cn(
-								"truncate text-[11.5px] font-medium",
+								"truncate text-xs font-medium",
 								selection.online
 									? "text-panel-accent"
 									: "text-panel-text-secondary",
@@ -170,21 +165,26 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 							{t("onlineStatus.online")}
 						</span>
 					</span>
-					<div className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 						<span
-							dir="ltr"
+							dir={numDir}
 							className={cn(
-								"text-[1.125rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]",
+								"text-[1.05rem] font-semibold leading-none rb-tabular tabular-nums sm:text-[1.125rem] [unicode-bidi:isolate]",
 								selection.online ? "text-panel-accent" : "text-panel-text",
 							)}
 						>
-							{count(online)}
+							{fmtCount(online)}
 						</span>
 						<span
 							dir="ltr"
-							className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+							className={cn(
+								"shrink-0 rounded-md bg-panel-elevated/70 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
+								isFa
+									? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+									: "rb-tabular tabular-nums",
+							)}
 						>
-							{formatSharePercent(online, denominator)}%
+							{formatLocalizedSharePercent(online, denominator, locale)}
 						</span>
 					</div>
 				</OverviewCellButton>
@@ -193,11 +193,11 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					label={t("status.active")}
 					active={selection.status === "active"}
 					onSelect={() => onSelect({ kind: "status", status: "active" })}
-					className="border-e border-panel-border/60"
+					className="border-e border-panel-border/60 md:w-auto"
 				>
 					<span
 						className={cn(
-							"w-full truncate text-[11.5px] font-medium",
+							"truncate text-xs font-medium",
 							selection.status === "active"
 								? "text-panel-accent"
 								: "text-panel-text-secondary",
@@ -205,23 +205,28 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					>
 						{t("status.active")}
 					</span>
-					<div className="flex w-full flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 						<span
-							dir="ltr"
+							dir={numDir}
 							className={cn(
-								"text-[1.125rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]",
+								"text-[1.05rem] font-semibold leading-none rb-tabular tabular-nums sm:text-[1.125rem] [unicode-bidi:isolate]",
 								selection.status === "active"
 									? "text-panel-accent"
 									: "text-panel-text",
 							)}
 						>
-							{count(active)}
+							{fmtCount(active)}
 						</span>
 						<span
 							dir="ltr"
-							className="shrink-0 text-[11px] font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+							className={cn(
+								"shrink-0 rounded-md bg-panel-elevated/70 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
+								isFa
+									? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+									: "rb-tabular tabular-nums",
+							)}
 						>
-							{formatSharePercent(active, denominator)}%
+							{formatLocalizedSharePercent(active, denominator, locale)}
 						</span>
 					</div>
 				</OverviewCellButton>
@@ -230,10 +235,11 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					label={usageLabel ?? t("usersTable.listUsage")}
 					active={selection.usage}
 					onSelect={() => onSelect({ kind: "usage" })}
+					className="md:w-auto"
 				>
 					<span
 						className={cn(
-							"w-full truncate text-[11.5px] font-medium",
+							"truncate text-xs font-medium",
 							selection.usage
 								? "text-panel-accent"
 								: "text-panel-text-secondary",
@@ -241,17 +247,18 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 					>
 						{usageLabel ?? t("usersTable.listUsage")}
 					</span>
-					<div className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5">
-						<span
-							dir="ltr"
-							className={cn(
-								"text-[1.125rem] font-semibold leading-none tracking-[-0.025em] rb-tabular tabular-nums sm:text-[1.25rem] [unicode-bidi:isolate]",
-								selection.usage ? "text-panel-accent" : "text-panel-text",
-							)}
-						>
-							{usage === null ? "—" : formatBytes(usage)}
-						</span>
-					</div>
+					<span
+						className={cn(
+							"text-[1.05rem] font-semibold leading-none rb-tabular tabular-nums sm:text-[1.125rem]",
+							selection.usage ? "text-panel-accent" : "text-panel-text",
+						)}
+					>
+						{usage === null ? (
+							"—"
+						) : (
+							<LocalizedBytesText bytes={usage} decimals={2} lang={locale} />
+						)}
+					</span>
 				</OverviewCellButton>
 			</div>
 		</section>

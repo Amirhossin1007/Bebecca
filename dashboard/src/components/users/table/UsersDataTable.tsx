@@ -52,12 +52,13 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
-import {
-	computeUnavailableUserColumnIds,
-	fitUserColumnsToWidth,
-} from "./userColumnLayout";
+import { formatLocalizedNumber } from "utils/userFormatting";
 import { UserMobileCard } from "./UserMobileCard";
-import { toMenuItems } from "./UserRowActionButtons";
+import {
+	toMenuItems,
+	USER_MENU_SECTION_PRIORITY,
+} from "./UserRowActionButtons";
+import type { UserViewFieldId } from "./userViewPreferences";
 
 type BreakpointKey = "base" | "sm" | "md" | "lg" | "xl";
 
@@ -193,10 +194,10 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 						key={cell.id}
 						style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
 						className={cn(
-							"px-2.5 py-2.5 align-middle text-[13px] text-panel-text xl:px-3",
+							"px-2 py-2.5 align-middle text-[13px] text-panel-text",
 							cellAlignClass,
-							isSelect && "px-2 text-center",
-							isActions && "text-end",
+							isSelect && "px-1.5 text-center",
+							isActions && "px-1.5 text-end",
 							config?.multiline && "whitespace-normal",
 						)}
 					>
@@ -221,7 +222,9 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 type UsersDataTableProps = {
 	users: UserListItem[];
 	columns: DataTableColumn<UserListItem>[];
-	columnVisibility: Record<string, boolean>;
+	activeOptionalFieldIds: UserViewFieldId[];
+	mobileExpandedFields: UserViewFieldId[];
+	isCustomMode: boolean;
 	loading: boolean;
 	loadingRows?: number;
 	compactRowActions?: boolean;
@@ -238,13 +241,14 @@ type UsersDataTableProps = {
 	canViewTraffic: boolean;
 	emptyState: ReactNode;
 	isRTL: boolean;
-	onUnavailableColumnsChange?: (ids: Set<string>) => void;
 };
 
 export const UsersDataTable: FC<UsersDataTableProps> = ({
 	users = EMPTY_USERS,
 	columns = EMPTY_COLUMNS,
-	columnVisibility,
+	activeOptionalFieldIds,
+	mobileExpandedFields,
+	isCustomMode,
 	loading = false,
 	loadingRows = 5,
 	compactRowActions = false,
@@ -261,9 +265,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	canViewTraffic,
 	emptyState,
 	isRTL,
-	onUnavailableColumnsChange,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	const activeBreakpoint =
 		useBreakpointValue<BreakpointKey>({
 			base: "base",
@@ -324,6 +328,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 								getUserRowActions(contextMenu.user),
 								contextMenu.user,
 							),
+							USER_MENU_SECTION_PRIORITY,
 						),
 					)
 				: [],
@@ -334,8 +339,8 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		containerWidth > 0
 			? containerWidth
 			: DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
-	const isCompactActions = compactRowActions || effectiveWidth < 800;
-	const actionsWidthPx = isCompactActions ? 48 : 156;
+	const isCompactActions = compactRowActions || effectiveWidth < 860;
+	const actionsWidthPx = isCompactActions ? 48 : 168;
 
 	useEffect(() => {
 		if (users.length === 0) return;
@@ -352,32 +357,19 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [isDesktop, onSelectionChange, users]);
 
-	const visibleDesktopColumns = useMemo(
-		() =>
-			fitUserColumnsToWidth(
-				columns,
-				columnVisibility,
-				effectiveWidth,
-				44 + actionsWidthPx,
-			),
-		[actionsWidthPx, columnVisibility, columns, effectiveWidth],
-	);
-
-	const unavailableColumnIds = useMemo(
-		() =>
-			computeUnavailableUserColumnIds(
-				columns,
-				columnVisibility,
-				effectiveWidth,
-				44 + actionsWidthPx,
-				isDesktop,
-			),
-		[actionsWidthPx, columnVisibility, columns, effectiveWidth, isDesktop],
-	);
-
-	useEffect(() => {
-		onUnavailableColumnsChange?.(unavailableColumnIds);
-	}, [onUnavailableColumnsChange, unavailableColumnIds]);
+	const visibleDesktopColumns = useMemo(() => {
+		const byId = new Map(columns.map((column) => [column.id, column]));
+		const coreIds = canViewTraffic
+			? ["username", "status", "used_traffic"]
+			: ["username", "status"];
+		const orderedIds = [...coreIds, ...activeOptionalFieldIds];
+		const result: DataTableColumn<UserListItem>[] = [];
+		for (const id of orderedIds) {
+			const column = byId.get(id);
+			if (column) result.push(column);
+		}
+		return result;
+	}, [activeOptionalFieldIds, canViewTraffic, columns]);
 
 	const rowSelection = useMemo<RowSelectionState>(
 		() =>
@@ -606,7 +598,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					{selectedUsernames.length > 0 ? (
 						<span className="text-xs font-semibold text-panel-accent rb-tabular tabular-nums">
 							{t("usersTable.selectedCount", {
-								count: selectedUsernames.length,
+								count: formatLocalizedNumber(selectedUsernames.length, lang, {
+									useGrouping: false,
+								}),
 							})}
 						</span>
 					) : null}
@@ -625,6 +619,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 							selected={selectedSet.has(user.username)}
 							inspected={inspectedUsername === user.username}
 							canViewTraffic={canViewTraffic}
+							mobileExpandedFields={mobileExpandedFields}
 							getRowActions={getUserRowActions}
 							onSelectChange={handleMobileSelectChange}
 							onInspect={onInspectUser}
@@ -663,163 +658,172 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					<span className="block h-full w-2/5 rounded-full bg-panel-accent animate-rb-progress-indeterminate motion-reduce:animate-none" />
 				</div>
 			) : null}
-			<Table
-				aria-label={t("users")}
-				dir={isRTL ? "rtl" : "ltr"}
-				className="relative z-[1] w-full table-auto"
+			<div
+				className={cn(
+					"w-full",
+					isCustomMode
+						? "overflow-x-auto"
+						: "overflow-x-auto xl:overflow-x-visible",
+				)}
 			>
-				<TableHeader>
-					{table.getHeaderGroups().map((headerGroup) => (
-						<TableRow
-							key={headerGroup.id}
-							className="border-b border-panel-border/70 bg-panel-elevated/35 min-[769px]:hover:bg-panel-elevated/35"
-						>
-							{headerGroup.headers.map((header) => {
-								const config = header.column.columnDef.meta as
-									| DataTableColumn<UserListItem>
-									| undefined;
-								const isSelect = header.column.id === "__select";
-								const isActions = header.column.id === "__actions";
-								const sorted = sorting.find((s) => s.id === header.column.id);
-								const canSort = Boolean(config?.sortable && onSortingChange);
-								const alignClass =
-									config?.headerAlign === "center"
-										? "text-center"
-										: config?.headerAlign === "end"
-											? "text-end"
-											: "text-start";
+				<Table
+					aria-label={t("users")}
+					dir={isRTL ? "rtl" : "ltr"}
+					className="relative z-[1] w-full table-auto"
+				>
+					<TableHeader>
+						{table.getHeaderGroups().map((headerGroup) => (
+							<TableRow
+								key={headerGroup.id}
+								className="border-b border-panel-border/70 bg-panel-elevated/35 min-[769px]:hover:bg-panel-elevated/35"
+							>
+								{headerGroup.headers.map((header) => {
+									const config = header.column.columnDef.meta as
+										| DataTableColumn<UserListItem>
+										| undefined;
+									const isSelect = header.column.id === "__select";
+									const isActions = header.column.id === "__actions";
+									const sorted = sorting.find((s) => s.id === header.column.id);
+									const canSort = Boolean(config?.sortable && onSortingChange);
+									const alignClass =
+										config?.headerAlign === "center"
+											? "text-center"
+											: config?.headerAlign === "end"
+												? "text-end"
+												: "text-start";
 
-								const widthStyle: CSSProperties = isSelect
-									? { width: "44px" }
-									: isActions
-										? { width: actionsWidth }
-										: {
-												minWidth: resolveResponsiveSize(
-													config?.minWidth ?? config?.minSize,
-													activeBreakpoint,
-												),
-												maxWidth: resolveResponsiveSize(
-													config?.maxWidth ?? config?.maxSize,
-													activeBreakpoint,
-												),
-											};
+									const widthStyle: CSSProperties = isSelect
+										? { width: "44px" }
+										: isActions
+											? { width: actionsWidth }
+											: {
+													minWidth: resolveResponsiveSize(
+														config?.minWidth ?? config?.minSize,
+														activeBreakpoint,
+													),
+													maxWidth: resolveResponsiveSize(
+														config?.maxWidth ?? config?.maxSize,
+														activeBreakpoint,
+													),
+												};
 
-								return (
-									<TableHead
-										key={header.id}
-										style={widthStyle}
-										aria-sort={
-											sorted
-												? sorted.desc
-													? "descending"
-													: "ascending"
-												: canSort
-													? "none"
-													: undefined
-										}
-										className={cn(
-											"h-10 px-2.5 text-[11.5px] font-medium text-panel-text-muted xl:px-3",
-											alignClass,
-											isSelect && "px-2 text-center",
-											isActions && "text-end",
-										)}
-									>
-										{canSort ? (
-											<button
-												type="button"
-												onClick={() => toggleSortColumn(header.column.id)}
-												className={cn(
-													"group/sort inline-flex w-full cursor-pointer items-center gap-1 rounded-md py-1 text-start transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
-													config?.headerAlign === "center"
-														? "justify-center"
-														: config?.headerAlign === "end"
-															? "justify-end"
-															: "justify-start",
-												)}
-											>
-												<span className="truncate">
+									return (
+										<TableHead
+											key={header.id}
+											style={widthStyle}
+											aria-sort={
+												sorted
+													? sorted.desc
+														? "descending"
+														: "ascending"
+													: canSort
+														? "none"
+														: undefined
+											}
+											className={cn(
+												"h-10 px-2 text-[11.5px] font-medium text-panel-text-muted",
+												alignClass,
+												isSelect && "px-1.5 text-center",
+												isActions && "px-1.5 text-end",
+											)}
+										>
+											{canSort ? (
+												<button
+													type="button"
+													onClick={() => toggleSortColumn(header.column.id)}
+													className={cn(
+														"group/sort inline-flex w-full cursor-pointer items-center gap-1 rounded-md py-1 text-start transition-colors min-[769px]:hover:text-panel-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent",
+														config?.headerAlign === "center"
+															? "justify-center"
+															: config?.headerAlign === "end"
+																? "justify-end"
+																: "justify-start",
+													)}
+												>
+													<span className="truncate">
+														{flexRender(
+															header.column.columnDef.header,
+															header.getContext(),
+														)}
+													</span>
+													{sorted ? (
+														sorted.desc ? (
+															<ArrowDown
+																aria-hidden="true"
+																className="size-3.5 shrink-0 text-panel-accent"
+															/>
+														) : (
+															<ArrowUp
+																aria-hidden="true"
+																className="size-3.5 shrink-0 text-panel-accent"
+															/>
+														)
+													) : (
+														<ArrowUpDown
+															aria-hidden="true"
+															className="size-3 shrink-0 opacity-0 transition-opacity duration-150 min-[769px]:group-hover/sort:opacity-70 group-focus-visible/sort:opacity-70"
+														/>
+													)}
+												</button>
+											) : (
+												<span className="block truncate">
 													{flexRender(
 														header.column.columnDef.header,
 														header.getContext(),
 													)}
 												</span>
-												{sorted ? (
-													sorted.desc ? (
-														<ArrowDown
-															aria-hidden="true"
-															className="size-3.5 shrink-0 text-panel-accent"
-														/>
-													) : (
-														<ArrowUp
-															aria-hidden="true"
-															className="size-3.5 shrink-0 text-panel-accent"
-														/>
-													)
-												) : (
-													<ArrowUpDown
-														aria-hidden="true"
-														className="size-3 shrink-0 opacity-0 transition-opacity duration-150 min-[769px]:group-hover/sort:opacity-70 group-focus-visible/sort:opacity-70"
-													/>
-												)}
-											</button>
-										) : (
-											<span className="block truncate">
-												{flexRender(
-													header.column.columnDef.header,
-													header.getContext(),
-												)}
-											</span>
-										)}
-									</TableHead>
-								);
-							})}
-						</TableRow>
-					))}
-				</TableHeader>
+											)}
+										</TableHead>
+									);
+								})}
+							</TableRow>
+						))}
+					</TableHeader>
 
-				<TableBody
-					className={cn(
-						"transition-opacity duration-150",
-						isPageSwitching && "pointer-events-none opacity-60",
-					)}
-				>
-					{showLoadingState
-						? Array.from({ length: loadingRows }, (_, rowIndex) => (
-								<TableRow
-									key={`skeleton-row-${rowIndex + 1}`}
-									className="border-b border-panel-border last:border-b-0 min-[769px]:hover:bg-transparent"
-								>
-									{Array.from(
-										{ length: visibleColumnCount },
-										(_, cellIndex) => (
-											<TableCell
-												key={`skeleton-cell-${rowIndex + 1}-${cellIndex + 1}`}
-												className="px-2.5 py-3.5 xl:px-3"
-											>
-												<Skeleton className="h-4 w-full rounded-md" />
-											</TableCell>
-										),
-									)}
-								</TableRow>
-							))
-						: rows.map((row) => {
-								const user = row.original;
-								return (
-									<UsersDesktopRow
-										key={row.id}
-										row={row}
-										user={user}
-										isSelected={row.getIsSelected()}
-										isInspected={inspectedUsername === user.username}
-										tableColumns={tableColumns}
-										activeBreakpoint={activeBreakpoint}
-										onInspectUser={onInspectUser}
-										onRowContextMenu={handleRowContextMenu}
-									/>
-								);
-							})}
-				</TableBody>
-			</Table>
+					<TableBody
+						className={cn(
+							"transition-opacity duration-150",
+							isPageSwitching && "pointer-events-none opacity-60",
+						)}
+					>
+						{showLoadingState
+							? Array.from({ length: loadingRows }, (_, rowIndex) => (
+									<TableRow
+										key={`skeleton-row-${rowIndex + 1}`}
+										className="border-b border-panel-border last:border-b-0 min-[769px]:hover:bg-transparent"
+									>
+										{Array.from(
+											{ length: visibleColumnCount },
+											(_, cellIndex) => (
+												<TableCell
+													key={`skeleton-cell-${rowIndex + 1}-${cellIndex + 1}`}
+													className="px-2.5 py-3.5 xl:px-3"
+												>
+													<Skeleton className="h-4 w-full rounded-md" />
+												</TableCell>
+											),
+										)}
+									</TableRow>
+								))
+							: rows.map((row) => {
+									const user = row.original;
+									return (
+										<UsersDesktopRow
+											key={row.id}
+											row={row}
+											user={user}
+											isSelected={row.getIsSelected()}
+											isInspected={inspectedUsername === user.username}
+											tableColumns={tableColumns}
+											activeBreakpoint={activeBreakpoint}
+											onInspectUser={onInspectUser}
+											onRowContextMenu={handleRowContextMenu}
+										/>
+									);
+								})}
+					</TableBody>
+				</Table>
+			</div>
 			{isPageSwitching ? (
 				<div
 					aria-hidden="true"

@@ -28,6 +28,10 @@ import {
 	setAdminsPerPageLimitSize,
 	setUsersPerPageLimitSize,
 } from "utils/userPreferenceStorage";
+import {
+	formatLocalizedNumber,
+	isPersianLanguage,
+} from "utils/userFormatting";
 
 export type PaginationProps = {
 	for?: "users" | "admins" | "services";
@@ -41,7 +45,6 @@ export type PaginationProps = {
 
 const MINIMAL_PAGE_ITEM_COUNT = 5;
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100];
-const latinFormatter = new Intl.NumberFormat("en-US");
 
 function generatePageItems(total: number, current: number, width: number) {
 	if (width < MINIMAL_PAGE_ITEM_COUNT) {
@@ -92,6 +95,11 @@ export const Pagination: FC<PaginationProps> = ({
 	const adminsTotal = useAdminsStore((state) => state.total);
 
 	const { t, i18n } = useTranslation();
+	const lang = i18n?.resolvedLanguage || i18n?.language || "en";
+	const isFa = isPersianLanguage(lang);
+	const numDir = isFa ? "rtl" : "ltr";
+	const formatNum = (val: number, useGrouping = true) =>
+		formatLocalizedNumber(val, lang, { useGrouping });
 	const isRTL =
 		typeof i18n?.dir === "function" && i18n.dir(i18n.language) === "rtl";
 
@@ -200,8 +208,8 @@ export const Pagination: FC<PaginationProps> = ({
 									"min-w-[78px] justify-between gap-2 px-3 text-panel-text rb-tabular tabular-nums active:scale-[0.97] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 dark:bg-panel-surface dark:border-panel-border dark:min-[769px]:hover:bg-panel-elevated/70 dark:min-[769px]:hover:border-panel-border-strong",
 								)}
 							>
-								<span dir="ltr" className="[unicode-bidi:isolate]">
-									{perPageNum}
+								<span dir={numDir} className="[unicode-bidi:isolate]">
+									{formatNum(perPageNum, false)}
 								</span>
 								<ChevronDown
 									aria-hidden="true"
@@ -228,8 +236,8 @@ export const Pagination: FC<PaginationProps> = ({
 												: "bg-transparent font-medium text-panel-text min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text focus:bg-panel-elevated focus:text-panel-text",
 										)}
 									>
-										<span dir="ltr" className="[unicode-bidi:isolate]">
-											{option}
+										<span dir={numDir} className="[unicode-bidi:isolate]">
+											{formatNum(option, false)}
 										</span>
 										{isSelected ? (
 											<Check aria-hidden="true" className="size-3.5" />
@@ -260,14 +268,17 @@ export const Pagination: FC<PaginationProps> = ({
 							/>
 						) : null}
 						<span
-							dir="ltr"
+							dir={numDir}
 							className="relative z-[1] inline-flex items-center gap-1 text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
 						>
-							<span className="font-semibold text-panel-text-secondary">
-								{latinFormatter.format(rangeStart)}–{latinFormatter.format(rangeEnd)}
+							<span
+								dir="ltr"
+								className="font-semibold text-panel-text-secondary [unicode-bidi:isolate]"
+							>
+								{formatNum(rangeStart)}–{formatNum(rangeEnd)}
 							</span>
-							<span>/</span>
-							<span>{latinFormatter.format(total)}</span>
+							<span>{isFa ? "از" : "/"}</span>
+							<span>{formatNum(total)}</span>
 						</span>
 					</div>
 				) : null}
@@ -314,8 +325,9 @@ export const Pagination: FC<PaginationProps> = ({
 									className="me-1.5 size-3.5 animate-spin text-panel-accent"
 								/>
 							) : null}
-							<span dir="ltr" className="[unicode-bidi:isolate]">
-								{page + 1} / {noPages}
+							<span dir={numDir} className="[unicode-bidi:isolate]">
+								{formatNum(page + 1, false)} {isFa ? "از" : "/"}{" "}
+								{formatNum(noPages, false)}
 							</span>
 						</div>
 					) : (
@@ -351,8 +363,8 @@ export const Pagination: FC<PaginationProps> = ({
 												className="size-3.5 animate-spin text-white"
 											/>
 										) : (
-											<span dir="ltr" className="[unicode-bidi:isolate]">
-												{pageIndex + 1}
+											<span dir={numDir} className="[unicode-bidi:isolate]">
+												{formatNum(pageIndex + 1, false)}
 											</span>
 										)}
 									</Button>

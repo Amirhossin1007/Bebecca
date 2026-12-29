@@ -2,6 +2,10 @@ import { cn } from "lib/cn";
 import { type FC, memo, useCallback, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { Status } from "types/User";
+import {
+	formatLocalizedDuration,
+	isPersianLanguage,
+} from "utils/userFormatting";
 
 const DAY_SECONDS = 86400;
 const URGENT_WINDOW_SECONDS = DAY_SECONDS;
@@ -29,7 +33,10 @@ const emitExpiryTick = (listeners: Set<() => void>) => {
 };
 
 const handleVisibilitySync = () => {
-	if (typeof document !== "undefined" && document.visibilityState === "visible") {
+	if (
+		typeof document !== "undefined" &&
+		document.visibilityState === "visible"
+	) {
 		cachedNowSeconds = Math.floor(Date.now() / 1000);
 		for (const listener of liveListeners) listener();
 		for (const listener of coarseListeners) listener();
@@ -160,15 +167,16 @@ const UserExpiryCountdownInner: FC<UserExpiryCountdownProps> = ({
 	expire,
 	status,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const currentRemaining = expire ? expire - cachedNowSeconds : null;
 	const tickerTier: ExpiryTickerTier =
 		!expire || status === "on_hold" || status === "expired"
 			? "none"
 			: currentRemaining !== null && currentRemaining <= 0
 				? "none"
-				: currentRemaining !== null &&
-						currentRemaining < URGENT_WINDOW_SECONDS
+				: currentRemaining !== null && currentRemaining < URGENT_WINDOW_SECONDS
 					? "live"
 					: "coarse";
 
@@ -225,10 +233,15 @@ const UserExpiryCountdownInner: FC<UserExpiryCountdownProps> = ({
 				URGENCY_TEXT_CLASSES[urgency],
 			)}
 		>
-			<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-				{isLiveCountdown
-					? formatExpiryClock(remaining)
-					: formatExpiryDuration(remaining)}
+			<span
+				dir={isFa ? "rtl" : "ltr"}
+				className="inline-block [unicode-bidi:isolate]"
+			>
+				{isFa
+					? formatLocalizedDuration(remaining, lang, 2)
+					: isLiveCountdown
+						? formatExpiryClock(remaining)
+						: formatExpiryDuration(remaining)}
 			</span>
 		</p>
 	);

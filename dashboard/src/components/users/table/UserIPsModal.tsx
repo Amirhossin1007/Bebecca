@@ -11,7 +11,6 @@ import {
 } from "components/ui/dialog";
 import { Skeleton } from "components/ui/skeleton";
 import { toast } from "components/ui/sonner";
-import dayjs from "dayjs";
 import { cn } from "lib/cn";
 import {
 	Check,
@@ -26,6 +25,11 @@ import {
 import { type FC, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyTextToClipboard } from "utils/clipboard";
+import {
+	formatLocalizedDateTime,
+	formatLocalizedNumber,
+	isPersianLanguage,
+} from "utils/userFormatting";
 import { type UserIPDialogState, uniqueIPValues } from "./userIPsUtils";
 
 type UserIPsModalProps = {
@@ -42,6 +46,8 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 	onCopyIPs,
 }) => {
 	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const [copiedAll, setCopiedAll] = useState(false);
 	const [copiedRowKey, setCopiedRowKey] = useState<string | null>(null);
@@ -93,7 +99,11 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 								{!loading && !ipDialog?.error && (
 									<span className="shrink-0 rb-tabular tabular-nums text-xs text-panel-text-muted">
 										{t("usersTable.ipsDialogCount", {
-											count: ipDialog?.records.length ?? 0,
+											count: formatLocalizedNumber(
+												ipDialog?.records.length ?? 0,
+												lang,
+												{ useGrouping: false },
+											),
 										})}
 									</span>
 								)}
@@ -217,7 +227,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 															className={cn(
 																"size-7 shrink-0 rounded-[8px] max-md:size-9",
 																isRowCopied
-																	? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 min-[769px]:hover:bg-emerald-500/18 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
+																	? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success min-[769px]:hover:bg-green-600/18 min-[769px]:hover:text-green-700 dark:min-[769px]:hover:bg-panel-success/18 dark:min-[769px]:hover:text-panel-success"
 																	: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 															)}
 														>
@@ -236,7 +246,9 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 													<Signal aria-hidden="true" className="size-3.5" />
 													<span className="rb-tabular tabular-nums">
 														{t("usersTable.ipConnections_other", {
-															count: connections,
+															count: formatLocalizedNumber(connections, lang, {
+																useGrouping: false,
+															}),
 														})}
 													</span>
 												</div>
@@ -280,12 +292,10 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 														className="size-3.5 shrink-0"
 													/>
 													<span
-														dir="ltr"
+														dir={isFa ? "rtl" : "ltr"}
 														className="rb-tabular tabular-nums [unicode-bidi:isolate]"
 													>
-														{dayjs(record.last_seen_at).format(
-															"YYYY-MM-DD HH:mm",
-														)}
+														{formatLocalizedDateTime(record.last_seen_at, lang)}
 													</span>
 												</div>
 											)}

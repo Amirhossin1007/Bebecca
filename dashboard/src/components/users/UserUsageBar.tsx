@@ -1,6 +1,12 @@
 import { cn } from "lib/cn";
 import type { FC } from "react";
+import { useTranslation } from "react-i18next";
 import { formatBytes } from "utils/formatByte";
+import { LocalizedBytesText, LocalizedUsagePairText } from "./LocalizedNumber";
+import {
+	formatLocalizedPercent,
+	isPersianLanguage,
+} from "utils/userFormatting";
 import {
 	getUsageTone,
 	USAGE_TONE_BAR_CLASSES,
@@ -37,12 +43,20 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 	resetLabel,
 	unlimitedLabel,
 }) => {
+	const { i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const isUnlimited = total === 0 || total === null;
 	const percent = isUnlimited ? 0 : Math.min((used / (total || 1)) * 100, 100);
 	const tone = getUsageTone(percent, isUnlimited);
 	const fillRatio =
 		used <= 0 ? 0 : isUnlimited ? 1 : Math.min(Math.max(percent, 2), 100) / 100;
-	const percentLabel = isUnlimited ? "∞" : `${Math.round(percent)}%`;
+	const percentLabel = isUnlimited
+		? "∞"
+		: formatLocalizedPercent(Math.round(percent), lang, {
+				maximumFractionDigits: 0,
+			});
+	const numericDir = isFa ? "rtl" : "ltr";
 
 	const track = (
 		<div
@@ -85,9 +99,7 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				{track}
 				<div className="flex w-full min-w-0 flex-row items-center justify-between gap-2 whitespace-nowrap text-xs rb-tabular tabular-nums">
 					<p className="min-w-0 truncate text-start font-semibold text-panel-text-secondary">
-						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-							{formatUsagePair(used, total)}
-						</span>
+						<LocalizedUsagePairText used={used} total={total} lang={lang} />
 					</p>
 					<p
 						className={cn(
@@ -110,13 +122,13 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 				data-slot="user-usage"
 				data-tone={tone}
 				data-variant={variant}
-				dir="ltr"
+				dir={numericDir}
 				className="flex w-full min-w-0 flex-col gap-1"
 			>
 				{track}
 				<div className="flex h-4 items-center justify-between gap-3 whitespace-nowrap text-xs rb-tabular tabular-nums">
 					<p className="truncate font-semibold text-panel-text-secondary">
-						{formatBytes(used)}
+						<LocalizedBytesText bytes={used} decimals={2} lang={lang} />
 					</p>
 					<p
 						className={cn(
@@ -124,7 +136,11 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 							isUnlimited && "text-base",
 						)}
 					>
-						{isUnlimited ? infinitySymbol : formatBytes(total)}
+						{isUnlimited ? (
+							infinitySymbol
+						) : (
+							<LocalizedBytesText bytes={total} decimals={2} lang={lang} />
+						)}
 					</p>
 				</div>
 			</div>
@@ -141,7 +157,7 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 			<div className="flex w-full min-w-0 items-center gap-2">
 				{track}
 				<p
-					dir="ltr"
+					dir={numericDir}
 					style={{ flex: `0 0 ${PERCENT_SLOT_WIDTH}` }}
 					className={cn(
 						"text-end text-xs font-bold rb-tabular tabular-nums",
@@ -154,19 +170,18 @@ export const UserUsageBar: FC<UserUsageBarProps> = ({
 			<div className="flex w-full min-w-0 items-center gap-2">
 				<div className="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-3 gap-y-0.5 text-xs rb-tabular tabular-nums">
 					<p className="min-w-0 flex-[0_1_auto] truncate text-start font-semibold text-panel-text-secondary">
-						<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-							{formatUsagePair(used, total)}
-						</span>
+						<LocalizedUsagePairText used={used} total={total} lang={lang} />
 						{resetLabel ? ` · ${resetLabel}` : ""}
 					</p>
 					{lifetimeUsed !== undefined && (
 						<p className="ms-auto shrink-0 truncate text-end text-panel-text-muted">
 							{lifetimeLabel ? `${lifetimeLabel}: ` : ""}
-							<span
-								dir="ltr"
-								className="inline-block font-semibold text-panel-text-secondary [unicode-bidi:isolate]"
-							>
-								{formatBytes(lifetimeUsed)}
+							<span className="inline-block font-semibold text-panel-text-secondary">
+								<LocalizedBytesText
+									bytes={lifetimeUsed}
+									decimals={2}
+									lang={lang}
+								/>
 							</span>
 						</p>
 					)}

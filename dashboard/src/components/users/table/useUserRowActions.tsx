@@ -7,6 +7,7 @@ import {
 	Check,
 	Copy,
 	CopyPlus,
+	Eye,
 	Globe,
 	Link2,
 	Pencil,
@@ -48,6 +49,7 @@ type UseUserRowActionsOptions = {
 	canDeleteUserActions: boolean;
 	notify: NotifyFn;
 	onRequestDelete: (user: UserListItem) => void;
+	onViewDetails: (user: UserListItem) => void;
 };
 
 const formatUserLink = (link?: string | null) => {
@@ -69,6 +71,7 @@ export const useUserRowActions = ({
 	canDeleteUserActions,
 	notify,
 	onRequestDelete,
+	onViewDetails,
 }: UseUserRowActionsOptions) => {
 	const { t } = useTranslation();
 	const onEditingUser = useDashboard((state) => state.onEditingUser);
@@ -296,6 +299,14 @@ export const useUserRowActions = ({
 				},
 			);
 
+			actions.push({
+				id: "view-details",
+				section: "inspect",
+				label: t("usersTable.viewDetails"),
+				icon: <Eye className="size-4" />,
+				onClick: () => onViewDetails(user),
+			});
+
 			if (canViewTraffic) {
 				actions.push({
 					id: "usage-history",
@@ -396,6 +407,7 @@ export const useUserRowActions = ({
 			onCloneUser,
 			onEditingUser,
 			onRequestDelete,
+			onViewDetails,
 			requestDisableUser,
 			requestEnableUser,
 			setQRCode,

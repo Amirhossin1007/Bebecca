@@ -2,27 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { TagChips } from "components/labels/TagChips";
 import { OnlineStatus } from "components/OnlineStatus";
-import {
-	type DataTableRowAction,
-	type RowActionItem,
-	RowActionsMenu,
-} from "components/ui";
+import type { DataTableRowAction, RowActionItem } from "components/ui";
 import { Button } from "components/ui/button";
 import {
-	Sheet,
-	SheetContent,
-	SheetDescription,
-	SheetHeader,
-	SheetTitle,
-} from "components/ui/sheet";
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogTitle,
+} from "components/ui/dialog";
 import { Skeleton } from "components/ui/skeleton";
 import { toast } from "components/ui/sonner";
 import { UserAdminChip } from "components/users/UserAdminChip";
 import { UserExpiryCountdown } from "components/users/UserExpiryCountdown";
 import { UserUsageBar } from "components/users/UserUsageBar";
 import { resetStrategy } from "constants/UserSettings";
-import dayjs from "dayjs";
-import { useBreakpointValue } from "hooks/useBreakpointValue";
 import { cn } from "lib/cn";
 import {
 	AlertCircle,
@@ -44,7 +37,18 @@ import { useTranslation } from "react-i18next";
 import { fetch as apiFetch } from "service/http";
 import type { User, UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
-import { formatBytes } from "utils/formatByte";
+import {
+	LocalizedBytesText,
+	LocalizedIdText,
+} from "components/users/LocalizedNumber";
+import {
+	formatLocalizedDateTime,
+	formatLocalizedDaysCount,
+	formatLocalizedDuration,
+	formatLocalizedNumber,
+	formatLocalizedSpeedLimit,
+	isPersianLanguage,
+} from "utils/userFormatting";
 import { toMenuItems } from "./UserRowActionButtons";
 import {
 	MobileUserOnlineDot,
@@ -52,7 +56,7 @@ import {
 	UserStatusLabel,
 } from "./UserTableCells";
 
-type UserInspectorSheetProps = {
+type UserDetailsModalProps = {
 	open: boolean;
 	user: UserListItem | null;
 	users: UserListItem[];
@@ -64,9 +68,7 @@ type UserInspectorSheetProps = {
 	onSelectUser: (user: UserListItem) => void;
 };
 
-const HEADER_ACTION_IDS = new Set(["edit", "copy-subscription", "qr"]);
 const FOOTER_INSPECT_IDS = new Set(["usage-history", "get-ips"]);
-const FOOTER_EXTRA_ACCESS_IDS = new Set(["copy-configs"]);
 const FOOTER_LIFECYCLE_IDS = new Set(["disable", "enable", "reset", "revoke"]);
 const COPY_FEEDBACK_IDS = new Set(["copy-subscription", "copy-configs"]);
 
@@ -79,45 +81,26 @@ const isNavigationBlockedTarget = (target: EventTarget | null) => {
 	);
 };
 
-const hasNestedDialogOpen = () =>
-	Boolean(
-		document.querySelector(
-			'[data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"]',
-		),
+const hasNestedModalOpen = () => {
+	const dialogs = document.querySelectorAll(
+		'[data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"]',
 	);
-
-const formatDetailTimestamp = (
-	raw: string | null | undefined,
-	isFa: boolean,
-) => {
-	if (!raw) return null;
-	const parsed = dayjs(raw);
-	if (!parsed.isValid()) return null;
-	return new Intl.DateTimeFormat(isFa ? "fa-IR-u-ca-persian" : "en-US", {
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-		hour12: false,
-		numberingSystem: "latn",
-	})
-		.format(parsed.toDate())
-		.replace(",", "");
+	return dialogs.length > 1;
 };
 
-type InspectorFieldRowProps = {
+type DetailFieldProps = {
 	label: ReactNode;
 	value: ReactNode;
 	wide?: boolean;
 };
 
-const InspectorFieldRow: FC<InspectorFieldRowProps> = ({
-	label,
-	value,
-	wide = false,
-}) => (
-	<div className={cn("flex min-w-0 flex-col gap-0.5", wide && "col-span-2")}>
+const DetailField: FC<DetailFieldProps> = ({ label, value, wide = false }) => (
+	<div
+		className={cn(
+			"flex min-w-0 flex-col gap-0.5 rounded-[12px] border border-panel-border/55 bg-panel-elevated/25 px-3 py-2",
+			wide && "sm:col-span-2",
+		)}
+	>
 		<dt className="truncate text-start text-[11px] font-medium leading-tight text-panel-text-muted">
 			{label}
 		</dt>
@@ -127,12 +110,12 @@ const InspectorFieldRow: FC<InspectorFieldRowProps> = ({
 	</div>
 );
 
-type InspectorSectionProps = {
+type DetailSectionProps = {
 	title: string;
 	children: ReactNode;
 };
 
-const InspectorSection: FC<InspectorSectionProps> = ({ title, children }) => (
+const DetailSection: FC<DetailSectionProps> = ({ title, children }) => (
 	<section className="flex flex-col gap-2.5 border-t border-panel-border/60 pt-4 first:border-t-0 first:pt-0">
 		<h3 className="text-start text-xs font-semibold text-panel-text-secondary">
 			{title}
@@ -141,7 +124,7 @@ const InspectorSection: FC<InspectorSectionProps> = ({ title, children }) => (
 	</section>
 );
 
-export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
+export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 	open,
 	user,
 	users,
@@ -153,8 +136,9 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 	onSelectUser,
 }) => {
 	const { t, i18n } = useTranslation();
-	const isFa = i18n.language.toLowerCase().startsWith("fa");
-	const isDesktop = useBreakpointValue({ base: false, md: true }) ?? false;
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
+	const numDir = isFa ? "rtl" : "ltr";
 	const [copiedId, setCopiedId] = useState<string | null>(null);
 
 	const detailQuery = useQuery<User>({
@@ -177,22 +161,12 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 	const hasPrevious = currentIndex > 0;
 	const hasNext = currentIndex >= 0 && currentIndex < users.length - 1;
 
-	const goPrevious = () => {
-		if (!hasPrevious) return;
-		onSelectUser(users[currentIndex - 1]);
-	};
-
-	const goNext = () => {
-		if (!hasNext) return;
-		onSelectUser(users[currentIndex + 1]);
-	};
-
 	useEffect(() => {
 		if (!open || !user || users.length < 2) return undefined;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.defaultPrevented) return;
 			if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-			if (isNavigationBlockedTarget(event.target) || hasNestedDialogOpen()) {
+			if (isNavigationBlockedTarget(event.target) || hasNestedModalOpen()) {
 				return;
 			}
 			const index = users.findIndex((item) => item.username === user.username);
@@ -212,10 +186,9 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 	const {
 		editAction,
 		copySubAction,
+		copyConfigsAction,
 		qrAction,
-		overflowActions,
 		footerInspectActions,
-		footerExtraAccessActions,
 		footerLifecycleActions,
 		deleteAction,
 	} = useMemo(() => {
@@ -223,27 +196,22 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 			return {
 				editAction: undefined,
 				copySubAction: undefined,
+				copyConfigsAction: undefined,
 				qrAction: undefined,
-				overflowActions: [] as RowActionItem[],
 				footerInspectActions: [] as RowActionItem[],
-				footerExtraAccessActions: [] as RowActionItem[],
 				footerLifecycleActions: [] as RowActionItem[],
 				deleteAction: undefined,
 			};
 		}
 		const items = toMenuItems(getRowActions(user), user);
 		const byId = new Map(items.map((item) => [item.id, item]));
-		const overflow = items.filter((item) => !HEADER_ACTION_IDS.has(item.id));
 		return {
 			editAction: byId.get("edit"),
 			copySubAction: byId.get("copy-subscription"),
+			copyConfigsAction: byId.get("copy-configs"),
 			qrAction: byId.get("qr"),
-			overflowActions: overflow,
 			footerInspectActions: items.filter((item) =>
 				FOOTER_INSPECT_IDS.has(item.id),
-			),
-			footerExtraAccessActions: items.filter((item) =>
-				FOOTER_EXTRA_ACCESS_IDS.has(item.id),
 			),
 			footerLifecycleActions: items.filter((item) =>
 				FOOTER_LIFECYCLE_IDS.has(item.id),
@@ -314,15 +282,23 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 		? t(`userDialog.resetStrategy${strategyMatched.title}`)
 		: t("userDialog.resetStrategyNo");
 
-	const subUpdatedLabel = formatDetailTimestamp(detail?.sub_updated_at, isFa);
-	const createdLabel = formatDetailTimestamp(
+	const subUpdatedLabel = formatLocalizedDateTime(detail?.sub_updated_at, lang);
+	const createdLabel = formatLocalizedDateTime(
 		detail?.created_at ?? user?.created_at,
-		isFa,
+		lang,
 	);
-	const onHoldTimeoutLabel = formatDetailTimestamp(
+	const onHoldTimeoutLabel = formatLocalizedDateTime(
 		detail?.on_hold_timeout,
-		isFa,
+		lang,
 	);
+	const expireDateLabel =
+		user?.expire && user.expire > 0 && user.status !== "on_hold"
+			? formatLocalizedDateTime(user.expire, lang, { isUnixSeconds: true })
+			: null;
+	const onHoldDurationLabel =
+		detail?.on_hold_expire_duration && detail.on_hold_expire_duration > 0
+			? formatLocalizedDuration(detail.on_hold_expire_duration, lang, 2)
+			: null;
 	const hasSpeedLimit = Boolean(
 		detail?.speed_limit_kbps && detail.speed_limit_kbps > 0,
 	);
@@ -330,6 +306,11 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 	const hasOnlineCount = Boolean(
 		detail?.online_count && detail.online_count > 0,
 	);
+	const hasLiveSpeed = Boolean(
+		user && ((user.upload_speed ?? 0) > 0 || (user.download_speed ?? 0) > 0),
+	);
+	const nextPlans = detail?.next_plans ?? [];
+	const firstNextPlan = nextPlans[0];
 	const hasContactSection = Boolean(
 		detail?.telegram_id?.trim() ||
 			detail?.contact_number?.trim() ||
@@ -337,32 +318,26 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 	);
 
 	return (
-		<Sheet
+		<Dialog
 			open={open && Boolean(user)}
 			onOpenChange={(next) => {
 				if (!next) onClose();
 			}}
 		>
-			<SheetContent
-				side={isDesktop ? (isRTL ? "left" : "right") : "bottom"}
+			<DialogContent
 				dir={isRTL ? "rtl" : "ltr"}
 				showCloseButton={false}
 				onOpenAutoFocus={(event) => event.preventDefault()}
-				className={cn(
-					"flex flex-col gap-0 overflow-hidden border-panel-border bg-panel-surface p-0 text-panel-text",
-					isDesktop
-						? "h-full w-full rounded-s-[20px] sm:w-[440px] sm:max-w-[460px]"
-						: "max-h-[88dvh] w-full rounded-t-[20px] pb-[env(safe-area-inset-bottom,0px)]",
-				)}
+				className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[680px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text sm:max-w-[680px]"
 			>
 				{user ? (
 					<>
-						<SheetHeader className="shrink-0 gap-2.5 border-b border-panel-border/70 px-4 py-3.5 text-start sm:px-5">
+						<header className="flex shrink-0 flex-col gap-3 border-b border-panel-border/70 px-4 py-3.5 sm:px-5 sm:py-4">
 							<div className="flex items-start justify-between gap-2">
-								<div className="flex min-w-0 flex-1 flex-col gap-1">
+								<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 									<div className="flex min-w-0 items-center gap-2">
 										<MobileUserOnlineDot user={user} />
-										<SheetTitle className="min-w-0 flex-1 text-start text-[15px] font-bold text-panel-text">
+										<DialogTitle className="min-w-0 flex-1 text-start text-base font-bold leading-snug text-panel-text">
 											<span
 												dir="ltr"
 												title={user.username}
@@ -370,21 +345,20 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 											>
 												{user.username}
 											</span>
-										</SheetTitle>
+										</DialogTitle>
 									</div>
 									<div className="flex flex-wrap items-center gap-2">
-										<UserStatusLabel status={user.status} className="text-xs" />
-										<span
-											dir="ltr"
-											className="text-xs font-medium text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
-										>
-											#{user.id}
-										</span>
+										<UserStatusLabel status={user.status} pill />
+										<LocalizedIdText
+											id={user.id}
+											lang={lang}
+											className="text-xs font-medium text-panel-text-muted"
+										/>
 									</div>
 								</div>
-								<SheetDescription className="sr-only">
+								<DialogDescription className="sr-only">
 									{t("usersTable.inspectorTitle")}
-								</SheetDescription>
+								</DialogDescription>
 
 								<div className="flex shrink-0 items-center gap-1">
 									{users.length > 1 ? (
@@ -394,7 +368,9 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 												variant="ghost"
 												size="icon-sm"
 												disabled={!hasPrevious}
-												onClick={goPrevious}
+												onClick={() =>
+													hasPrevious && onSelectUser(users[currentIndex - 1])
+												}
 												aria-label={t("usersTable.inspectorPrevious")}
 												title={t("usersTable.inspectorPrevious")}
 												className="rounded-[10px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
@@ -406,7 +382,9 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 												variant="ghost"
 												size="icon-sm"
 												disabled={!hasNext}
-												onClick={goNext}
+												onClick={() =>
+													hasNext && onSelectUser(users[currentIndex + 1])
+												}
 												aria-label={t("usersTable.inspectorNext")}
 												title={t("usersTable.inspectorNext")}
 												className="rounded-[10px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
@@ -467,30 +445,46 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 										</span>
 									</Button>
 								) : null}
+								{copyConfigsAction ? (
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={copyConfigsAction.disabled}
+										onClick={() => triggerRowAction(copyConfigsAction)}
+										className={cn(
+											"h-8 gap-1.5 rounded-[10px] px-2.5 text-xs font-medium shadow-none max-md:min-h-11",
+											copiedId === copyConfigsAction.id
+												? "border-green-600/40 bg-green-600/12 text-green-700 dark:border-panel-success/40 dark:bg-panel-success/12 dark:text-panel-success"
+												: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+										)}
+									>
+										{copiedId === copyConfigsAction.id ? (
+											<Check aria-hidden="true" className="size-3.5" />
+										) : (
+											<Copy aria-hidden="true" className="size-3.5" />
+										)}
+										<span>
+											{copiedId === copyConfigsAction.id
+												? t("copied")
+												: copyConfigsAction.label}
+										</span>
+									</Button>
+								) : null}
 								{qrAction ? (
 									<Button
 										type="button"
 										variant="outline"
 										size="sm"
 										onClick={() => triggerRowAction(qrAction)}
-										aria-label={String(qrAction.label)}
-										title={String(qrAction.label)}
 										className="h-8 gap-1.5 rounded-[10px] border-panel-border/80 bg-panel-surface px-2.5 text-xs font-medium text-panel-text-secondary shadow-none min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 									>
 										<QrCode aria-hidden="true" className="size-3.5" />
 										<span>{qrAction.label}</span>
 									</Button>
 								) : null}
-								{overflowActions.length > 0 ? (
-									<RowActionsMenu
-										nativeTooltip
-										actions={overflowActions}
-										hasActions
-										label={t("actions")}
-									/>
-								) : null}
 							</div>
-						</SheetHeader>
+						</header>
 
 						<div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
 							{detailError ? (
@@ -518,7 +512,7 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 								</div>
 							) : null}
 
-							<InspectorSection title={t("usersTable.sectionUsageLimits")}>
+							<DetailSection title={t("usersTable.sectionUsageLimits")}>
 								{canViewTraffic ? (
 									<UserUsageBar
 										variant="compact"
@@ -527,153 +521,183 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 										unlimitedLabel={t("unlimited")}
 									/>
 								) : null}
-								<dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
+								<dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
 									{canViewTraffic ? (
 										<>
-											<InspectorFieldRow
+											<DetailField
 												label={t("usersTable.usedVolume")}
 												value={
-													<span
-														dir="ltr"
-														className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
-													>
-														{formatBytes(user.used_traffic)}
-													</span>
+													<LocalizedBytesText
+														bytes={user.used_traffic}
+														decimals={2}
+														lang={lang}
+													/>
 												}
 											/>
-											<InspectorFieldRow
+											<DetailField
 												label={t("usersTable.remainingTraffic")}
 												value={
-													<span
-														dir="ltr"
-														className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
-													>
-														{!user.data_limit ? (
-															<>
-																<span aria-hidden="true">∞</span>
-																<span className="sr-only">
-																	{t("unlimited")}
-																</span>
-															</>
-														) : (
-															formatBytes(
-																Math.max(
-																	user.data_limit - user.used_traffic,
-																	0,
-																),
-															)
-														)}
-													</span>
+													!user.data_limit ? (
+														t("unlimited")
+													) : (
+														<LocalizedBytesText
+															bytes={Math.max(
+																user.data_limit - user.used_traffic,
+																0,
+															)}
+															decimals={2}
+															lang={lang}
+														/>
+													)
 												}
 											/>
-											<InspectorFieldRow
+											<DetailField
 												label={t("usersTable.totalVolume")}
 												value={
-													<span
-														dir="ltr"
-														className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
-													>
-														{!user.data_limit ? (
-															<>
-																<span aria-hidden="true">∞</span>
-																<span className="sr-only">
-																	{t("unlimited")}
-																</span>
-															</>
-														) : (
-															formatBytes(user.data_limit)
-														)}
-													</span>
+													!user.data_limit ? (
+														t("unlimited")
+													) : (
+														<LocalizedBytesText
+															bytes={user.data_limit}
+															decimals={2}
+															lang={lang}
+														/>
+													)
 												}
 											/>
-											<InspectorFieldRow
+											<DetailField
 												label={t("usersTable.lifetimeUsage")}
 												value={
-													<span
-														dir="ltr"
-														className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
-													>
-														{formatBytes(user.lifetime_used_traffic)}
-													</span>
+													<LocalizedBytesText
+														bytes={user.lifetime_used_traffic}
+														decimals={2}
+														lang={lang}
+													/>
 												}
 											/>
-											<InspectorFieldRow
+											<DetailField
 												label={t("userDialog.periodicUsageReset")}
 												value={
 													<span className="truncate">{strategyLabel}</span>
 												}
 											/>
-											{(user.upload_speed ?? 0) > 0 ||
-											(user.download_speed ?? 0) > 0 ? (
-												<InspectorFieldRow
+											{hasLiveSpeed ? (
+												<DetailField
 													label={t("usersTable.speed")}
-													value={<UserSpeed user={user} />}
+													value={<UserSpeed user={user} inline />}
 												/>
 											) : null}
 										</>
 									) : null}
 									{isDetailLoading ? (
-										<InspectorFieldRow
-											label={t("usersTable.ipLimit")}
-											value={<Skeleton className="h-4 w-16 rounded-md" />}
-										/>
-									) : hasIpLimit ? (
-										<InspectorFieldRow
-											label={t("usersTable.ipLimit")}
-											value={
-												<span
-													dir="ltr"
-													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
-												>
-													{detail?.ip_limit}
-												</span>
-											}
-										/>
-									) : null}
-									{isDetailLoading ? (
-										<InspectorFieldRow
-											label={t("usersTable.speedLimit")}
-											value={<Skeleton className="h-4 w-20 rounded-md" />}
-										/>
-									) : hasSpeedLimit ? (
-										<InspectorFieldRow
-											label={t("usersTable.speedLimit")}
-											value={
-												<span
-													dir="ltr"
-													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
-												>
-													{(detail?.speed_limit_kbps ?? 0) < 1000
-														? `${detail?.speed_limit_kbps} kbps`
-														: `${Number(((detail?.speed_limit_kbps ?? 0) / 1000).toFixed(2))} Mbps`}
-												</span>
-											}
-										/>
-									) : null}
+										<>
+											<DetailField
+												label={t("usersTable.ipLimit")}
+												value={<Skeleton className="h-4 w-16 rounded-md" />}
+											/>
+											<DetailField
+												label={t("usersTable.speedLimit")}
+												value={<Skeleton className="h-4 w-20 rounded-md" />}
+											/>
+										</>
+									) : (
+										<>
+											{hasIpLimit ? (
+												<DetailField
+													label={t("usersTable.ipLimit")}
+													value={
+														<span
+															dir={numDir}
+															className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+														>
+															{formatLocalizedNumber(
+																detail?.ip_limit ?? 0,
+																lang,
+																{ useGrouping: false },
+															)}
+														</span>
+													}
+												/>
+											) : null}
+											{hasSpeedLimit ? (
+												<DetailField
+													label={t("usersTable.speedLimit")}
+													value={
+														<span
+															dir="ltr"
+															className={cn(
+																"inline-block [unicode-bidi:isolate]",
+																isFa
+																	? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+																	: "rb-tabular tabular-nums",
+															)}
+														>
+															{formatLocalizedSpeedLimit(
+																detail?.speed_limit_kbps ?? 0,
+																lang,
+															)}
+														</span>
+													}
+												/>
+											) : null}
+										</>
+									)}
 								</dl>
-							</InspectorSection>
+							</DetailSection>
 
-							<InspectorSection title={t("usersTable.sectionConnectionSub")}>
-								<dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
+							<DetailSection title={t("usersTable.sectionConnectionSub")}>
+								<dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
+									<DetailField
+										label={t("usersTable.online")}
+										value={
+											<span
+												className={cn(
+													"inline-flex items-center gap-1.5 text-[13px] font-semibold",
+													user.is_online
+														? "text-green-700 dark:text-panel-success"
+														: "text-panel-text-secondary",
+												)}
+											>
+												<span
+													aria-hidden="true"
+													className={cn(
+														"size-1.5 rounded-full",
+														user.is_online
+															? "bg-green-600 dark:bg-panel-success"
+															: "bg-panel-text-muted",
+													)}
+												/>
+												{t(
+													user.is_online
+														? "usersTable.online"
+														: "usersTable.offline",
+												)}
+											</span>
+										}
+									/>
 									{isDetailLoading ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("usersTable.onlineDevices")}
 											value={<Skeleton className="h-4 w-12 rounded-md" />}
 										/>
 									) : hasOnlineCount ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("usersTable.onlineDevices")}
 											value={
 												<span
-													dir="ltr"
+													dir={numDir}
 													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
 												>
-													{detail?.online_count}
+													{formatLocalizedNumber(
+														detail?.online_count ?? 0,
+														lang,
+														{ useGrouping: false },
+													)}
 												</span>
 											}
 										/>
 									) : null}
-									<InspectorFieldRow
+									<DetailField
 										label={t("bulkActions.delete.lastOnline")}
 										value={
 											<OnlineStatus
@@ -684,17 +708,62 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 											/>
 										}
 									/>
+									<DetailField
+										label={t("usersTable.expire")}
+										value={
+											<div className="flex flex-col gap-0.5">
+												<UserExpiryCountdown
+													expire={user.expire}
+													status={user.status}
+												/>
+												{expireDateLabel ? (
+													<span
+														dir={numDir}
+														className="text-[11px] font-normal text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+													>
+														{expireDateLabel}
+													</span>
+												) : null}
+											</div>
+										}
+									/>
+									{onHoldDurationLabel && user.status === "on_hold" ? (
+										<DetailField
+											label={t("usersTable.onHoldDuration")}
+											value={
+												<span
+													dir={numDir}
+													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+												>
+													{onHoldDurationLabel}
+												</span>
+											}
+										/>
+									) : null}
+									{onHoldTimeoutLabel ? (
+										<DetailField
+											label={t("usersTable.onHoldTimeout")}
+											value={
+												<span
+													dir={numDir}
+													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
+												>
+													{onHoldTimeoutLabel}
+												</span>
+											}
+										/>
+									) : null}
 									{isDetailLoading ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("usersTable.subUpdatedAt")}
 											value={<Skeleton className="h-4 w-28 rounded-md" />}
 										/>
 									) : subUpdatedLabel ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("usersTable.subUpdatedAt")}
 											value={
 												<span
-													dir="ltr"
+													dir={numDir}
 													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
 												>
 													{subUpdatedLabel}
@@ -702,14 +771,27 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 											}
 										/>
 									) : null}
+									{createdLabel ? (
+										<DetailField
+											label={t("usersTable.createdAt")}
+											value={
+												<span
+													dir={numDir}
+													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
+												>
+													{createdLabel}
+												</span>
+											}
+										/>
+									) : null}
 									{isDetailLoading ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("usersTable.subClient")}
-											value={<Skeleton className="h-4 w-32 rounded-md" />}
+											value={<Skeleton className="h-4 w-36 rounded-md" />}
 											wide
 										/>
 									) : detail?.sub_last_user_agent?.trim() ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("usersTable.subClient")}
 											wide
 											value={
@@ -723,47 +805,12 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 											}
 										/>
 									) : null}
-									{createdLabel ? (
-										<InspectorFieldRow
-											label={t("usersTable.createdAt")}
-											value={
-												<span
-													dir="ltr"
-													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
-												>
-													{createdLabel}
-												</span>
-											}
-										/>
-									) : null}
-									<InspectorFieldRow
-										label={t("usersTable.expire")}
-										value={
-											<UserExpiryCountdown
-												expire={user.expire}
-												status={user.status}
-											/>
-										}
-									/>
-									{onHoldTimeoutLabel ? (
-										<InspectorFieldRow
-											label={t("usersTable.onHoldTimeout")}
-											value={
-												<span
-													dir="ltr"
-													className="inline-block truncate rb-tabular tabular-nums [unicode-bidi:isolate]"
-												>
-													{onHoldTimeoutLabel}
-												</span>
-											}
-										/>
-									) : null}
 								</dl>
-							</InspectorSection>
+							</DetailSection>
 
-							<InspectorSection title={t("usersTable.sectionOrganization")}>
-								<dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
-									<InspectorFieldRow
+							<DetailSection title={t("usersTable.sectionOrganizationPlan")}>
+								<dl className="m-0 grid grid-cols-1 gap-2 sm:grid-cols-2">
+									<DetailField
 										label={t("usersTable.service")}
 										value={
 											user.service_name ? (
@@ -777,54 +824,103 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 											)
 										}
 									/>
-									{hasPrivilegedRole ? (
-										<InspectorFieldRow
+									{hasPrivilegedRole && user.admin_username ? (
+										<DetailField
 											label={t("usersTable.admin")}
 											value={
-												user.admin_username ? (
-													<UserAdminChip adminUsername={user.admin_username} />
-												) : (
-													<span className="text-panel-text-muted">–</span>
-												)
+												<UserAdminChip adminUsername={user.admin_username} />
 											}
 										/>
 									) : null}
-									<InspectorFieldRow
-										label={t("groups.group")}
-										value={
-											user.group ? (
+									{user.group ? (
+										<DetailField
+											label={t("groups.group")}
+											value={
 												<span
 													dir="auto"
 													className="inline-block max-w-full truncate [unicode-bidi:isolate]"
 												>
 													<AppleEmojiText>{user.group.name}</AppleEmojiText>
 												</span>
-											) : (
-												<span className="text-panel-text-muted">–</span>
-											)
-										}
+											}
+										/>
+									) : null}
+									<DetailField
+										label={t("usersTable.userId")}
+										value={<LocalizedIdText id={user.id} lang={lang} />}
 									/>
 									{detail?.auto_delete_in_days &&
 									detail.auto_delete_in_days > 0 ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("usersTable.autoDeleteDays")}
-											value={t("usersTable.autoDeleteValue", {
-												count: detail.auto_delete_in_days,
-											})}
+											value={
+												<span
+													dir={numDir}
+													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+												>
+													{formatLocalizedDaysCount(
+														detail.auto_delete_in_days,
+														lang,
+													)}
+												</span>
+											}
+										/>
+									) : null}
+									{nextPlans.length > 0 && firstNextPlan ? (
+										<DetailField
+											label={t("usersTable.nextPlan")}
+											value={
+												<span className="inline-flex flex-wrap items-center gap-1.5">
+													<span className="inline-flex items-center gap-1">
+														{firstNextPlan.data_limit ? (
+															<LocalizedBytesText
+																bytes={firstNextPlan.data_limit}
+																decimals={2}
+																lang={lang}
+															/>
+														) : (
+															t("unlimited")
+														)}
+														{firstNextPlan.expire ? (
+															<>
+																<span>·</span>
+																<span className="rb-tabular tabular-nums">
+																	{formatLocalizedDuration(
+																		firstNextPlan.expire,
+																		lang,
+																		2,
+																	)}
+																</span>
+															</>
+														) : null}
+													</span>
+													{nextPlans.length > 1 ? (
+														<span className="rounded-md bg-panel-elevated px-1.5 py-0.5 text-[11px] font-medium text-panel-text-secondary rb-tabular tabular-nums">
+															{t("usersTable.nextPlanCount", {
+																count: formatLocalizedNumber(
+																	nextPlans.length,
+																	lang,
+																	{ useGrouping: false },
+																),
+															})}
+														</span>
+													) : null}
+												</span>
+											}
 										/>
 									) : null}
 									{user.tags && user.tags.length > 0 ? (
-										<InspectorFieldRow
+										<DetailField
 											label={t("tags.title")}
 											wide
 											value={<TagChips tags={user.tags} limit={12} />}
 										/>
 									) : null}
 								</dl>
-							</InspectorSection>
+							</DetailSection>
 
 							{hasContactSection ? (
-								<InspectorSection title={t("usersTable.sectionContactNote")}>
+								<DetailSection title={t("usersTable.sectionContactNote")}>
 									<div className="flex flex-col gap-2.5">
 										{detail?.telegram_id?.trim() ||
 										detail?.contact_number?.trim() ? (
@@ -911,36 +1007,34 @@ export const UserInspectorSheet: FC<UserInspectorSheetProps> = ({
 											</div>
 										) : null}
 									</div>
-								</InspectorSection>
+								</DetailSection>
 							) : null}
 						</div>
 
 						{footerInspectActions.length > 0 ||
-						footerExtraAccessActions.length > 0 ||
 						footerLifecycleActions.length > 0 ||
 						deleteAction ? (
-							<div
+							<footer
 								role="toolbar"
 								aria-label={t("actions")}
-								className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-panel-border/70 bg-panel-surface px-4 py-3 sm:px-5"
+								className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 bg-panel-surface px-4 py-3 sm:px-5"
 							>
-								{footerInspectActions.map((action) =>
-									renderFooterButton(action),
-								)}
-								{footerExtraAccessActions.map((action) =>
-									renderFooterButton(action),
-								)}
-								{footerLifecycleActions.map((action) =>
-									renderFooterButton(action),
-								)}
+								<div className="flex flex-wrap items-center gap-1.5">
+									{footerInspectActions.map((action) =>
+										renderFooterButton(action),
+									)}
+									{footerLifecycleActions.map((action) =>
+										renderFooterButton(action),
+									)}
+								</div>
 								{deleteAction
 									? renderFooterButton(deleteAction, { danger: true })
 									: null}
-							</div>
+							</footer>
 						) : null}
 					</>
 				) : null}
-			</SheetContent>
-		</Sheet>
+			</DialogContent>
+		</Dialog>
 	);
 };

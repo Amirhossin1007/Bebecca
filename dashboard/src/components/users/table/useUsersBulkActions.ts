@@ -8,6 +8,7 @@ import {
 	canDeleteUserByTrafficCap,
 	isUserManagementLocked,
 } from "utils/adminTraffic";
+import { formatLocalizedNumber } from "utils/userFormatting";
 
 type NotifyFn = (
 	title: string,
@@ -28,7 +29,8 @@ export const useUsersBulkActions = ({
 	notify,
 	onClearSelection,
 }: UseUsersBulkActionsOptions) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	const deleteUser = useDashboard((state) => state.deleteUser);
 	const resetDataUsage = useDashboard((state) => state.resetDataUsage);
 	const revokeSubscription = useDashboard((state) => state.revokeSubscription);
@@ -65,7 +67,9 @@ export const useUsersBulkActions = ({
 			await Promise.all(users.map((user) => handler(user)));
 			notify(successLabel, "success", {
 				description: t("usersTable.bulkActionCount", {
-					count: users.length,
+					count: formatLocalizedNumber(users.length, lang, {
+						useGrouping: false,
+					}),
 				}),
 			});
 			onClearSelection();

@@ -50,6 +50,7 @@ type RowActionsMenuProps = {
 	hasActions?: boolean;
 	label?: string;
 	nativeTooltip?: boolean;
+	sectionPriority?: Record<string, number>;
 };
 
 const SECTION_PRIORITY: Record<string, number> = {
@@ -75,24 +76,32 @@ const resolveActionSection = (action: RowActionItem) => {
 	return "default";
 };
 
-const getActionPriority = (action: RowActionItem) => {
-	if (action.section && SECTION_PRIORITY[action.section] !== undefined) {
-		return SECTION_PRIORITY[action.section];
+const getActionPriority = (
+	action: RowActionItem,
+	priorityMap: Record<string, number> = SECTION_PRIORITY,
+) => {
+	if (action.section && priorityMap[action.section] !== undefined) {
+		return priorityMap[action.section];
 	}
 	const section = resolveActionSection(action);
-	if (section === "manage") return 10;
-	if (section === "danger") return 90;
+	if (priorityMap[section] !== undefined) {
+		return priorityMap[section];
+	}
+	if (section === "manage") return priorityMap.manage ?? 10;
+	if (section === "danger") return priorityMap.danger ?? 90;
 	return 50;
 };
 
 export const orderRowActions = <TAction extends RowActionItem>(
 	actions: TAction[],
+	priorityMap: Record<string, number> = SECTION_PRIORITY,
 ) =>
 	actions
 		.map((action, index) => ({ action, index }))
 		.sort((first, second) => {
 			const priorityDelta =
-				getActionPriority(first.action) - getActionPriority(second.action);
+				getActionPriority(first.action, priorityMap) -
+				getActionPriority(second.action, priorityMap);
 			return priorityDelta !== 0 ? priorityDelta : first.index - second.index;
 		})
 		.map(({ action }) => action);
@@ -119,6 +128,7 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	hasActions,
 	label = "Actions",
 	nativeTooltip = false,
+	sectionPriority,
 }) => {
 	const { i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
@@ -128,7 +138,9 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	if (isLazy ? hasActions === false : actions.length === 0) return null;
 	const resolvedActions = isLazy ? (open ? actions() : []) : actions;
 	if (!isLazy && resolvedActions.length === 0) return null;
-	const orderedActions = open ? orderRowActions(resolvedActions) : [];
+	const orderedActions = open
+		? orderRowActions(resolvedActions, sectionPriority ?? SECTION_PRIORITY)
+		: [];
 	const actionGroups = open ? groupRowActions(orderedActions) : [];
 
 	const triggerButton = (

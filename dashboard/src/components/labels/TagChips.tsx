@@ -2,6 +2,8 @@ import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { Badge } from "components/ui/badge";
 import { cn } from "lib/cn";
 import type { FC } from "react";
+import { useTranslation } from "react-i18next";
+import { formatLocalizedNumber } from "utils/userFormatting";
 
 type TagChipsProps = {
 	tags?: string[];
@@ -10,6 +12,8 @@ type TagChipsProps = {
 };
 
 export const TagChips: FC<TagChipsProps> = ({ tags, limit = 3, className }) => {
+	const { i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	if (!tags?.length) {
 		return <span className="text-[13px] text-panel-text-muted">–</span>;
 	}
@@ -29,10 +33,10 @@ export const TagChips: FC<TagChipsProps> = ({ tags, limit = 3, className }) => {
 			{hidden > 0 && (
 				<Badge
 					variant="outline"
-					className="font-normal"
+					className="font-normal rb-tabular tabular-nums"
 					title={tags.slice(limit).join(", ")}
 				>
-					+{hidden}
+					+{formatLocalizedNumber(hidden, lang, { useGrouping: false })}
 				</Badge>
 			)}
 		</div>

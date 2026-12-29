@@ -14,6 +14,7 @@ import type {
 	ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { formatLocalizedNumber } from "utils/userFormatting";
 
 export type BulkActionCapsuleItem = {
 	id: string;
@@ -83,7 +84,11 @@ export const BulkActionBar: FC<BulkActionBarProps> = ({
 						<span className="px-1.5 text-xs font-semibold text-panel-text rb-tabular tabular-nums sm:text-[13px]">
 							{selectedLabel ??
 								t("usersTable.selectedCount", {
-									count: selectedCount,
+									count: formatLocalizedNumber(
+										selectedCount,
+										i18n.resolvedLanguage || i18n.language || "en",
+										{ useGrouping: false },
+									),
 								})}
 						</span>
 						{lockNote ? (

@@ -6,12 +6,10 @@ import {
 import { BulkActionBar } from "components/ui";
 import type { BulkActionCapsuleItem } from "components/ui/BulkActionBar";
 import { Button } from "components/ui/button";
-import { DataTableColumnMenu } from "components/ui/DataTableColumnMenu";
 import { toast } from "components/ui/sonner";
 import { UsersOverviewBand } from "components/users/UsersOverviewBand";
 import { useDashboard } from "contexts/DashboardContext";
 import useGetUser from "hooks/useGetUser";
-import { usePersistedColumnVisibility } from "hooks/usePersistedColumnVisibility";
 import { cn } from "lib/cn";
 import {
 	AlertCircle,
@@ -37,17 +35,15 @@ import {
 import { Trans, useTranslation } from "react-i18next";
 import { AdminRole, AdminStatus, UserPermissionToggle } from "types/Admin";
 import type { UserListItem } from "types/User";
-import {
-	canDeleteUserByTrafficCap,
-	canViewUserTraffic,
-	isUserManagementLocked,
-} from "utils/adminTraffic";
+import { canViewUserTraffic, isUserManagementLocked } from "utils/adminTraffic";
+import { formatLocalizedNumber } from "utils/userFormatting";
 import {
 	nextUsersFiltersForOverview,
 	type UsersOverviewTarget,
 	usersOverviewSelection,
 } from "utils/usersOverview";
-import { UserInspectorSheet } from "./users/table/UserInspectorSheet";
+import { CustomizeUserView } from "./users/table/CustomizeUserView";
+import { UserDetailsModal } from "./users/table/UserDetailsModal";
 import { UserIPsModal } from "./users/table/UserIPsModal";
 import {
 	toMenuItems,
@@ -58,6 +54,13 @@ import { UsersEmptyState } from "./users/table/UsersEmptyState";
 import { useUserColumns } from "./users/table/useUserColumns";
 import { useUserRowActions } from "./users/table/useUserRowActions";
 import { useUsersBulkActions } from "./users/table/useUsersBulkActions";
+import {
+	getAllowedUserViewFields,
+	readUserView,
+	resolveActiveDesktopOptionalFields,
+	type UserViewPreferences,
+	writeUserView,
+} from "./users/table/userViewPreferences";
 
 type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 	toolbar?: ReactNode;
@@ -67,16 +70,6 @@ type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 
 const EMPTY_STRING_ARRAY: string[] = [];
 const EMPTY_SORTING: SortingState = [];
-
-const DEFAULT_USER_COLUMN_VISIBILITY: Record<string, boolean> = {
-	online: false,
-	id: false,
-	group: false,
-	tags: false,
-	remaining_traffic: false,
-	speed: false,
-	lifetime_used_traffic: false,
-};
 
 const UserUsageModal = lazy(async () => ({
 	default: (await import("./users/table/UserUsageModal")).UserUsageModal,
@@ -195,6 +188,16 @@ export const UsersTable: FC<UsersTableProps> = ({
 	const [inspectedUsername, setInspectedUsername] = useState<string | null>(
 		null,
 	);
+	const [viewportWidth, setViewportWidth] = useState<number>(() =>
+		typeof window !== "undefined" ? window.innerWidth : 1440,
+	);
+	useEffect(() => {
+		if (typeof window === "undefined") return undefined;
+		const onResize = () => setViewportWidth(window.innerWidth);
+		onResize();
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, []);
 	const [selectedUsernames, setSelectedUsernames] =
 		useState<string[]>(EMPTY_STRING_ARRAY);
 	const [userPendingDelete, setUserPendingDelete] =
@@ -268,6 +271,10 @@ export const UsersTable: FC<UsersTableProps> = ({
 		return summary;
 	}, [usersResponse.status_breakdown, usersResponse.users]);
 
+	const handleInspectUser = useCallback((user: UserListItem) => {
+		setInspectedUsername(user.username);
+	}, []);
+
 	const {
 		contextAction,
 		ipDialog,
@@ -291,6 +298,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 		canDeleteUserActions,
 		notify,
 		onRequestDelete: setUserPendingDelete,
+		onViewDetails: handleInspectUser,
 	});
 
 	const bulk = useUsersBulkActions({
@@ -301,9 +309,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 	});
 
 	const userColumns = useUserColumns({
-		canOpenUserDialog,
 		canViewTraffic,
 		hasPrivilegedRole,
+		onViewDetails: handleInspectUser,
 	});
 
 	const userSorting = useMemo<SortingState>(() => {
@@ -325,25 +333,41 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[onFilterChange],
 	);
 
-	const [columnVisibility, setColumnVisibility] = usePersistedColumnVisibility(
-		"users",
-		DEFAULT_USER_COLUMN_VISIBILITY,
+	const viewStorageUsername = userData.username || "default";
+	const [userViewPrefs, setUserViewPrefs] = useState<UserViewPreferences>(() =>
+		readUserView(viewStorageUsername),
 	);
-	const [unavailableColumns, setUnavailableColumns] = useState<Set<string>>(
-		() => new Set(),
+	useEffect(() => {
+		setUserViewPrefs(readUserView(viewStorageUsername));
+	}, [viewStorageUsername]);
+
+	const allowedViewFields = useMemo(
+		() => getAllowedUserViewFields(canViewTraffic, hasPrivilegedRole),
+		[canViewTraffic, hasPrivilegedRole],
 	);
 
-	const handleUnavailableColumnsChange = useCallback((next: Set<string>) => {
-		setUnavailableColumns((current) => {
-			if (
-				current.size === next.size &&
-				Array.from(current).every((id) => next.has(id))
-			) {
-				return current;
-			}
-			return next;
-		});
-	}, []);
+	const activeDesktopOptionalFields = useMemo(
+		() =>
+			resolveActiveDesktopOptionalFields(
+				userViewPrefs,
+				viewportWidth,
+				allowedViewFields,
+			),
+		[allowedViewFields, userViewPrefs, viewportWidth],
+	);
+
+	const activeMobileExpandedFields = useMemo(() => {
+		const allowed = new Set(allowedViewFields);
+		return userViewPrefs.mobileExpanded.filter((id) => allowed.has(id));
+	}, [allowedViewFields, userViewPrefs.mobileExpanded]);
+
+	const handleApplyUserView = useCallback(
+		(next: UserViewPreferences) => {
+			setUserViewPrefs(next);
+			writeUserView(viewStorageUsername, next);
+		},
+		[viewStorageUsername],
+	);
 
 	const canEditRow = useCallback(
 		(user: UserListItem) =>
@@ -353,12 +377,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 
 	const canCreateDisabled =
 		isAdminDisabled || !canCreateUsers || userManagementLocked;
-
-	const canDeleteRow = useCallback(
-		(user: UserListItem) =>
-			canDeleteUserActions && canDeleteUserByTrafficCap(userData, user),
-		[canDeleteUserActions, userData],
-	);
 
 	const overviewSelection = useMemo(
 		() => usersOverviewSelection(filters),
@@ -382,12 +400,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[inspectedUsername, usersResponse.users],
 	);
 
-	const handleInspectUser = useCallback((user: UserListItem) => {
-		setInspectedUsername((current) =>
-			current === user.username ? null : user.username,
-		);
-	}, []);
-
 	const handleCloseInspector = useCallback(() => {
 		setInspectedUsername(null);
 	}, []);
@@ -408,7 +420,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 	);
 
 	const INLINE_ROW_ACTION_IDS = useMemo(
-		() => new Set(["copy-subscription", "qr", "edit", "delete"]),
+		() => new Set(["copy-subscription", "qr", "edit"]),
 		[],
 	);
 
@@ -437,18 +449,16 @@ export const UsersTable: FC<UsersTableProps> = ({
 					compact ? buildCompactMenuActions : buildFullMenuActions
 				}
 				hasMenuActions
+				onViewDetails={handleInspectUser}
 				onEditUser={canEditRow(user) ? handleEditUser : undefined}
-				onRequestDeleteUser={
-					canDeleteRow(user) ? setUserPendingDelete : undefined
-				}
 			/>
 		),
 		[
 			buildCompactMenuActions,
 			buildFullMenuActions,
-			canDeleteRow,
 			canEditRow,
 			handleEditUser,
+			handleInspectUser,
 			isRTL,
 		],
 	);
@@ -528,13 +538,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 
 			{renderToolbar ? (
 				renderToolbar(
-					<DataTableColumnMenu
-						columns={userColumns}
-						visibility={columnVisibility}
-						disabledColumnIds={unavailableColumns}
-						onChange={setColumnVisibility}
-						showLabel
-						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:justify-center max-md:h-11"
+					<CustomizeUserView
+						value={userViewPrefs}
+						allowedFields={allowedViewFields}
+						viewportWidth={viewportWidth}
+						onApply={handleApplyUserView}
 					/>,
 				)
 			) : (
@@ -543,13 +551,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 						{toolbar}
 					</div>
 					<div className="flex shrink-0 flex-row items-center gap-1.5">
-						<DataTableColumnMenu
-							columns={userColumns}
-							visibility={columnVisibility}
-							disabledColumnIds={unavailableColumns}
-							onChange={setColumnVisibility}
-							showLabel
-							triggerClassName="border-panel-border bg-panel-surface shadow-2xs"
+						<CustomizeUserView
+							value={userViewPrefs}
+							allowedFields={allowedViewFields}
+							viewportWidth={viewportWidth}
+							onApply={handleApplyUserView}
 						/>
 						{headerActions}
 					</div>
@@ -623,7 +629,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 							<UsersDataTable
 								users={usersResponse.users}
 								columns={userColumns}
-								columnVisibility={columnVisibility}
+								activeOptionalFieldIds={activeDesktopOptionalFields}
+								mobileExpandedFields={activeMobileExpandedFields}
+								isCustomMode={userViewPrefs.mode === "custom"}
 								loading={loading}
 								loadingRows={rowsToRender}
 								compactRowActions={compactRowActions}
@@ -638,7 +646,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 								getUserRowActions={getUserRowActions}
 								renderRowActions={renderRowActions}
 								canViewTraffic={canViewTraffic}
-								onUnavailableColumnsChange={handleUnavailableColumnsChange}
 								emptyState={emptyStateNode}
 								isRTL={isRTL}
 							/>
@@ -793,7 +800,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 						selectedCount={selectedUsers.length}
 						onClear={handleClearSelection}
 						selectedLabel={t("usersTable.selectedPageCount", {
-							count: selectedUsers.length,
+							count: formatLocalizedNumber(selectedUsers.length, locale, {
+								useGrouping: false,
+							}),
 						})}
 						hidden={isCapsuleHidden}
 						lockNote={lockReason}
@@ -803,7 +812,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 				);
 			})()}
 
-			<UserInspectorSheet
+			<UserDetailsModal
 				open={Boolean(inspectedUser)}
 				user={inspectedUser}
 				users={usersResponse.users}
@@ -868,7 +877,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 				onConfirm={bulk.handleBulkReset}
 				title={t("usersTable.resetUsage")}
 				description={t("usersTable.bulkResetPrompt", {
-					count: selectedUsers.length,
+					count: formatLocalizedNumber(selectedUsers.length, locale, {
+						useGrouping: false,
+					}),
 				})}
 				confirmLabel={t("reset")}
 				loading={bulk.bulkAction === "reset"}
@@ -932,14 +943,24 @@ export const UsersTable: FC<UsersTableProps> = ({
 				description={
 					bulk.pendingBulkConfirm === "disable"
 						? t("usersTable.bulkDisablePrompt", {
-								count: bulk.bulkDisableTargets.length,
+								count: formatLocalizedNumber(
+									bulk.bulkDisableTargets.length,
+									locale,
+									{ useGrouping: false },
+								),
 							})
 						: bulk.pendingBulkConfirm === "enable"
 							? t("usersTable.bulkEnablePrompt", {
-									count: bulk.bulkEnableTargets.length,
+									count: formatLocalizedNumber(
+										bulk.bulkEnableTargets.length,
+										locale,
+										{ useGrouping: false },
+									),
 								})
 							: t("usersTable.bulkRevokePrompt", {
-									count: selectedUsers.length,
+									count: formatLocalizedNumber(selectedUsers.length, locale, {
+										useGrouping: false,
+									}),
 								})
 				}
 				confirmLabel={t("confirm")}

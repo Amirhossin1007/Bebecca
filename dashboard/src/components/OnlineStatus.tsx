@@ -7,6 +7,10 @@ import {
 	formatRelativeTimeParts,
 	parseServerTimeToUnix,
 } from "utils/dateFormatter";
+import {
+	formatLocalizedRelativeAgo,
+	isPersianLanguage,
+} from "utils/userFormatting";
 
 type UserStatusProps = {
 	lastOnline: string | null;
@@ -62,6 +66,38 @@ export const OnlineStatus: FC<UserStatusProps> = ({
 				)}
 			>
 				{t("onlineStatus.notConnectedYet")}
+			</span>
+		);
+	}
+
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
+
+	if (isFa) {
+		if (timeDifferenceInSeconds < 60) {
+			return (
+				<span
+					dir="rtl"
+					className={cn(
+						"inline-flex items-center text-[13px] font-medium text-panel-text-secondary rb-tabular tabular-nums",
+						marginClass,
+						className,
+					)}
+				>
+					{formatLocalizedRelativeAgo(timeDifferenceInSeconds, lang)}
+				</span>
+			);
+		}
+		return (
+			<span
+				dir="rtl"
+				className={cn(
+					"inline-flex items-center text-[13px] font-medium text-panel-text rb-tabular tabular-nums",
+					marginClass,
+					className,
+				)}
+			>
+				{formatLocalizedRelativeAgo(timeDifferenceInSeconds, lang)}
 			</span>
 		);
 	}

@@ -45,6 +45,7 @@ import { type FC, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AdminRole, AdminStatus, UserPermissionToggle } from "types/Admin";
 import { canViewUserTraffic, isUserManagementLocked } from "utils/adminTraffic";
+import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 import { UsersActiveFilters } from "./UsersActiveFilters";
 import { ALL_SELECT_VALUE, UsersFilterFields } from "./UsersFilterFields";
 import type { OverviewStatusKey } from "./UsersOverviewBand";
@@ -59,9 +60,6 @@ const STATUS_TABS: ReadonlyArray<"all" | OverviewStatusKey> = [
 	"disabled",
 ];
 
-const formatChipCount = (value: number) =>
-	new Intl.NumberFormat("en-US").format(value);
-
 type UsersFilterBarProps = {
 	endActions?: ReactNode;
 };
@@ -71,6 +69,8 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 	const filters = useDashboard((state) => state.filters);
 	const onFilterChange = useDashboard((state) => state.onFilterChange);
 	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const isDesktop = useBreakpointValue({ base: false, md: true }) ?? false;
 	const [search, setSearch] = useState("");
@@ -348,10 +348,12 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			<span className="truncate">{t("filters.advancedButton")}</span>
 			{hasClearableFilters ? (
 				<span
-					dir="ltr"
+					dir={isFa ? "rtl" : "ltr"}
 					className="inline-flex min-w-4.5 shrink-0 items-center justify-center rounded-full bg-panel-accent px-1 py-0.5 text-[11px] font-semibold leading-none text-white rb-tabular tabular-nums [unicode-bidi:isolate]"
 				>
-					{formatChipCount(activeFilterTotal)}
+					{formatLocalizedNumber(activeFilterTotal, lang, {
+						useGrouping: false,
+					})}
 				</span>
 			) : null}
 		</Button>
