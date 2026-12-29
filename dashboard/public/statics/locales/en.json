@@ -4796,5 +4796,22 @@
 	"defaults.services.coefficient": "Usage coefficient",
 	"defaults.services.hosts": "Hosts",
 	"defaults.services.admins": "Admins",
-	"defaults.tabTitle": "Defaults"
+	"defaults.tabTitle": "Defaults",
+	"usersTable.loadError": "Could not load users",
+	"usersTable.selectedPageCount": "{{count}} users on this page selected",
+	"usersTable.onlineDevices": "Online devices",
+	"usersTable.ipLimit": "IP limit",
+	"usersTable.speedLimit": "Speed limit",
+	"usersTable.subUpdatedAt": "Sub updated",
+	"usersTable.subClient": "Client app",
+	"usersTable.createdAt": "Created at",
+	"usersTable.hasNextPlan": "{{count}} next plan(s) queued",
+	"usersTable.activateNextPlan": "Activate next plan",
+	"usersTable.nextPlanActivated": "Next plan activated for {{username}}",
+	"usersTable.cloneUser": "Clone user",
+	"usersTable.quickAddTraffic": "Add traffic",
+	"usersTable.quickExtend30d": "Extend +30 days",
+	"usersTable.trafficAdded": "Traffic added to {{username}}",
+	"usersTable.expireExtended": "Extended {{username}} by {{days}} days",
+	"usersTable.retry": "Retry"
 }

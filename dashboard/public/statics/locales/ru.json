@@ -1891,5 +1891,22 @@
 	"notifications.inbox.deleteConfirm": "Delete {{count}} selected notifications? This cannot be undone.",
 	"notifications.inbox.deleteAllConfirm": "Delete all your notifications? This cannot be undone.",
 	"notifications.inbox.deleteFailed": "Could not delete notifications",
-	"a11y.dragToReorder": "Drag to reorder"
+	"a11y.dragToReorder": "Drag to reorder",
+	"usersTable.loadError": "Не удалось загрузить пользователей",
+	"usersTable.selectedPageCount": "Выбрано {{count}} пользователей на этой странице",
+	"usersTable.onlineDevices": "Устройств онлайн",
+	"usersTable.ipLimit": "Лимит IP",
+	"usersTable.speedLimit": "Лимит скорости",
+	"usersTable.subUpdatedAt": "Обновление подписки",
+	"usersTable.subClient": "Клиентское приложение",
+	"usersTable.createdAt": "Дата создания",
+	"usersTable.hasNextPlan": "В очереди планов: {{count}}",
+	"usersTable.activateNextPlan": "Активировать след. план",
+	"usersTable.nextPlanActivated": "Следующий план активирован для {{username}}",
+	"usersTable.cloneUser": "Дублировать",
+	"usersTable.quickAddTraffic": "Добавить трафик",
+	"usersTable.quickExtend30d": "Продлить +30 дней",
+	"usersTable.trafficAdded": "Трафик добавлен для {{username}}",
+	"usersTable.expireExtended": "Срок {{username}} продлён на {{days}} дн.",
+	"usersTable.retry": "Повторить"
 }

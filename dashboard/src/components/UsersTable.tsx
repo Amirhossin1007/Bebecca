@@ -1,4 +1,5 @@
 import type { SortingState } from "@tanstack/react-table";
+import { AddTrafficDialog } from "components/AddTrafficDialog";
 import {
 	ConfirmDialog,
 	DeleteConfirmDialog,
@@ -12,7 +13,15 @@ import { useDashboard } from "contexts/DashboardContext";
 import useGetUser from "hooks/useGetUser";
 import { usePersistedColumnVisibility } from "hooks/usePersistedColumnVisibility";
 import { cn } from "lib/cn";
-import { Ban, Check, Lock, RefreshCw, Trash2, Unlink } from "lucide-react";
+import {
+	AlertCircle,
+	Ban,
+	Check,
+	Lock,
+	RefreshCw,
+	Trash2,
+	Unlink,
+} from "lucide-react";
 import {
 	type ComponentPropsWithoutRef,
 	type FC,
@@ -79,6 +88,8 @@ export const UsersTable: FC<UsersTableProps> = ({
 	const filters = useDashboard((state) => state.filters);
 	const onFilterChange = useDashboard((state) => state.onFilterChange);
 	const usersResponse = useDashboard((state) => state.users);
+	const usersError = useDashboard((state) => state.usersError);
+	const refetchUsers = useDashboard((state) => state.refetchUsers);
 	const linkTemplates = useDashboard((state) => state.linkTemplates);
 	const setQRCode = useDashboard((state) => state.setQRCode);
 	const setSubLink = useDashboard((state) => state.setSubLink);
@@ -251,6 +262,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 		setIPDialog,
 		usageDialogUser,
 		setUsageDialogUser,
+		trafficDialogUser,
+		setTrafficDialogUser,
+		handleAddTraffic,
 		pendingConfirmAction,
 		setPendingConfirmAction,
 		confirmActionBusy,
@@ -558,36 +572,65 @@ export const UsersTable: FC<UsersTableProps> = ({
 						isAdminDisabled && "pointer-events-none select-none opacity-40",
 					)}
 				>
-					<UsersDataTable
-						users={usersResponse.users}
-						columns={userColumns}
-						columnVisibility={columnVisibility}
-						loading={loading}
-						loadingRows={rowsToRender}
-						compactRowActions={compactRowActions}
-						pageSignature={pageSignature}
-						pageDirection={pageDirection}
-						selectedUsernames={selectedUsernames}
-						onSelectionChange={setSelectedUsernames}
-						expandedUsername={expandedUsername}
-						onToggleExpand={handleToggleExpand}
-						sorting={userSorting}
-						onSortingChange={handleTableSortingChange}
-						getUserRowActions={getUserRowActions}
-						renderRowActions={renderRowActions}
-						renderExpandedRow={renderExpandedRow}
-						canEditUser={canEditRow}
-						canDeleteUser={canDeleteRow}
-						onEditUser={handleEditUser}
-						onDeleteUser={handleDeleteUser}
-						onRequestDeleteUser={setUserPendingDelete}
-						onOpenQr={handleOpenQr}
-						linkTemplates={linkTemplates}
-						canViewTraffic={canViewTraffic}
-						onUnavailableColumnsChange={handleUnavailableColumnsChange}
-						emptyState={emptyStateNode}
-						isRTL={isRTL}
-					/>
+					{usersError && !loading && usersResponse.users.length === 0 ? (
+						<div
+							role="alert"
+							className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-panel-danger/35 bg-panel-surface px-6 py-10 text-center"
+						>
+							<div className="flex size-11 items-center justify-center rounded-[14px] bg-panel-danger/12 text-panel-danger">
+								<AlertCircle aria-hidden="true" className="size-5" />
+							</div>
+							<div className="flex max-w-[420px] flex-col gap-1">
+								<p className="text-sm font-semibold text-panel-text">
+									{t("usersTable.loadError")}
+								</p>
+								<p className="text-xs leading-relaxed text-panel-text-secondary">
+									{usersError}
+								</p>
+							</div>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => void refetchUsers(true)}
+								className="h-9 gap-1.5 rounded-[12px] border-panel-border/85 bg-panel-surface px-4 text-xs font-semibold text-panel-text min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-11"
+							>
+								<RefreshCw aria-hidden="true" className="size-3.5" />
+								<span>{t("usersTable.retry")}</span>
+							</Button>
+						</div>
+					) : (
+						<UsersDataTable
+							users={usersResponse.users}
+							columns={userColumns}
+							columnVisibility={columnVisibility}
+							loading={loading}
+							loadingRows={rowsToRender}
+							compactRowActions={compactRowActions}
+							pageSignature={pageSignature}
+							pageDirection={pageDirection}
+							selectedUsernames={selectedUsernames}
+							onSelectionChange={setSelectedUsernames}
+							expandedUsername={expandedUsername}
+							onToggleExpand={handleToggleExpand}
+							sorting={userSorting}
+							onSortingChange={handleTableSortingChange}
+							getUserRowActions={getUserRowActions}
+							renderRowActions={renderRowActions}
+							renderExpandedRow={renderExpandedRow}
+							canEditUser={canEditRow}
+							canDeleteUser={canDeleteRow}
+							onEditUser={handleEditUser}
+							onDeleteUser={handleDeleteUser}
+							onRequestDeleteUser={setUserPendingDelete}
+							onOpenQr={handleOpenQr}
+							linkTemplates={linkTemplates}
+							canViewTraffic={canViewTraffic}
+							onUnavailableColumnsChange={handleUnavailableColumnsChange}
+							emptyState={emptyStateNode}
+							isRTL={isRTL}
+						/>
+					)}
 				</div>
 
 				{isAdminDisabled && (
@@ -610,7 +653,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 			<BulkActionBar
 				selectedCount={selectedUsers.length}
 				onClear={handleClearSelection}
-				selectedLabel={t("usersTable.selectedCount", {
+				selectedLabel={t("usersTable.selectedPageCount", {
 					count: selectedUsers.length,
 				})}
 			>
@@ -703,6 +746,20 @@ export const UsersTable: FC<UsersTableProps> = ({
 				)}
 			</BulkActionBar>
 
+			<AddTrafficDialog
+				target={
+					trafficDialogUser
+						? { kind: "user", name: trafficDialogUser.username }
+						: null
+				}
+				onClose={() => setTrafficDialogUser(null)}
+				onApply={(deltaBytes) =>
+					trafficDialogUser
+						? handleAddTraffic(trafficDialogUser, deltaBytes)
+						: Promise.resolve()
+				}
+			/>
+
 			<UserIPsModal
 				ipDialog={ipDialog}
 				loading={contextAction === "ips"}
@@ -772,7 +829,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 				title={
 					pendingConfirmAction?.type === "disable"
 						? t("usersTable.disableUser")
-						: t("usersTable.enableUser")
+						: pendingConfirmAction?.type === "extend"
+							? t("usersTable.quickExtend30d")
+							: t("usersTable.enableUser")
 				}
 				description={
 					pendingConfirmAction ? (
@@ -790,7 +849,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 								{t(
 									pendingConfirmAction.type === "disable"
 										? "usersTable.disableUserPrompt"
-										: "usersTable.enableUserPrompt",
+										: pendingConfirmAction.type === "extend"
+											? "usersTable.extendExpirePrompt"
+											: "usersTable.enableUserPrompt",
 									{ username: pendingConfirmAction.user.username },
 								)}
 							</Trans>

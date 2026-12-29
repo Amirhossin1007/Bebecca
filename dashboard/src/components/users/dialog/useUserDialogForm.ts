@@ -44,6 +44,7 @@ import { useUserDialogLinks } from "./useUserDialogLinks";
 
 export const useUserDialogForm = () => {
 	const editingUser = useDashboard((state) => state.editingUser);
+	const cloningUser = useDashboard((state) => state.cloningUser);
 	const isCreatingNewUser = useDashboard((state) => state.isCreatingNewUser);
 	const onCreateUser = useDashboard((state) => state.onCreateUser);
 	const editUser = useDashboard((state) => state.editUser);
@@ -67,9 +68,19 @@ export const useUserDialogForm = () => {
 	const isOpen = isCreatingNewUser || isEditing;
 	const limitReached = isUserLimitReached && !isEditing;
 
-	const [initialValues] = useState<FormType>(() =>
-		editingUser ? formatUserToForm(editingUser) : getDefaultUserFormValues(),
-	);
+	const [initialValues] = useState<FormType>(() => {
+		if (editingUser) return formatUserToForm(editingUser);
+		if (cloningUser) {
+			return {
+				...formatUserToForm(cloningUser),
+				username: "",
+				credential_key: null,
+				manual_key_entry: false,
+				status: cloningUser.status === "on_hold" ? "on_hold" : "active",
+			};
+		}
+		return getDefaultUserFormValues();
+	});
 	const [submitStatus, setSubmitStatus] = useState<SubmitStatus>("idle");
 	const [loading, setLoading] = useState(false);
 	const [deleteLoading, setDeleteLoading] = useState(false);
@@ -272,7 +283,14 @@ export const useUserDialogForm = () => {
 
 	useEffect(() => {
 		const defaults = effectiveDefaults?.users;
-		if (isEditing || !isOpen || !defaults || defaultsAppliedRef.current) return;
+		if (
+			isEditing ||
+			cloningUser ||
+			!isOpen ||
+			!defaults ||
+			defaultsAppliedRef.current
+		)
+			return;
 		defaultsAppliedRef.current = true;
 		const untouched = (name: keyof FormType) => {
 			const current = form.getValues(name);
@@ -324,7 +342,7 @@ export const useUserDialogForm = () => {
 		if (defaults.group_id) apply("group_id", defaults.group_id);
 		if (defaults.tags?.length) apply("tags", defaults.tags);
 		void form.trigger();
-	}, [effectiveDefaults, isEditing, isOpen, form]);
+	}, [effectiveDefaults, isEditing, isOpen, form, cloningUser]);
 
 	useEffect(() => {
 		const wanted = effectiveDefaults?.users?.service_id;

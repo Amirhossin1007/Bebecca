@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DeleteConfirmDialog } from "components/dialogs/ConfirmDialog";
 import type {
 	DataTableColumn,
@@ -5,12 +6,27 @@ import type {
 	RowActionItem,
 } from "components/ui";
 import { Button } from "components/ui/button";
+import { toast } from "components/ui/sonner";
+import { getApiErrorMessage } from "components/users/apiError";
 import { resetStrategy } from "constants/UserSettings";
+import { useDashboard } from "contexts/DashboardContext";
+import dayjs from "dayjs";
 import { cn } from "lib/cn";
-import { Check, Pencil, Trash2 } from "lucide-react";
+import {
+	Check,
+	Copy,
+	FastForward,
+	Pencil,
+	Phone,
+	Send,
+	StickyNote,
+	Trash2,
+} from "lucide-react";
 import { type FC, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { UserListItem } from "types/User";
+import { fetch as apiFetch } from "service/http";
+import type { User, UserListItem } from "types/User";
+import { copyTextToClipboard } from "utils/clipboard";
 import { formatBytes } from "utils/formatByte";
 import { toMenuItems } from "./UserRowActionButtons";
 
@@ -30,7 +46,12 @@ type UserExpandedPanelProps = {
 const ROW_HEADER_IDS = new Set(["username", "online", "status"]);
 const COPY_ACTION_IDS = new Set(["copy-subscription", "copy-configs"]);
 const ACCESS_ACTION_IDS = new Set(["copy-subscription", "copy-configs", "qr"]);
-const INSPECT_ACTION_IDS = new Set(["usage-history", "get-ips"]);
+const INSPECT_ACTION_IDS = new Set([
+	"usage-history",
+	"get-ips",
+	"add-traffic",
+	"extend-expire",
+]);
 const LIFECYCLE_ACTION_IDS = new Set(["disable", "enable", "reset", "revoke"]);
 const SKIPPED_EXPANDED_COLUMN_IDS = new Set([
 	"used_traffic",
@@ -49,6 +70,12 @@ const DETAIL_ORDER = [
 	"group",
 	"tags",
 	"last_connection",
+	"online_count",
+	"ip_limit",
+	"speed_limit",
+	"sub_updated_at",
+	"sub_client",
+	"created_at",
 	"id",
 ] as const;
 
@@ -57,6 +84,28 @@ type DetailField = {
 	label: ReactNode;
 	value: ReactNode;
 	wideOnMobile?: boolean;
+};
+
+const formatDetailTimestamp = (
+	raw: string | null | undefined,
+	isFa: boolean,
+) => {
+	if (!raw) return null;
+	const parsed = dayjs(raw);
+	if (!parsed.isValid()) return null;
+	const formatter = new Intl.DateTimeFormat(
+		isFa ? "fa-IR-u-ca-persian" : "en-US",
+		{
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false,
+			numberingSystem: "latn",
+		},
+	);
+	return formatter.format(parsed.toDate()).replace(",", "");
 };
 
 export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
@@ -70,9 +119,45 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 	onDelete,
 	onRequestDelete,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const isFa = i18n.language.toLowerCase().startsWith("fa");
 	const isMobile = variant === "mobile";
+	const queryClient = useQueryClient();
+	const refetchUsers = useDashboard((state) => state.refetchUsers);
 	const [copiedActionId, setCopiedActionId] = useState<string | null>(null);
+
+	const detailQuery = useQuery<User>({
+		queryKey: ["user-detail", user.id],
+		queryFn: () => apiFetch<User>(`/users/by-id/${user.id}`),
+		staleTime: 30_000,
+	});
+	const detail = detailQuery.data;
+
+	const activateNextMutation = useMutation({
+		mutationFn: () =>
+			apiFetch(`/users/by-id/${user.id}/active-next`, { method: "POST" }),
+		onSuccess: () => {
+			toast.success(
+				t("usersTable.nextPlanActivated", { username: user.username }),
+			);
+			void queryClient.invalidateQueries({
+				queryKey: ["user-detail", user.id],
+			});
+			refetchUsers(true);
+		},
+		onError: (error) => {
+			toast.error(getApiErrorMessage(error, t("error")));
+		},
+	});
+
+	const copyContact = (id: string, value: string) => {
+		void copyTextToClipboard(value)
+			.then(() => {
+				setCopiedActionId(id);
+				toast.success(t("copied"), { duration: 1500 });
+			})
+			.catch(() => toast.error(t("usersTable.copyFailed"), { duration: 1800 }));
+	};
 
 	useEffect(() => {
 		if (!copiedActionId) return undefined;
@@ -178,6 +263,98 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			});
 		}
 
+		if (detail?.online_count && detail.online_count > 0) {
+			byId.set("online_count", {
+				id: "online_count",
+				label: t("usersTable.onlineDevices"),
+				value: (
+					<span
+						dir="ltr"
+						className="inline-block font-medium rb-tabular tabular-nums text-panel-text [unicode-bidi:isolate]"
+					>
+						{detail.online_count}
+					</span>
+				),
+			});
+		}
+		if (detail?.ip_limit && detail.ip_limit > 0) {
+			byId.set("ip_limit", {
+				id: "ip_limit",
+				label: t("usersTable.ipLimit"),
+				value: (
+					<span
+						dir="ltr"
+						className="inline-block font-medium rb-tabular tabular-nums text-panel-text [unicode-bidi:isolate]"
+					>
+						{detail.ip_limit}
+					</span>
+				),
+			});
+		}
+		if (detail?.speed_limit_kbps && detail.speed_limit_kbps > 0) {
+			byId.set("speed_limit", {
+				id: "speed_limit",
+				label: t("usersTable.speedLimit"),
+				value: (
+					<span
+						dir="ltr"
+						className="inline-block font-medium rb-tabular tabular-nums text-panel-text [unicode-bidi:isolate]"
+					>
+						{(detail.speed_limit_kbps / 1000).toFixed(1)} Mbps
+					</span>
+				),
+			});
+		}
+		const subUpdatedLabel = formatDetailTimestamp(detail?.sub_updated_at, isFa);
+		if (subUpdatedLabel) {
+			byId.set("sub_updated_at", {
+				id: "sub_updated_at",
+				label: t("usersTable.subUpdatedAt"),
+				value: (
+					<span
+						dir="ltr"
+						className="inline-block truncate font-medium rb-tabular tabular-nums text-panel-text [unicode-bidi:isolate]"
+					>
+						{subUpdatedLabel}
+					</span>
+				),
+			});
+		}
+		if (detail?.sub_last_user_agent?.trim()) {
+			byId.set("sub_client", {
+				id: "sub_client",
+				label: t("usersTable.subClient"),
+				value: (
+					<span
+						dir="ltr"
+						title={detail.sub_last_user_agent}
+						className="inline-block max-w-full truncate font-medium text-panel-text [unicode-bidi:isolate]"
+					>
+						{detail.sub_last_user_agent}
+					</span>
+				),
+				wideOnMobile: true,
+			});
+		}
+		const createdLabel = formatDetailTimestamp(
+			detail?.created_at ?? user.created_at,
+			isFa,
+		);
+		if (createdLabel) {
+			byId.set("created_at", {
+				id: "created_at",
+				label: t("usersTable.createdAt"),
+				value: (
+					<span
+						dir="ltr"
+						className="inline-block truncate font-medium rb-tabular tabular-nums text-panel-text [unicode-bidi:isolate]"
+					>
+						{createdLabel}
+					</span>
+				),
+			});
+		}
+
 		const ordered: DetailField[] = [];
 		for (const id of DETAIL_ORDER) {
 			const entry = byId.get(id);
@@ -190,7 +367,7 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			ordered.push(extra);
 		}
 		return ordered;
-	}, [columns, t, user]);
+	}, [columns, detail, isFa, t, user]);
 
 	const {
 		editAction,
@@ -221,7 +398,12 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 			},
 		);
 
-		const resolvedInspect = ["usage-history", "get-ips"].flatMap((id) => {
+		const resolvedInspect = [
+			"usage-history",
+			"get-ips",
+			"add-traffic",
+			"extend-expire",
+		].flatMap((id) => {
 			const item = byId.get(id);
 			return item && INSPECT_ACTION_IDS.has(item.id) ? [item] : [];
 		});
@@ -402,6 +584,118 @@ export const UserExpandedPanel: FC<UserExpandedPanelProps> = ({
 					))}
 				</dl>
 			)}
+
+			{detail?.note?.trim() ||
+			detail?.telegram_id?.trim() ||
+			detail?.contact_number?.trim() ? (
+				<div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-panel-border/50 pt-2.5 text-xs text-panel-text-secondary">
+					{detail?.telegram_id?.trim() ? (
+						<button
+							type="button"
+							onClick={(event) => {
+								event.stopPropagation();
+								copyContact("telegram", detail.telegram_id?.trim() ?? "");
+							}}
+							onKeyDown={(event) => event.stopPropagation()}
+							className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-panel-border/70 bg-panel-surface px-2 py-1 text-panel-text transition-colors min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated"
+						>
+							<Send
+								aria-hidden="true"
+								className="size-3 shrink-0 text-panel-accent"
+							/>
+							<span
+								dir="ltr"
+								className="truncate font-medium rb-tabular tabular-nums [unicode-bidi:isolate]"
+							>
+								{detail.telegram_id.trim()}
+							</span>
+							{copiedActionId === "telegram" ? (
+								<Check
+									aria-hidden="true"
+									className="size-3 shrink-0 text-panel-success"
+								/>
+							) : (
+								<Copy
+									aria-hidden="true"
+									className="size-3 shrink-0 text-panel-text-muted"
+								/>
+							)}
+						</button>
+					) : null}
+					{detail?.contact_number?.trim() ? (
+						<button
+							type="button"
+							onClick={(event) => {
+								event.stopPropagation();
+								copyContact("phone", detail.contact_number?.trim() ?? "");
+							}}
+							onKeyDown={(event) => event.stopPropagation()}
+							className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[8px] border border-panel-border/70 bg-panel-surface px-2 py-1 text-panel-text transition-colors min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated"
+						>
+							<Phone
+								aria-hidden="true"
+								className="size-3 shrink-0 text-panel-accent"
+							/>
+							<span
+								dir="ltr"
+								className="truncate font-medium rb-tabular tabular-nums [unicode-bidi:isolate]"
+							>
+								{detail.contact_number.trim()}
+							</span>
+							{copiedActionId === "phone" ? (
+								<Check
+									aria-hidden="true"
+									className="size-3 shrink-0 text-panel-success"
+								/>
+							) : (
+								<Copy
+									aria-hidden="true"
+									className="size-3 shrink-0 text-panel-text-muted"
+								/>
+							)}
+						</button>
+					) : null}
+					{detail?.note?.trim() ? (
+						<div className="flex min-w-0 max-w-full items-start gap-1.5">
+							<StickyNote
+								aria-hidden="true"
+								className="mt-0.5 size-3.5 shrink-0 text-panel-text-muted"
+							/>
+							<span className="min-w-0 break-words text-[12px] leading-relaxed text-panel-text-secondary">
+								{detail.note.trim()}
+							</span>
+						</div>
+					) : null}
+				</div>
+			) : null}
+
+			{(detail?.next_plans?.length ?? 0) > 0 && hasFooter ? (
+				<div
+					role="toolbar"
+					aria-label={t("usersTable.activateNextPlan")}
+					onClick={(event) => event.stopPropagation()}
+					onKeyDown={(event) => event.stopPropagation()}
+					className="flex items-center justify-between gap-2 rounded-[12px] border border-panel-accent/25 bg-panel-accent/[0.06] px-3 py-2 text-xs"
+				>
+					<span className="font-medium text-panel-text">
+						{t("usersTable.hasNextPlan", {
+							count: detail?.next_plans.length ?? 0,
+						})}
+					</span>
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						loading={activateNextMutation.isPending}
+						disabled={activateNextMutation.isPending}
+						onClick={() => activateNextMutation.mutate()}
+						className="h-7 shrink-0 gap-1 rounded-[9px] border-panel-accent/40 bg-panel-surface px-2.5 text-[11px] font-semibold text-panel-accent min-[769px]:hover:bg-panel-accent min-[769px]:hover:text-white max-md:min-h-9"
+					>
+						<FastForward aria-hidden="true" className="size-3" />
+						<span>{t("usersTable.activateNextPlan")}</span>
+					</Button>
+				</div>
+			) : null}
 
 			{hasFooter && (
 				<div

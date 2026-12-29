@@ -4795,5 +4795,22 @@
 	"defaults.services.coefficient": "ضریب مصرف",
 	"defaults.services.hosts": "هاست‌ها",
 	"defaults.services.admins": "ادمین‌ها",
-	"defaults.tabTitle": "پیش‌فرض‌ها"
+	"defaults.tabTitle": "پیش‌فرض‌ها",
+	"usersTable.loadError": "بارگذاری لیست کاربران انجام نشد",
+	"usersTable.selectedPageCount": "{{count}} کاربر در این صفحه انتخاب شده است",
+	"usersTable.onlineDevices": "دستگاه‌های آنلاین",
+	"usersTable.ipLimit": "محدودیت IP",
+	"usersTable.speedLimit": "محدودیت سرعت",
+	"usersTable.subUpdatedAt": "آخرین آپدیت ساب",
+	"usersTable.subClient": "اپلیکیشن کلاینت",
+	"usersTable.createdAt": "تاریخ ایجاد",
+	"usersTable.hasNextPlan": "{{count}} پلن بعدی در صف است",
+	"usersTable.activateNextPlan": "فعال‌سازی پلن بعدی",
+	"usersTable.nextPlanActivated": "پلن بعدی برای {{username}} فعال شد",
+	"usersTable.cloneUser": "ساخت مشابه",
+	"usersTable.quickAddTraffic": "افزودن حجم",
+	"usersTable.quickExtend30d": "تمدید ۳۰ روزه",
+	"usersTable.trafficAdded": "حجم به {{username}} اضافه شد",
+	"usersTable.expireExtended": "اعتبار {{username}} به مدت {{days}} روز تمدید شد",
+	"usersTable.retry": "تلاش مجدد"
 }

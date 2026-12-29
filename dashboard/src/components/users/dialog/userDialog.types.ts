@@ -25,6 +25,10 @@ export type FormType = Pick<
 	next_plan_expire: number | null;
 	next_plan_add_remaining_traffic: boolean;
 	next_plan_fire_on_either: boolean;
+	next_plan_increase_data_limit?: boolean;
+	next_plan_start_on_first_connect?: boolean;
+	next_plan_trigger_on?: string;
+	next_plan_position?: number;
 	speed_limit: number | null;
 	group_id: number | null;
 	tags: string[];

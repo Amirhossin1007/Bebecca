@@ -46,6 +46,10 @@ export type NextPlan = {
 	expire: number | null;
 	add_remaining_traffic: boolean;
 	fire_on_either: boolean;
+	increase_data_limit?: boolean;
+	start_on_first_connect?: boolean;
+	trigger_on?: string;
+	position?: number;
 };
 
 export type UserLinkData = {
@@ -67,6 +71,11 @@ export type User = {
 	speed_limit_kbps?: number | null;
 	data_limit_reset_strategy: DataLimitResetStrategy;
 	on_hold_expire_duration: number | null;
+	on_hold_timeout?: string | null;
+	sub_updated_at?: string | null;
+	sub_last_user_agent?: string | null;
+	online_count?: number;
+	created_at?: string;
 	lifetime_used_traffic: number;
 	username: string;
 	used_traffic: number;

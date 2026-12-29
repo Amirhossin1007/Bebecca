@@ -1891,5 +1891,22 @@
 	"notifications.inbox.deleteConfirm": "Delete {{count}} selected notifications? This cannot be undone.",
 	"notifications.inbox.deleteAllConfirm": "Delete all your notifications? This cannot be undone.",
 	"notifications.inbox.deleteFailed": "Could not delete notifications",
-	"a11y.dragToReorder": "Drag to reorder"
+	"a11y.dragToReorder": "Drag to reorder",
+	"usersTable.loadError": "无法加载用户列表",
+	"usersTable.selectedPageCount": "已选择当前页 {{count}} 个用户",
+	"usersTable.onlineDevices": "在线设备",
+	"usersTable.ipLimit": "IP 限制",
+	"usersTable.speedLimit": "速度限制",
+	"usersTable.subUpdatedAt": "订阅更新时间",
+	"usersTable.subClient": "客户端应用",
+	"usersTable.createdAt": "创建时间",
+	"usersTable.hasNextPlan": "队列中有 {{count}} 个后续套餐",
+	"usersTable.activateNextPlan": "立即启用后续套餐",
+	"usersTable.nextPlanActivated": "已为 {{username}} 启用后续套餐",
+	"usersTable.cloneUser": "克隆用户",
+	"usersTable.quickAddTraffic": "增加流量",
+	"usersTable.quickExtend30d": "延期 +30 天",
+	"usersTable.trafficAdded": "已为 {{username}} 增加流量",
+	"usersTable.expireExtended": "已为 {{username}} 延期 {{days}} 天",
+	"usersTable.retry": "重试"
 }

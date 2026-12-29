@@ -213,14 +213,13 @@ export type LiveUserStats = {
 
 type DashboardStateType = {
 	isCreatingNewUser: boolean;
+	cloningUser: User | null;
 	editingUser: User | null | undefined;
-	// Optional tab index to open the edit dialog on (e.g. usage history); the
-	// dialog reads it once on open and resets to the default tab afterwards.
 	editingUserInitialTab: number | null;
-	// Drives the lightweight quick-edit modal for a single user field.
 	quickEditUser: { user: UserListItem; field: "expire" | "data_limit" } | null;
 	version: string | null;
 	users: UsersListResponse;
+	usersError: string | null;
 	liveUserStats: Record<number, LiveUserStats>;
 	linkTemplates?: Record<string, string[]>; // Link templates for generating user links
 	inbounds: Inbounds;
@@ -239,6 +238,7 @@ type DashboardStateType = {
 	revokeSubscriptionUser: UserListItem | null;
 	isEditingCore: boolean;
 	onCreateUser: (isOpen: boolean) => void;
+	onCloneUser: (user: User | UserListItem | null) => void;
 	onEditingUser: (
 		user: User | UserListItem | null,
 		initialTab?: number,
@@ -455,6 +455,7 @@ const fetchUsers = (
 				: nextUsersResponse.link_templates;
 			useDashboard.setState({
 				users: nextUsersResponse,
+				usersError: null,
 				linkTemplates: nextLinkTemplates,
 				isUserLimitReached,
 				lastUsersFetchAt: Date.now(),
@@ -476,8 +477,13 @@ const fetchUsers = (
 				return useDashboard.getState().users;
 			}
 			const emptyResponse = createEmptyUsersResponse();
+			const errorMessage =
+				error instanceof Error && error.message
+					? error.message
+					: "Failed to load users";
 			useDashboard.setState({
 				users: emptyResponse,
+				usersError: errorMessage,
 				linkTemplates: undefined,
 				isUserLimitReached: false,
 				lastUsersFetchAt: null,
@@ -551,6 +557,7 @@ export const clearDashboardCache = () => {
 	inboundsAbortController = null;
 	useDashboard.setState({
 		users: createEmptyUsersResponse(),
+		usersError: null,
 		liveUserStats: {},
 		linkTemplates: undefined,
 		inbounds: new Map(),
@@ -561,6 +568,7 @@ export const clearDashboardCache = () => {
 		usersCacheAuthToken: null,
 		editingUser: null,
 		editingUserInitialTab: null,
+		cloningUser: null,
 		quickEditUser: null,
 		resetUsageUser: null,
 		revokeSubscriptionUser: null,
@@ -578,10 +586,12 @@ export const useDashboard = create(
 		editingUserInitialTab: null,
 		quickEditUser: null,
 		isCreatingNewUser: false,
+		cloningUser: null,
 		QRcodeLinks: null,
 		qrCodeUsername: null,
 		subscribeUrl: null,
 		users: createEmptyUsersResponse(),
+		usersError: null,
 		liveUserStats: {},
 		loading: true,
 		isUserLimitReached: false,
@@ -604,7 +614,35 @@ export const useDashboard = create(
 			});
 		},
 		onResetAllUsage: (isResetingAllUsage) => set({ isResetingAllUsage }),
-		onCreateUser: (isCreatingNewUser) => set({ isCreatingNewUser }),
+		onCreateUser: (isCreatingNewUser) =>
+			set(
+				isCreatingNewUser
+					? { isCreatingNewUser: true }
+					: { isCreatingNewUser: false, cloningUser: null },
+			),
+		onCloneUser: (sourceUser) => {
+			if (!sourceUser) {
+				editingUserFetchSequence += 1;
+				set({ cloningUser: null, isCreatingNewUser: false });
+				return;
+			}
+			const requestId = ++editingUserFetchSequence;
+			set({
+				editingUser: null,
+				editingUserInitialTab: null,
+				cloningUser: null,
+				isCreatingNewUser: false,
+			});
+			fetch(`/users/by-id/${sourceUser.id}`)
+				.then((fullUser: User) => {
+					if (requestId !== editingUserFetchSequence) return;
+					set({ cloningUser: fullUser, isCreatingNewUser: true });
+				})
+				.catch(() => {
+					if (requestId !== editingUserFetchSequence) return;
+					set({ cloningUser: sourceUser as User, isCreatingNewUser: true });
+				});
+		},
 		onEditingUser: (editingUser, initialTab) => {
 			if (!editingUser) {
 				editingUserFetchSequence += 1;

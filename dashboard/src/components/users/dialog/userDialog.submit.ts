@@ -1,6 +1,12 @@
 import type { TFunction } from "i18next";
 import { UserPermissionToggle } from "types/Admin";
-import type { User, UserApi, UserCreate, UserCreateWithService } from "types/User";
+import type {
+	NextPlan,
+	User,
+	UserApi,
+	UserCreate,
+	UserCreateWithService,
+} from "types/User";
 import { formatBytes } from "utils/formatByte";
 import { BYTES_PER_GB, gigabytesToBytes } from "./userDialog.helpers";
 import type { FormType } from "./userDialog.types";
@@ -150,12 +156,25 @@ export const buildNextPlanPayload = (values: FormType) => {
 		values.next_plan_data_limit && values.next_plan_data_limit > 0
 			? gigabytesToBytes(Number(values.next_plan_data_limit))
 			: 0;
-	return {
+	const payload: NextPlan = {
 		data_limit: normalizedNextPlanDataLimit,
 		expire: values.next_plan_expire ?? 0,
 		add_remaining_traffic: values.next_plan_add_remaining_traffic,
 		fire_on_either: values.next_plan_fire_on_either,
 	};
+	if (values.next_plan_increase_data_limit !== undefined) {
+		payload.increase_data_limit = values.next_plan_increase_data_limit;
+	}
+	if (values.next_plan_start_on_first_connect !== undefined) {
+		payload.start_on_first_connect = values.next_plan_start_on_first_connect;
+	}
+	if (values.next_plan_trigger_on) {
+		payload.trigger_on = values.next_plan_trigger_on;
+	}
+	if (values.next_plan_position !== undefined) {
+		payload.position = values.next_plan_position;
+	}
+	return payload;
 };
 
 export const normalizeUserSubmitValues = (values: FormType) => {
@@ -190,11 +209,8 @@ export const buildCreateUserPayload = (
 	serviceId: number,
 	canSetCustomKey: boolean,
 ): UserCreateWithService => {
-	const {
-		normalizedSpeedLimitKbps,
-		normalizedIpLimit,
-		normalizedStatus,
-	} = normalizeUserSubmitValues(values);
+	const { normalizedSpeedLimitKbps, normalizedIpLimit, normalizedStatus } =
+		normalizeUserSubmitValues(values);
 	const nextPlanPayload = buildNextPlanPayload(values);
 
 	const serviceBody: UserCreateWithService = {
@@ -217,11 +233,7 @@ export const buildCreateUserPayload = (
 		on_hold_expire_duration:
 			values.status === "on_hold" ? values.on_hold_expire_duration : null,
 	};
-	if (
-		canSetCustomKey &&
-		values.manual_key_entry &&
-		values.credential_key
-	) {
+	if (canSetCustomKey && values.manual_key_entry && values.credential_key) {
 		serviceBody.credential_key = values.credential_key;
 	}
 	if (nextPlanPayload) serviceBody.next_plans = [nextPlanPayload];
@@ -245,6 +257,10 @@ export const buildEditUserPayload = (
 		next_plan_expire: _nextPlanExpire,
 		next_plan_add_remaining_traffic: _nextPlanAddRemaining,
 		next_plan_fire_on_either: _nextPlanFireOnEither,
+		next_plan_increase_data_limit: _nextPlanIncreaseDataLimit,
+		next_plan_start_on_first_connect: _nextPlanStartOnFirstConnect,
+		next_plan_trigger_on: _nextPlanTriggerOn,
+		next_plan_position: _nextPlanPosition,
 		flow: _flow,
 		status,
 		data_limit,
@@ -256,11 +272,8 @@ export const buildEditUserPayload = (
 		manual_key_entry,
 		...rest
 	} = values;
-	const {
-		normalizedSpeedLimitKbps,
-		normalizedIpLimit,
-		normalizedStatus,
-	} = normalizeUserSubmitValues(values);
+	const { normalizedSpeedLimitKbps, normalizedIpLimit, normalizedStatus } =
+		normalizeUserSubmitValues(values);
 	const nextPlanPayload = buildNextPlanPayload(values);
 
 	const body: Record<string, unknown> = {
@@ -280,7 +293,8 @@ export const buildEditUserPayload = (
 		body.credential_key = credential_key;
 	}
 	if (nextPlanPayload) {
-		body.next_plans = [nextPlanPayload];
+		const remainingPlans = options.editingUser?.next_plans?.slice(1) ?? [];
+		body.next_plans = [nextPlanPayload, ...remainingPlans];
 	} else if (
 		!next_plan_enabled &&
 		(options.editingUser?.next_plans?.length ?? 0) > 0
