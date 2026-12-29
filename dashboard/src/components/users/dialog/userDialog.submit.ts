@@ -232,11 +232,6 @@ export const buildCreateUserPayload = (
 				: "no_reset",
 		on_hold_expire_duration:
 			values.status === "on_hold" ? values.on_hold_expire_duration : null,
-		auto_delete_in_days:
-			typeof values.auto_delete_in_days === "number" &&
-			values.auto_delete_in_days > 0
-				? values.auto_delete_in_days
-				: null,
 	};
 	if (canSetCustomKey && values.manual_key_entry && values.credential_key) {
 		serviceBody.credential_key = values.credential_key;
@@ -273,7 +268,6 @@ export const buildEditUserPayload = (
 		on_hold_expire_duration,
 		ip_limit: _ipLimit,
 		speed_limit: _speedLimit,
-		auto_delete_in_days,
 		credential_key,
 		manual_key_entry,
 		...rest
@@ -290,10 +284,6 @@ export const buildEditUserPayload = (
 		status: normalizedStatus,
 		on_hold_expire_duration:
 			status === "on_hold" ? on_hold_expire_duration : null,
-		auto_delete_in_days:
-			typeof auto_delete_in_days === "number" && auto_delete_in_days > 0
-				? auto_delete_in_days
-				: null,
 	};
 	if (options.canConfigurePeriodicUsageReset) {
 		body.data_limit_reset_strategy =

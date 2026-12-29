@@ -131,14 +131,23 @@ type UsersDesktopRowProps = {
 	row: Row<UserListItem>;
 	user: UserListItem;
 	isSelected: boolean;
-	isInspected: boolean;
+	isExpanded: boolean;
 	tableColumns: ColumnDef<UserListItem, unknown>[];
 	activeBreakpoint: BreakpointKey;
-	onInspectUser: (user: UserListItem) => void;
+	visibleColumnCount: number;
+	containerWidth: number;
+	hiddenDesktopColumnIds: Set<string>;
+	isCompactActions: boolean;
+	onToggleExpand: (username: string) => void;
 	onRowContextMenu: (
 		event: ReactMouseEvent<HTMLTableRowElement>,
 		user: UserListItem,
 	) => void;
+	renderExpandedRow: (
+		user: UserListItem,
+		hiddenColumnIds: Set<string>,
+		compactActions: boolean,
+	) => ReactNode;
 };
 
 const UsersDesktopRow = memo<UsersDesktopRowProps>(
@@ -146,76 +155,114 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		row,
 		user,
 		isSelected,
-		isInspected,
+		isExpanded,
 		activeBreakpoint,
-		onInspectUser,
+		visibleColumnCount,
+		containerWidth,
+		hiddenDesktopColumnIds,
+		isCompactActions,
+		onToggleExpand,
 		onRowContextMenu,
+		renderExpandedRow,
 	}) => (
-		<TableRow
-			tabIndex={0}
-			aria-current={isInspected ? "true" : undefined}
-			data-state={isSelected ? "selected" : undefined}
-			data-inspected={isInspected ? "true" : undefined}
-			onClick={() => onInspectUser(user)}
-			onKeyDown={(event) => {
-				if (event.target !== event.currentTarget) return;
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault();
-					onInspectUser(user);
-				}
-			}}
-			onContextMenu={(event) => onRowContextMenu(event, user)}
-			className={cn(
-				"group/row cursor-pointer border-b border-panel-border/60 transition-[background-color] duration-100 last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/45",
-				isSelected &&
-					"bg-panel-accent/[0.05] min-[769px]:hover:bg-panel-accent/[0.08]",
-				isInspected && "bg-panel-accent/[0.07]",
-			)}
-		>
-			{row.getVisibleCells().map((cell) => {
-				const isSelect = cell.column.id === "__select";
-				const isActions = cell.column.id === "__actions";
-				const config = cell.column.columnDef.meta as
-					| DataTableColumn<UserListItem>
-					| undefined;
-				const cellAlignClass =
-					config?.cellAlign === "center"
-						? "text-center"
-						: config?.cellAlign === "end"
-							? "text-end"
-							: "text-start";
-				const cellMaxWidth = resolveResponsiveSize(
-					config?.maxWidth ?? config?.maxSize,
-					activeBreakpoint,
-				);
-				return (
+		<Fragment>
+			<TableRow
+				tabIndex={0}
+				aria-expanded={isExpanded}
+				data-state={isSelected ? "selected" : undefined}
+				data-expanded={isExpanded ? "true" : undefined}
+				onClick={() => onToggleExpand(user.username)}
+				onKeyDown={(event) => {
+					if (event.target !== event.currentTarget) return;
+					if (event.key === "Enter" || event.key === " ") {
+						event.preventDefault();
+						onToggleExpand(user.username);
+					}
+				}}
+				onContextMenu={(event) => onRowContextMenu(event, user)}
+				className={cn(
+					"group/row cursor-pointer border-b border-panel-border/60 transition-[background-color] duration-100 last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/45",
+					isSelected &&
+						"bg-panel-accent/[0.05] min-[769px]:hover:bg-panel-accent/[0.08]",
+					isExpanded && "border-b-0 bg-panel-elevated/35",
+				)}
+			>
+				{row.getVisibleCells().map((cell) => {
+					const isSelect = cell.column.id === "__select";
+					const isActions = cell.column.id === "__actions";
+					const config = cell.column.columnDef.meta as
+						| DataTableColumn<UserListItem>
+						| undefined;
+					const cellAlignClass =
+						config?.cellAlign === "center"
+							? "text-center"
+							: config?.cellAlign === "end"
+								? "text-end"
+								: "text-start";
+					const cellMaxWidth = resolveResponsiveSize(
+						config?.maxWidth ?? config?.maxSize,
+						activeBreakpoint,
+					);
+					return (
+						<TableCell
+							key={cell.id}
+							style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
+							className={cn(
+								"px-2.5 py-2.5 align-middle text-[13px] text-panel-text xl:px-3",
+								cellAlignClass,
+								isSelect && "px-2 text-center",
+								isActions && "text-end",
+								config?.multiline && "whitespace-normal",
+							)}
+						>
+							<div className="min-w-0 max-w-full">
+								{flexRender(cell.column.columnDef.cell, cell.getContext())}
+							</div>
+						</TableCell>
+					);
+				})}
+			</TableRow>
+
+			{isExpanded ? (
+				<TableRow className="border-b border-panel-border/70 bg-panel-main/45 last:border-b-0 min-[769px]:hover:bg-panel-main/45">
 					<TableCell
-						key={cell.id}
-						style={cellMaxWidth ? { maxWidth: cellMaxWidth } : undefined}
-						className={cn(
-							"px-2.5 py-2.5 align-middle text-[13px] text-panel-text xl:px-3",
-							cellAlignClass,
-							isSelect && "px-2 text-center",
-							isActions && "text-end",
-							config?.multiline && "whitespace-normal",
-						)}
+						colSpan={visibleColumnCount}
+						className="p-0 whitespace-normal"
 					>
-						<div className="min-w-0 max-w-full">
-							{flexRender(cell.column.columnDef.cell, cell.getContext())}
+						<div
+							className="sticky start-0 w-full max-w-full rb-tab-enter"
+							style={
+								containerWidth > 0
+									? {
+											width: `${containerWidth}px`,
+										}
+									: undefined
+							}
+						>
+							{renderExpandedRow(
+								user,
+								hiddenDesktopColumnIds,
+								isCompactActions,
+							)}
 						</div>
 					</TableCell>
-				);
-			})}
-		</TableRow>
+				</TableRow>
+			) : null}
+		</Fragment>
 	),
 	(prev, next) =>
 		prev.user === next.user &&
 		prev.isSelected === next.isSelected &&
-		prev.isInspected === next.isInspected &&
+		prev.isExpanded === next.isExpanded &&
 		prev.tableColumns === next.tableColumns &&
 		prev.activeBreakpoint === next.activeBreakpoint &&
-		prev.onInspectUser === next.onInspectUser &&
-		prev.onRowContextMenu === next.onRowContextMenu,
+		prev.visibleColumnCount === next.visibleColumnCount &&
+		prev.containerWidth === next.containerWidth &&
+		prev.hiddenDesktopColumnIds === next.hiddenDesktopColumnIds &&
+		prev.isCompactActions === next.isCompactActions &&
+		prev.onToggleExpand === next.onToggleExpand &&
+		prev.onRowContextMenu === next.onRowContextMenu &&
+		prev.renderExpandedRow === next.renderExpandedRow,
 );
 
 type UsersDataTableProps = {
@@ -229,12 +276,24 @@ type UsersDataTableProps = {
 	pageDirection?: "next" | "prev" | "jump";
 	selectedUsernames: string[];
 	onSelectionChange: (usernames: string[]) => void;
-	inspectedUsername: string | null;
-	onInspectUser: (user: UserListItem) => void;
+	expandedUsername: string | null;
+	onToggleExpand: (username: string) => void;
 	sorting: SortingState;
 	onSortingChange?: (sorting: SortingState) => void;
 	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
 	renderRowActions: (user: UserListItem, compact: boolean) => ReactNode;
+	renderExpandedRow: (
+		user: UserListItem,
+		hiddenColumnIds: Set<string>,
+		compactActions: boolean,
+	) => ReactNode;
+	canEditUser: (user: UserListItem) => boolean;
+	canDeleteUser: (user: UserListItem) => boolean;
+	onEditUser: (user: UserListItem) => void;
+	onDeleteUser: (user: UserListItem) => Promise<void>;
+	onRequestDeleteUser?: (user: UserListItem) => void;
+	onOpenQr: (links: string[], subLink: string, username: string) => void;
+	linkTemplates?: Record<string, string[]>;
 	canViewTraffic: boolean;
 	emptyState: ReactNode;
 	isRTL: boolean;
@@ -252,12 +311,20 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	pageDirection: _pageDirection = "jump",
 	selectedUsernames = EMPTY_STRING_ARRAY,
 	onSelectionChange,
-	inspectedUsername,
-	onInspectUser,
+	expandedUsername,
+	onToggleExpand,
 	sorting = EMPTY_SORTING,
 	onSortingChange,
 	getUserRowActions,
 	renderRowActions,
+	renderExpandedRow,
+	canEditUser,
+	canDeleteUser,
+	onEditUser,
+	onDeleteUser,
+	onRequestDeleteUser,
+	onOpenQr,
+	linkTemplates,
 	canViewTraffic,
 	emptyState,
 	isRTL,
@@ -352,6 +419,11 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [isDesktop, onSelectionChange, users]);
 
+	const activeColumns = useMemo(
+		() => columns.filter((column) => columnVisibility[column.id] !== false),
+		[columns, columnVisibility],
+	);
+
 	const visibleDesktopColumns = useMemo(
 		() =>
 			fitUserColumnsToWidth(
@@ -378,6 +450,13 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	useEffect(() => {
 		onUnavailableColumnsChange?.(unavailableColumnIds);
 	}, [onUnavailableColumnsChange, unavailableColumnIds]);
+
+	const hiddenDesktopColumnIds = useMemo(() => {
+		const visibleIds = new Set(visibleDesktopColumns.map((col) => col.id));
+		return new Set(
+			columns.filter((col) => !visibleIds.has(col.id)).map((col) => col.id),
+		);
+	}, [columns, visibleDesktopColumns]);
 
 	const rowSelection = useMemo<RowSelectionState>(
 		() =>
@@ -622,12 +701,20 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 						<UserMobileCard
 							key={user.username}
 							user={user}
+							columns={activeColumns}
 							selected={selectedSet.has(user.username)}
-							inspected={inspectedUsername === user.username}
+							expanded={expandedUsername === user.username}
 							canViewTraffic={canViewTraffic}
+							linkTemplates={linkTemplates}
 							getRowActions={getUserRowActions}
+							canEdit={canEditUser(user)}
+							canDelete={canDeleteUser(user)}
 							onSelectChange={handleMobileSelectChange}
-							onInspect={onInspectUser}
+							onToggleExpand={onToggleExpand}
+							onEdit={onEditUser}
+							onDelete={onDeleteUser}
+							onRequestDelete={onRequestDeleteUser}
+							onOpenQr={onOpenQr}
 						/>
 					))}
 				</div>
@@ -810,11 +897,16 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										row={row}
 										user={user}
 										isSelected={row.getIsSelected()}
-										isInspected={inspectedUsername === user.username}
+										isExpanded={expandedUsername === user.username}
 										tableColumns={tableColumns}
 										activeBreakpoint={activeBreakpoint}
-										onInspectUser={onInspectUser}
+										visibleColumnCount={visibleColumnCount}
+										containerWidth={containerWidth}
+										hiddenDesktopColumnIds={hiddenDesktopColumnIds}
+										isCompactActions={isCompactActions}
+										onToggleExpand={onToggleExpand}
 										onRowContextMenu={handleRowContextMenu}
+										renderExpandedRow={renderExpandedRow}
 									/>
 								);
 							})}
