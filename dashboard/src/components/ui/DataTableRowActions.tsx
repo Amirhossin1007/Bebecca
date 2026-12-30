@@ -4,6 +4,9 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "components/ui/tooltip";
@@ -13,6 +16,7 @@ import {
 	type FC,
 	Fragment,
 	type MouseEvent as ReactMouseEvent,
+	type PointerEvent as ReactPointerEvent,
 	type ReactElement,
 	type ReactNode,
 	useState,
@@ -43,6 +47,7 @@ export type RowActionItem = {
 	color?: string;
 	pinned?: boolean;
 	section?: RowActionSection | string;
+	renderSubContent?: (closeMenu: () => void) => ReactNode;
 };
 
 type RowActionsMenuProps = {
@@ -123,6 +128,10 @@ export const groupRowActions = <TAction extends RowActionItem>(
 	return groups;
 };
 
+const stopPropagation = (event: ReactMouseEvent | ReactPointerEvent) => {
+	event.stopPropagation();
+};
+
 export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 	actions,
 	hasActions,
@@ -132,7 +141,6 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 }) => {
 	const { i18n } = useTranslation();
 	const isRTL = i18n.dir(i18n.language) === "rtl";
-	const [hasOpened, setHasOpened] = useState(false);
 	const [open, setOpen] = useState(false);
 	const isLazy = typeof actions === "function";
 	if (isLazy ? hasActions === false : actions.length === 0) return null;
@@ -148,13 +156,9 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 			type="button"
 			aria-label={label}
 			title={nativeTooltip ? label : undefined}
-			onClick={(event: ReactMouseEvent<HTMLButtonElement>) => {
-				event.stopPropagation();
-				if (!hasOpened) {
-					setHasOpened(true);
-					setOpen(true);
-				}
-			}}
+			onPointerDown={stopPropagation}
+			onMouseDown={stopPropagation}
+			onClick={stopPropagation}
 			className={cn(
 				buttonVariants({ variant: "ghost", size: "icon-sm" }),
 				"rounded-[10px] text-panel-text-secondary focus:outline-none! focus-visible:ring-2! focus-visible:ring-panel-accent/60! min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11",
@@ -165,9 +169,8 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 		</button>
 	);
 
-	if (!hasOpened) {
-		return triggerButton;
-	}
+	const bottomPadding =
+		typeof window !== "undefined" && window.innerWidth <= 768 ? 96 : 12;
 
 	return (
 		<DropdownMenu
@@ -191,8 +194,7 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 				collisionPadding={{
 					top: 12,
 					right: 12,
-					bottom:
-						typeof window !== "undefined" && window.innerWidth <= 768 ? 96 : 12,
+					bottom: bottomPadding,
 					left: 12,
 				}}
 				onCloseAutoFocus={(event) => event.preventDefault()}
@@ -202,7 +204,9 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 						event.preventDefault();
 					}
 				}}
-				onClick={(event) => event.stopPropagation()}
+				onPointerDown={stopPropagation}
+				onMouseDown={stopPropagation}
+				onClick={stopPropagation}
 				className="max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
 				{actionGroups.map((group, groupIndex) => (
@@ -210,25 +214,48 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 						{groupIndex > 0 ? (
 							<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
 						) : null}
-						{group.map((action) => (
-							<DropdownMenuItem
-								key={action.id}
-								disabled={action.disabled}
-								className={cn(
-									"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
-									toneClass(action.color, action.isDanger),
-									action.isDanger &&
-										"focus:bg-panel-danger/12 focus:text-red-700 dark:focus:text-red-400",
-								)}
-								onSelect={() => {
-									setOpen(false);
-									action.onClick?.();
-								}}
-							>
-								{action.icon}
-								<span className="truncate">{action.label}</span>
-							</DropdownMenuItem>
-						))}
+						{group.map((action) =>
+							action.renderSubContent ? (
+								<DropdownMenuSub key={action.id}>
+									<DropdownMenuSubTrigger
+										disabled={action.disabled}
+										className="min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0"
+									>
+										{action.icon}
+										<span className="truncate">{action.label}</span>
+									</DropdownMenuSubTrigger>
+									<DropdownMenuSubContent
+										collisionPadding={{
+											top: 12,
+											right: 12,
+											bottom: bottomPadding,
+											left: 12,
+										}}
+										className="max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+									>
+										{action.renderSubContent(() => setOpen(false))}
+									</DropdownMenuSubContent>
+								</DropdownMenuSub>
+							) : (
+								<DropdownMenuItem
+									key={action.id}
+									disabled={action.disabled}
+									className={cn(
+										"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
+										toneClass(action.color, action.isDanger),
+										action.isDanger &&
+											"focus:bg-panel-danger/12 focus:text-red-700 dark:focus:text-red-400",
+									)}
+									onSelect={() => {
+										setOpen(false);
+										action.onClick?.();
+									}}
+								>
+									{action.icon}
+									<span className="truncate">{action.label}</span>
+								</DropdownMenuItem>
+							),
+						)}
 					</Fragment>
 				))}
 			</DropdownMenuContent>

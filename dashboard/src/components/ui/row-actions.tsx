@@ -30,6 +30,8 @@ export const RowActionButton = forwardRef<
 		nativeTooltip = false,
 		className,
 		type = "button",
+		onPointerDown,
+		onMouseDown,
 		...props
 	},
 	ref,
@@ -40,6 +42,14 @@ export const RowActionButton = forwardRef<
 			type={type}
 			aria-label={label}
 			title={nativeTooltip ? (tooltip ?? label) : undefined}
+			onPointerDown={(event) => {
+				event.stopPropagation();
+				onPointerDown?.(event);
+			}}
+			onMouseDown={(event) => {
+				event.stopPropagation();
+				onMouseDown?.(event);
+			}}
 			className={cn(
 				buttonVariants({ variant: "ghost", size: "icon-sm" }),
 				"rounded-[10px] max-md:size-11",

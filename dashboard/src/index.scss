@@ -220,8 +220,6 @@ body {
 
 .rb-data-table-row {
   position: relative;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 48px;
 }
 
 .rb-data-table-row > td {
@@ -502,8 +500,6 @@ body {
     background: var(--rb-panel-surface);
     padding: 0.8rem;
     overflow: hidden;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 72px;
     transition:
       background-color 140ms ease,
       border-color 140ms ease,
