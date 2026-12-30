@@ -123,184 +123,133 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 		0,
 	);
 	const denominator = totals || total;
-	const secondaryStatuses: ReadonlyArray<{
-		key: Exclude<OverviewStatusKey, "active">;
-		dot: string;
-	}> = [
-		{ key: "expired", dot: "bg-amber-500" },
-		{ key: "limited", dot: "bg-rose-500" },
-		{ key: "on_hold", dot: "bg-violet-500" },
-		{ key: "disabled", dot: "bg-panel-text-muted/70" },
-	];
 
 	return (
 		<section
 			data-slot="users-overview-band"
-			className={cn("flex w-full flex-col gap-2", bare && "gap-1.5")}
+			className={cn(
+				"grid w-full grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4",
+				bare && "gap-2",
+			)}
 			aria-label={t("usersStatusBreakdown")}
 		>
-			<div className="grid w-full grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-				<OverviewCardButton
-					label={t("usersTable.total")}
-					onSelect={() => onSelect({ kind: "all" })}
-					icon={<Users />}
-				>
-					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-						<span
-							dir={numDir}
-							className={cn(
-								"text-xl font-semibold leading-none text-panel-text sm:text-[1.375rem] [unicode-bidi:isolate]",
-								numericClass,
-							)}
-						>
-							{fmtCount(total)}
-						</span>
-						{usersLimit ? (
-							<span
-								dir={numDir}
-								className={cn(
-									"shrink-0 text-xs font-medium text-panel-text-muted [unicode-bidi:isolate]",
-									numericClass,
-								)}
-							>
-								{isFa
-									? `از ${fmtCount(usersLimit)}`
-									: `/ ${fmtCount(usersLimit)}`}
-							</span>
-						) : null}
-					</div>
-				</OverviewCardButton>
-
-				<OverviewCardButton
-					label={t("onlineStatus.online")}
-					active={selection.online}
-					onSelect={() => onSelect({ kind: "online" })}
-					icon={
-						<span className="relative flex items-center justify-center">
-							<Wifi className="size-3.5" />
-							{online > 0 ? (
-								<span className="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-green-600 ring-2 ring-panel-surface dark:bg-panel-success" />
-							) : null}
-						</span>
-					}
-				>
-					<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-						<span
-							dir={numDir}
-							className={cn(
-								"text-xl font-semibold leading-none sm:text-[1.375rem] [unicode-bidi:isolate]",
-								numericClass,
-								selection.online ? "text-panel-accent" : "text-panel-text",
-							)}
-						>
-							{fmtCount(online)}
-						</span>
-						<span
-							dir="ltr"
-							className={cn(
-								"shrink-0 rounded-md bg-panel-elevated/80 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
-								numericClass,
-							)}
-						>
-							{formatLocalizedSharePercent(online, denominator, locale)}
-						</span>
-					</div>
-				</OverviewCardButton>
-
-				<OverviewCardButton
-					label={t("status.active")}
-					active={selection.status === "active"}
-					onSelect={() => onSelect({ kind: "status", status: "active" })}
-					icon={<Activity />}
-				>
-					<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-						<span
-							dir={numDir}
-							className={cn(
-								"text-xl font-semibold leading-none sm:text-[1.375rem] [unicode-bidi:isolate]",
-								numericClass,
-								selection.status === "active"
-									? "text-panel-accent"
-									: "text-panel-text",
-							)}
-						>
-							{fmtCount(active)}
-						</span>
-						<span
-							dir="ltr"
-							className={cn(
-								"shrink-0 rounded-md bg-panel-elevated/80 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
-								numericClass,
-							)}
-						>
-							{formatLocalizedSharePercent(active, denominator, locale)}
-						</span>
-					</div>
-				</OverviewCardButton>
-
-				<OverviewCardButton
-					label={usageLabel ?? t("usersTable.listUsage")}
-					active={selection.usage}
-					onSelect={() => onSelect({ kind: "usage" })}
-					icon={<Database />}
-				>
+			<OverviewCardButton
+				label={t("usersTable.total")}
+				onSelect={() => onSelect({ kind: "all" })}
+				icon={<Users />}
+			>
+				<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 					<span
+						dir={numDir}
 						className={cn(
-							"truncate text-xl font-semibold leading-none sm:text-[1.375rem]",
-							selection.usage ? "text-panel-accent" : "text-panel-text",
+							"text-xl font-semibold leading-none text-panel-text sm:text-[1.375rem] [unicode-bidi:isolate]",
+							numericClass,
 						)}
 					>
-						{usage === null ? (
-							"—"
-						) : (
-							<LocalizedBytesText bytes={usage} decimals={2} lang={locale} />
-						)}
+						{fmtCount(total)}
 					</span>
-				</OverviewCardButton>
-			</div>
-
-			<div className="flex flex-wrap items-center gap-1.5 px-0.5">
-				{secondaryStatuses.map(({ key, dot }) => {
-					const count = breakdown[key] ?? 0;
-					const isSelected = selection.status === key;
-					return (
-						<button
-							key={key}
-							type="button"
-							aria-pressed={isSelected}
-							onClick={() =>
-								onSelect(
-									isSelected
-										? { kind: "all" }
-										: { kind: "status", status: key },
-								)
-							}
+					{usersLimit ? (
+						<span
+							dir={numDir}
 							className={cn(
-								"inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-[background-color,border-color,color] duration-150 max-md:min-h-9",
-								isSelected
-									? "border-panel-accent/55 bg-panel-accent/12 text-panel-accent"
-									: "border-panel-border/70 bg-panel-surface/70 text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:text-panel-text",
+								"shrink-0 text-xs font-medium text-panel-text-muted [unicode-bidi:isolate]",
+								numericClass,
 							)}
 						>
-							<span
-								aria-hidden="true"
-								className={cn("size-1.5 shrink-0 rounded-full", dot)}
-							/>
-							<span>{t(`status.${key}`)}</span>
-							<span
-								dir={numDir}
-								className={cn(
-									"font-semibold [unicode-bidi:isolate]",
-									isSelected ? "text-panel-accent" : "text-panel-text",
-									numericClass,
-								)}
-							>
-								{fmtCount(count)}
-							</span>
-						</button>
-					);
-				})}
-			</div>
+							{isFa
+								? `از ${fmtCount(usersLimit)}`
+								: `/ ${fmtCount(usersLimit)}`}
+						</span>
+					) : null}
+				</div>
+			</OverviewCardButton>
+
+			<OverviewCardButton
+				label={t("onlineStatus.online")}
+				active={selection.online}
+				onSelect={() => onSelect({ kind: "online" })}
+				icon={
+					<span className="relative flex items-center justify-center">
+						<Wifi className="size-3.5" />
+						{online > 0 ? (
+							<span className="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-green-600 ring-2 ring-panel-surface dark:bg-panel-success" />
+						) : null}
+					</span>
+				}
+			>
+				<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+					<span
+						dir={numDir}
+						className={cn(
+							"text-xl font-semibold leading-none sm:text-[1.375rem] [unicode-bidi:isolate]",
+							numericClass,
+							selection.online ? "text-panel-accent" : "text-panel-text",
+						)}
+					>
+						{fmtCount(online)}
+					</span>
+					<span
+						dir="ltr"
+						className={cn(
+							"shrink-0 rounded-md bg-panel-elevated/80 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
+							numericClass,
+						)}
+					>
+						{formatLocalizedSharePercent(online, denominator, locale)}
+					</span>
+				</div>
+			</OverviewCardButton>
+
+			<OverviewCardButton
+				label={t("status.active")}
+				active={selection.status === "active"}
+				onSelect={() => onSelect({ kind: "status", status: "active" })}
+				icon={<Activity />}
+			>
+				<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+					<span
+						dir={numDir}
+						className={cn(
+							"text-xl font-semibold leading-none sm:text-[1.375rem] [unicode-bidi:isolate]",
+							numericClass,
+							selection.status === "active"
+								? "text-panel-accent"
+								: "text-panel-text",
+						)}
+					>
+						{fmtCount(active)}
+					</span>
+					<span
+						dir="ltr"
+						className={cn(
+							"shrink-0 rounded-md bg-panel-elevated/80 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
+							numericClass,
+						)}
+					>
+						{formatLocalizedSharePercent(active, denominator, locale)}
+					</span>
+				</div>
+			</OverviewCardButton>
+
+			<OverviewCardButton
+				label={usageLabel ?? t("usersTable.listUsage")}
+				active={selection.usage}
+				onSelect={() => onSelect({ kind: "usage" })}
+				icon={<Database />}
+			>
+				<span
+					className={cn(
+						"truncate text-xl font-semibold leading-none sm:text-[1.375rem]",
+						selection.usage ? "text-panel-accent" : "text-panel-text",
+					)}
+				>
+					{usage === null ? (
+						"—"
+					) : (
+						<LocalizedBytesText bytes={usage} decimals={2} lang={locale} />
+					)}
+				</span>
+			</OverviewCardButton>
 		</section>
 	);
 });

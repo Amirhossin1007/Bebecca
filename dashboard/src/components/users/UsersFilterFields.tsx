@@ -2,15 +2,7 @@ import {
 	LabelFilter,
 	type LabelFilterValue,
 } from "components/labels/LabelFilter";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "components/ui/collapsible";
 import { Checkbox } from "components/ui/checkbox";
-import { cn } from "lib/cn";
-import { ChevronDown } from "lucide-react";
-import { type FC, useState } from "react";
 import {
 	Select,
 	SelectContent,
@@ -20,6 +12,7 @@ import {
 	SelectValue,
 } from "components/ui/select";
 import { ADVANCED_FILTER_OPTIONS } from "constants/advancedFilters";
+import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import type { Admin } from "types/Admin";
 import type { ServiceSummary } from "types/Service";
@@ -60,7 +53,6 @@ export const UsersFilterFields: FC<UsersFilterFieldsProps> = ({
 	onLabelFilterChange,
 }) => {
 	const { t } = useTranslation();
-	const [moreOpen, setMoreOpen] = useState(false);
 
 	const getFilterLabel = (filterKey: string) => {
 		const option = ADVANCED_FILTER_OPTIONS.find(
@@ -69,70 +61,24 @@ export const UsersFilterFields: FC<UsersFilterFieldsProps> = ({
 		return option ? t(option.labelKey, option.fallback) : filterKey;
 	};
 
-	const SECONDARY_FILTER_KEYS = new Set([
-		"offline_24h",
-		"sub_stale_24h",
-		"sub_never_updated",
-	]);
-	const visibleOptions = ADVANCED_FILTER_OPTIONS.filter(
-		(option) => option.key !== "top_speed" || canViewTraffic,
-	);
-	const primaryOptions = visibleOptions.filter(
-		(option) => !SECONDARY_FILTER_KEYS.has(option.key),
-	);
-	const secondaryOptions = visibleOptions.filter((option) =>
-		SECONDARY_FILTER_KEYS.has(option.key),
-	);
-
 	return (
-		<div className="flex flex-col gap-3.5">
-			<div className="grid grid-cols-2 gap-1">
-				{primaryOptions.map((option) => (
+		<div className="flex flex-col gap-4">
+			<div className="flex flex-col gap-1">
+				{ADVANCED_FILTER_OPTIONS.filter(
+					(option) => option.key !== "top_speed" || canViewTraffic,
+				).map((option) => (
 					<label
 						key={option.key}
-						className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-[10px] px-2 text-xs font-medium text-panel-text transition-colors select-none min-[769px]:hover:bg-panel-elevated/70 max-md:min-h-11"
+						className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2 text-sm text-panel-text transition-colors select-none min-[769px]:hover:bg-panel-elevated/70 max-md:min-h-11"
 					>
 						<Checkbox
 							checked={activeFilters.includes(option.key)}
 							onCheckedChange={() => onToggleAdvancedFilter(option.key)}
 						/>
-						<span className="truncate">{getFilterLabel(option.key)}</span>
+						<span>{getFilterLabel(option.key)}</span>
 					</label>
 				))}
 			</div>
-
-			{secondaryOptions.length > 0 ? (
-				<Collapsible
-					open={moreOpen}
-					onOpenChange={setMoreOpen}
-					className="overflow-hidden rounded-[12px] border border-panel-border/70 bg-panel-elevated/20"
-				>
-					<CollapsibleTrigger className="flex min-h-9 w-full cursor-pointer items-center justify-between px-3 text-xs font-medium text-panel-text-secondary max-md:min-h-11">
-						<span>{t("filters.advancedButton")}</span>
-						<ChevronDown
-							aria-hidden="true"
-							className={cn(
-								"size-3.5 shrink-0 text-panel-text-muted transition-transform duration-150",
-								moreOpen && "rotate-180",
-							)}
-						/>
-					</CollapsibleTrigger>
-					<CollapsibleContent className="flex flex-col gap-0.5 border-t border-panel-border/60 p-1.5">
-						{secondaryOptions.map((option) => (
-							<label
-								key={option.key}
-								className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[9px] px-2 text-xs text-panel-text transition-colors select-none min-[769px]:hover:bg-panel-elevated/70 max-md:min-h-11"
-							>
-								<Checkbox
-									checked={activeFilters.includes(option.key)}
-									onCheckedChange={() => onToggleAdvancedFilter(option.key)}
-								/>
-								<span>{getFilterLabel(option.key)}</span>
-							</label>
-						))}
-					</CollapsibleContent>
-				</Collapsible>
-			) : null}
 
 			<div className="flex flex-col gap-3 border-t border-panel-border pt-4">
 				<div className="flex flex-col gap-1.5">

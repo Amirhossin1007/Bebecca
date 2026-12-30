@@ -4,8 +4,11 @@ import {
 	RowActionsMenu,
 } from "components/ui";
 import {
+	DropdownMenu,
+	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
+	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
 import { RowActionButton } from "components/ui/row-actions";
 import { toast } from "components/ui/sonner";
@@ -16,6 +19,7 @@ import {
 	Copy,
 	Download,
 	Eye,
+	FileCode2,
 	Link2,
 	LoaderCircle,
 	Pencil,
@@ -404,6 +408,51 @@ export const FormatMenuItems: FC<{
 	);
 };
 
+const QuickFormatDropdown: FC<{
+	user: ActionButtonsUser;
+	isRTL?: boolean;
+}> = ({ user, isRTL }) => {
+	const { t } = useTranslation();
+	const [open, setOpen] = useState(false);
+
+	return (
+		<DropdownMenu
+			dir={isRTL ? "rtl" : "ltr"}
+			modal={false}
+			open={open}
+			onOpenChange={setOpen}
+		>
+			<DropdownMenuTrigger asChild>
+				<RowActionButton
+					nativeTooltip
+					label={t("qrHub.quickFormats")}
+					icon={<FileCode2 aria-hidden="true" />}
+				/>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent
+				align="end"
+				sideOffset={4}
+				collisionPadding={{
+					top: 12,
+					right: 12,
+					bottom:
+						typeof window !== "undefined" && window.innerWidth <= 768 ? 96 : 12,
+					left: 12,
+				}}
+				onCloseAutoFocus={(event) => event.preventDefault()}
+				onPointerDown={(event) => event.stopPropagation()}
+				onMouseDown={(event) => event.stopPropagation()}
+				onClick={(event) => event.stopPropagation()}
+				className="max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[216px] overflow-y-auto overscroll-contain rounded-[14px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+			>
+				{open ? (
+					<FormatMenuItems user={user} onDone={() => setOpen(false)} />
+				) : null}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+};
+
 type UserRowActionButtonsProps = {
 	user: ActionButtonsUser;
 	onViewDetails?: (user: UserListItem) => void;
@@ -494,6 +543,7 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 								);
 						}}
 					/>
+					<QuickFormatDropdown user={user} isRTL={isRTL} />
 					<RowActionButton
 						nativeTooltip
 						label={t("usersTable.qrCode")}

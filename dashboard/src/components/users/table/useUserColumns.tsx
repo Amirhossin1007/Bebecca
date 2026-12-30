@@ -178,15 +178,14 @@ export const useUserColumns = ({
 				tooltip: true,
 				cell: (user) => (
 					<p
+						dir="auto"
 						className={cn(
-							"max-w-full truncate text-start text-[13px] font-medium",
+							"max-w-full truncate text-start text-[13px] font-medium [unicode-bidi:isolate]",
 							user.group ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
 						{user.group ? (
-							<span dir="auto" className="[unicode-bidi:isolate]">
-								<AppleEmojiText>{user.group.name}</AppleEmojiText>
-							</span>
+							<AppleEmojiText>{user.group.name}</AppleEmojiText>
 						) : (
 							"—"
 						)}
@@ -277,7 +276,6 @@ export const useUserColumns = ({
 					id: "speed",
 					menuLabel: t("usersView.fields.speed"),
 					header: t("usersTable.speed"),
-					sortable: true,
 					minWidth: "96px",
 					maxWidth: "138px",
 					headerAlign: "start",

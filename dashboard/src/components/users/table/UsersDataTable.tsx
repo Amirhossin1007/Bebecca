@@ -355,7 +355,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			? containerWidth
 			: DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
 	const isCompactActions = compactRowActions || effectiveWidth < 920;
-	const actionsWidthPx = isCompactActions ? 48 : 186;
+	const actionsWidthPx = isCompactActions ? 48 : 220;
 
 	useEffect(() => {
 		if (users.length === 0) return;
@@ -771,24 +771,17 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 														)}
 													</span>
 													{sorted ? (
-														(() => {
-															const isDefaultSort =
-																sorted.id === "created_at" && sorted.desc;
-															const arrowClass = isDefaultSort
-																? "size-3.5 shrink-0 text-panel-text-muted/80"
-																: "size-3.5 shrink-0 text-panel-accent";
-															return sorted.desc ? (
-																<ArrowDown
-																	aria-hidden="true"
-																	className={arrowClass}
-																/>
-															) : (
-																<ArrowUp
-																	aria-hidden="true"
-																	className={arrowClass}
-																/>
-															);
-														})()
+														sorted.desc ? (
+															<ArrowDown
+																aria-hidden="true"
+																className="size-3.5 shrink-0 text-panel-accent"
+															/>
+														) : (
+															<ArrowUp
+																aria-hidden="true"
+																className="size-3.5 shrink-0 text-panel-accent"
+															/>
+														)
 													) : (
 														<ArrowUpDown
 															aria-hidden="true"

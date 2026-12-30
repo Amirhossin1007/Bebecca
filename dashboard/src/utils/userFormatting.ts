@@ -250,6 +250,7 @@ export const formatLocalizedDateTime = (
 					hour12: false,
 				}
 			: {}),
+		...(fa ? { timeZone: "Asia/Tehran" } : {}),
 		numberingSystem: fa ? "arabext" : "latn",
 	};
 	const formatted = new Intl.DateTimeFormat(
@@ -309,11 +310,13 @@ export const formatLocalizedChartDate = (
 						hour: "2-digit",
 						minute: "2-digit",
 						hour12: false,
+						timeZone: "Asia/Tehran",
 						numberingSystem: "arabext",
 					}
 				: {
 						month: "2-digit",
 						day: "2-digit",
+						timeZone: "Asia/Tehran",
 						numberingSystem: "arabext",
 					}
 			: granularity === "hour"
@@ -323,12 +326,14 @@ export const formatLocalizedChartDate = (
 						hour: "2-digit",
 						minute: "2-digit",
 						hour12: false,
+						timeZone: "Asia/Tehran",
 						numberingSystem: "arabext",
 					}
 				: {
 						year: "numeric",
 						month: "2-digit",
 						day: "2-digit",
+						timeZone: "Asia/Tehran",
 						numberingSystem: "arabext",
 					};
 		return new Intl.DateTimeFormat("fa-IR-u-ca-persian", options)
