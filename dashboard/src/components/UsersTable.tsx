@@ -45,10 +45,7 @@ import {
 import { CustomizeUserView } from "./users/table/CustomizeUserView";
 import { UserDetailsModal } from "./users/table/UserDetailsModal";
 import { UserIPsModal } from "./users/table/UserIPsModal";
-import {
-	toMenuItems,
-	UserRowActionButtons,
-} from "./users/table/UserRowActionButtons";
+import { UserRowActionButtons } from "./users/table/UserRowActionButtons";
 import { UsersDataTable } from "./users/table/UsersDataTable";
 import { UsersEmptyState } from "./users/table/UsersEmptyState";
 import { useUserColumns } from "./users/table/useUserColumns";
@@ -288,6 +285,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 		handleCopyIPs,
 		handleDeleteUser,
 		getUserRowActions,
+		buildUserMenuItems,
 	} = useUserRowActions({
 		userData,
 		canOpenUserDialog,
@@ -418,30 +416,19 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[onEditingUser],
 	);
 
-	const buildFullMenuActions = useCallback(
-		(user: UserListItem) => toMenuItems(getUserRowActions(user), user),
-		[getUserRowActions],
-	);
-
 	const renderRowActions = useCallback(
 		(user: UserListItem, compact: boolean) => (
 			<UserRowActionButtons
 				user={user}
 				isRTL={isRTL}
 				menuOnly={compact}
-				buildMenuActions={buildFullMenuActions}
+				buildMenuActions={buildUserMenuItems}
 				hasMenuActions
 				onViewDetails={handleInspectUser}
 				onEditUser={canEditRow(user) ? handleEditUser : undefined}
 			/>
 		),
-		[
-			buildFullMenuActions,
-			canEditRow,
-			handleEditUser,
-			handleInspectUser,
-			isRTL,
-		],
+		[buildUserMenuItems, canEditRow, handleEditUser, handleInspectUser, isRTL],
 	);
 
 	const handleClearFiltersFromEmpty = useCallback(() => {
@@ -624,7 +611,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 								onInspectUser={handleInspectUser}
 								sorting={userSorting}
 								onSortingChange={handleTableSortingChange}
-								getUserRowActions={getUserRowActions}
+								getUserMenuItems={buildUserMenuItems}
 								renderRowActions={renderRowActions}
 								canViewTraffic={canViewTraffic}
 								emptyState={emptyStateNode}

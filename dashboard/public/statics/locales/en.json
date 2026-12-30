@@ -4879,8 +4879,6 @@
 	"qrHub.format.clashMeta": "Clash Meta",
 	"qrHub.format.clash": "Clash",
 	"qrHub.format.outline": "Outline",
-	"qrHub.format.happ": "Happ",
-	"qrHub.format.incy": "Incy",
 	"qrHub.format.shadowrocket": "Shadowrocket",
 	"qrHub.format.openvpn": "OpenVPN",
 	"qrHub.format.wireguard": "WireGuard",
@@ -4890,5 +4888,9 @@
 	"qrHub.direct.server": "Server",
 	"qrHub.direct.port": "Port",
 	"qrHub.direct.password": "Password",
-	"qrHub.direct.copyGuide": "Copy guide"
+	"qrHub.direct.copyGuide": "Copy guide",
+	"qrHub.formatsMenu": "Formats & download",
+	"qrHub.openVpnTab": "All VPN profiles",
+	"qrHub.itemsList": "Individual configs",
+	"qrHub.fullFile": "Full file"
 }

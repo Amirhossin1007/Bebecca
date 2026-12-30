@@ -1,13 +1,13 @@
-import type { DataTableRowAction } from "components/ui";
+import type { DataTableRowAction, RowActionItem } from "components/ui";
 import { getApiErrorMessage } from "components/users/apiError";
 import { useDashboard } from "contexts/DashboardContext";
 import {
 	Ban,
 	BarChart3,
 	Check,
-	Copy,
 	CopyPlus,
 	Eye,
+	FileCode2,
 	Globe,
 	Link2,
 	Pencil,
@@ -16,7 +16,7 @@ import {
 	Trash2,
 	Unlink,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fetch } from "service/http";
 import type { UserApi, UserListItem } from "types/User";
@@ -25,7 +25,8 @@ import {
 	isUserManagementLocked,
 } from "utils/adminTraffic";
 import { copyTextToClipboard } from "utils/clipboard";
-import { generateUserLinks, hasUserLinks } from "utils/userLinks";
+import { generateUserLinks } from "utils/userLinks";
+import { FormatMenuItems } from "./UserRowActionButtons";
 import {
 	deduplicateUserIPRecords,
 	formatUserIPRecords,
@@ -83,6 +84,11 @@ export const useUserRowActions = ({
 	const linkTemplates = useDashboard((state) => state.linkTemplates);
 
 	const [contextAction, setContextAction] = useState<string | null>(null);
+	const contextActionRef = useRef<string | null>(null);
+	const setActiveAction = useCallback((next: string | null) => {
+		contextActionRef.current = next;
+		setContextAction(next);
+	}, []);
 	const [ipDialog, setIPDialog] = useState<UserIPDialogState | null>(null);
 	const [usageDialogUser, setUsageDialogUser] = useState<UserListItem | null>(
 		null,
@@ -117,7 +123,8 @@ export const useUserRowActions = ({
 	const updateUserStatus = useCallback(
 		async (user: UserListItem, nextStatus: "disabled" | "active") => {
 			const actionKey = nextStatus === "disabled" ? "disable" : "enable";
-			setContextAction(actionKey);
+			if (contextActionRef.current === actionKey) return;
+			setActiveAction(actionKey);
 			try {
 				await fetch(`/v2/users/${encodeURIComponent(user.username)}`, {
 					method: "PUT",
@@ -136,10 +143,10 @@ export const useUserRowActions = ({
 			} catch (error) {
 				notify(getApiErrorMessage(error, t("error")), "error");
 			} finally {
-				setContextAction(null);
+				setActiveAction(null);
 			}
 		},
-		[notify, refetchUsers, t],
+		[notify, refetchUsers, setActiveAction, t],
 	);
 
 	const requestDisableUser = useCallback(
@@ -174,7 +181,8 @@ export const useUserRowActions = ({
 
 	const handleGetIPs = useCallback(
 		async (user: UserListItem) => {
-			setContextAction("ips");
+			if (contextActionRef.current === "ips") return;
+			setActiveAction("ips");
 			setIPDialog({ username: user.username, records: [] });
 			try {
 				const response = await fetch<UserIPsResponse>(
@@ -196,10 +204,10 @@ export const useUserRowActions = ({
 						: current,
 				);
 			} finally {
-				setContextAction(null);
+				setActiveAction(null);
 			}
 		},
-		[t],
+		[setActiveAction, t],
 	);
 
 	const handleCopyIPs = useCallback(async () => {
@@ -216,7 +224,7 @@ export const useUserRowActions = ({
 
 	const handleDeleteUser = useCallback(
 		async (user: UserListItem) => {
-			setContextAction("delete");
+			setActiveAction("delete");
 			try {
 				await deleteUser(user);
 				notify(
@@ -228,10 +236,10 @@ export const useUserRowActions = ({
 			} catch (error) {
 				notify(getApiErrorMessage(error, t("error")), "error");
 			} finally {
-				setContextAction(null);
+				setActiveAction(null);
 			}
 		},
-		[deleteUser, notify, refetchUsers, t],
+		[deleteUser, notify, refetchUsers, setActiveAction, t],
 	);
 
 	const getUserRowActions = useCallback(
@@ -241,9 +249,57 @@ export const useUserRowActions = ({
 				user.service_id,
 			);
 			const subscriptionLink = formatUserLink(user.subscription_url);
-			const configAvailable = hasUserLinks(user, linkTemplates);
 
-			const actions: DataTableRowAction<UserListItem>[] = [];
+			const actions: DataTableRowAction<UserListItem>[] = [
+				{
+					id: "copy-subscription",
+					section: "access",
+					label: t("usersTable.copyLink"),
+					icon: <Link2 className="size-4" />,
+					disabled: !subscriptionLink,
+					onClick: () =>
+						void copyUserText(
+							subscriptionLink,
+							t("usersTable.subscriptionCopied"),
+						),
+				},
+				{
+					id: "qr",
+					section: "access",
+					label: t("usersTable.qrCode"),
+					icon: <QrCode className="size-4" />,
+					onClick: () => {
+						const links = generateUserLinks(user, linkTemplates);
+						setQRCode(links, user.username);
+						setSubLink(subscriptionLink);
+					},
+				},
+				{
+					id: "view-details",
+					section: "inspect",
+					label: t("usersTable.viewDetails"),
+					icon: <Eye className="size-4" />,
+					onClick: () => onViewDetails(user),
+				},
+			];
+
+			if (canViewTraffic) {
+				actions.push({
+					id: "usage-history",
+					section: "inspect",
+					label: t("usersTable.usageHistory"),
+					icon: <BarChart3 className="size-4" />,
+					onClick: () => setUsageDialogUser(user),
+				});
+			}
+
+			actions.push({
+				id: "get-ips",
+				section: "inspect",
+				label: t("usersTable.getIps"),
+				icon: <Globe className="size-4" />,
+				onClick: () => void handleGetIPs(user),
+			});
 
 			if (canOpenUserDialog && !rowManagementLocked) {
 				actions.push({
@@ -262,78 +318,6 @@ export const useUserRowActions = ({
 				});
 			}
 
-			actions.push(
-				{
-					id: "copy-subscription",
-					section: "access",
-					label: t("usersTable.copyLink"),
-					icon: <Link2 className="size-4" />,
-					disabled: !subscriptionLink,
-					onClick: () =>
-						void copyUserText(
-							subscriptionLink,
-							t("usersTable.subscriptionCopied"),
-						),
-				},
-				{
-					id: "copy-configs",
-					section: "access",
-					label: t("usersTable.copyConfigs"),
-					icon: <Copy className="size-4" />,
-					disabled: !configAvailable,
-					onClick: () => {
-						const links = generateUserLinks(user, linkTemplates);
-						void copyUserText(links.join("\n"), t("usersTable.configsCopied"));
-					},
-				},
-				{
-					id: "copy-id",
-					section: "access",
-					label: t("usersTable.copyId"),
-					icon: <Copy className="size-4" />,
-					onClick: () =>
-						void copyUserText(String(user.id), t("usersTable.idCopied")),
-				},
-				{
-					id: "qr",
-					section: "access",
-					label: t("usersTable.qrCode"),
-					icon: <QrCode className="size-4" />,
-					onClick: () => {
-						const links = generateUserLinks(user, linkTemplates);
-						setQRCode(links, user.username);
-						setSubLink(subscriptionLink);
-					},
-				},
-			);
-
-			actions.push({
-				id: "view-details",
-				section: "inspect",
-				label: t("usersTable.viewDetails"),
-				icon: <Eye className="size-4" />,
-				onClick: () => onViewDetails(user),
-			});
-
-			if (canViewTraffic) {
-				actions.push({
-					id: "usage-history",
-					section: "inspect",
-					label: t("usersTable.usageHistory"),
-					icon: <BarChart3 className="size-4" />,
-					onClick: () => setUsageDialogUser(user),
-				});
-			}
-
-			actions.push({
-				id: "get-ips",
-				section: "inspect",
-				label: t("usersTable.getIps"),
-				icon: <Globe className="size-4" />,
-				disabled: contextAction === "ips",
-				onClick: () => void handleGetIPs(user),
-			});
-
 			if (
 				canToggleUserStatus &&
 				!rowManagementLocked &&
@@ -344,7 +328,6 @@ export const useUserRowActions = ({
 					section: "lifecycle",
 					label: t("usersTable.disableUser"),
 					icon: <Ban className="size-4" />,
-					disabled: contextAction === "disable",
 					onClick: () => requestDisableUser(user),
 				});
 			}
@@ -359,7 +342,6 @@ export const useUserRowActions = ({
 					section: "lifecycle",
 					label: t("usersTable.enableUser"),
 					icon: <Check className="size-4" />,
-					disabled: contextAction === "enable",
 					onClick: () => requestEnableUser(user),
 				});
 			}
@@ -370,7 +352,6 @@ export const useUserRowActions = ({
 					section: "lifecycle",
 					label: t("usersTable.resetUsage"),
 					icon: <RefreshCw className="size-4" />,
-					disabled: contextAction === "reset",
 					onClick: () => handleResetUsage(user),
 				});
 			}
@@ -381,7 +362,6 @@ export const useUserRowActions = ({
 					section: "lifecycle",
 					label: t("usersTable.revokeSub"),
 					icon: <Unlink className="size-4" />,
-					disabled: contextAction === "revoke",
 					onClick: () => handleRevokeSub(user),
 				});
 			}
@@ -406,7 +386,6 @@ export const useUserRowActions = ({
 			canRevokeSubActions,
 			canToggleUserStatus,
 			canViewTraffic,
-			contextAction,
 			copyUserText,
 			handleGetIPs,
 			handleResetUsage,
@@ -425,6 +404,41 @@ export const useUserRowActions = ({
 		],
 	);
 
+	const buildUserMenuItems = useCallback(
+		(user: UserListItem): RowActionItem[] => {
+			const base: RowActionItem[] = getUserRowActions(user).map((action) => ({
+				id: action.id,
+				label: action.label,
+				icon: action.icon,
+				color: action.color,
+				isDanger: action.isDanger,
+				section: action.section,
+				disabled:
+					typeof action.disabled === "function"
+						? action.disabled(user)
+						: action.disabled,
+				onClick: action.onClick ? () => action.onClick?.(user) : undefined,
+			}));
+			const qrIdx = base.findIndex((item) => item.id === "qr");
+			const formatsSub: RowActionItem = {
+				id: "formats-submenu",
+				section: "access",
+				label: t("qrHub.formatsMenu"),
+				icon: <FileCode2 className="size-4" />,
+				renderSubContent: (closeMenu) => (
+					<FormatMenuItems user={user} onDone={closeMenu} />
+				),
+			};
+			if (qrIdx >= 0) {
+				base.splice(qrIdx, 0, formatsSub);
+			} else {
+				base.unshift(formatsSub);
+			}
+			return base;
+		},
+		[getUserRowActions, t],
+	);
+
 	return {
 		contextAction,
 		ipDialog,
@@ -438,5 +452,6 @@ export const useUserRowActions = ({
 		handleCopyIPs,
 		handleDeleteUser,
 		getUserRowActions,
+		buildUserMenuItems,
 	};
 };

@@ -1,23 +1,23 @@
 import { OnlineStatus } from "components/OnlineStatus";
 import { UserOnlineBadge } from "components/users";
-import { USER_STATUS_TONES } from "components/users/userColors";
-import { useDashboard } from "contexts/DashboardContext";
-import { cn } from "lib/cn";
-import { ArrowDown, ArrowUp } from "lucide-react";
-import type { FC } from "react";
-import { useTranslation } from "react-i18next";
-import type { UserListItem } from "types/User";
 import {
 	LocalizedBytesText,
 	LocalizedSpeedText,
 	LocalizedUsagePairText,
 } from "components/users/LocalizedNumber";
+import { USER_STATUS_TONES } from "components/users/userColors";
+import { useDashboard } from "contexts/DashboardContext";
+import { cn } from "lib/cn";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { type FC, memo } from "react";
+import { useTranslation } from "react-i18next";
+import type { UserListItem } from "types/User";
 
 export const UserStatusLabel: FC<{
 	status: UserListItem["status"];
 	pill?: boolean;
 	className?: string;
-}> = ({ status, pill = false, className }) => {
+}> = memo(({ status, pill = false, className }) => {
 	const { t } = useTranslation();
 	const tone = USER_STATUS_TONES[status] ?? USER_STATUS_TONES.disabled;
 
@@ -40,18 +40,23 @@ export const UserStatusLabel: FC<{
 			<span>{t(`status.${status}`)}</span>
 		</span>
 	);
-};
+});
 
 export const UserSpeed: FC<{
 	user: UserListItem;
 	inline?: boolean;
 	className?: string;
-}> = ({ user, inline = false, className }) => {
+}> = memo(({ user, inline = false, className }) => {
 	const { t, i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
-	const liveStats = useDashboard((state) => state.liveUserStats[user.id]);
-	const upload = liveStats?.upload_speed ?? user.upload_speed ?? 0;
-	const download = liveStats?.download_speed ?? user.download_speed ?? 0;
+	const liveUpload = useDashboard(
+		(state) => state.liveUserStats[user.id]?.upload_speed,
+	);
+	const liveDownload = useDashboard(
+		(state) => state.liveUserStats[user.id]?.download_speed,
+	);
+	const upload = liveUpload ?? user.upload_speed ?? 0;
+	const download = liveDownload ?? user.download_speed ?? 0;
 	if (upload === 0 && download === 0) {
 		return (
 			<p
@@ -90,57 +95,61 @@ export const UserSpeed: FC<{
 			</p>
 		</div>
 	);
-};
+});
 
-export const UserPresence: FC<{ user: UserListItem }> = ({ user }) => {
+export const UserPresence: FC<{ user: UserListItem }> = memo(({ user }) => {
 	const isOnline = useDashboard(
 		(state) => state.liveUserStats[user.id]?.is_online,
 	);
 	return <UserOnlineBadge isOnline={isOnline ?? user.is_online} />;
-};
+});
 
-export const UserConnectionMeta: FC<{ user: UserListItem }> = ({ user }) => {
-	const liveIsOnline = useDashboard(
-		(state) => state.liveUserStats[user.id]?.is_online,
-	);
-	const isOnline = liveIsOnline ?? user.is_online;
-	return (
-		<OnlineStatus
-			lastOnline={user.online_at ?? null}
-			isOnline={isOnline}
-			withMargin={false}
-			compact
-			className={cn(
-				"text-[11px] leading-tight",
-				isOnline ? "font-medium" : "font-normal text-panel-text-muted",
-			)}
-		/>
-	);
-};
+export const UserConnectionMeta: FC<{ user: UserListItem }> = memo(
+	({ user }) => {
+		const liveIsOnline = useDashboard(
+			(state) => state.liveUserStats[user.id]?.is_online,
+		);
+		const isOnline = liveIsOnline ?? user.is_online;
+		return (
+			<OnlineStatus
+				lastOnline={user.online_at ?? null}
+				isOnline={isOnline}
+				withMargin={false}
+				compact
+				className={cn(
+					"text-[11px] leading-tight",
+					isOnline ? "font-medium" : "font-normal text-panel-text-muted",
+				)}
+			/>
+		);
+	},
+);
 
-export const MobileUserOnlineDot: FC<{ user: UserListItem }> = ({ user }) => {
-	const liveIsOnline = useDashboard(
-		(state) => state.liveUserStats[user.id]?.is_online,
-	);
-	const isOnline = liveIsOnline ?? user.is_online;
-	return (
-		<span
-			data-slot="user-mobile-online-dot"
-			data-online={isOnline ? "true" : "false"}
-			aria-hidden="true"
-			className={cn(
-				"inline-block size-2 shrink-0 rounded-full",
-				isOnline
-					? "bg-green-600 ring-2 ring-green-600/20 dark:bg-panel-success dark:ring-panel-success/20"
-					: "bg-panel-text-muted/45",
-			)}
-		/>
-	);
-};
+export const MobileUserOnlineDot: FC<{ user: UserListItem }> = memo(
+	({ user }) => {
+		const liveIsOnline = useDashboard(
+			(state) => state.liveUserStats[user.id]?.is_online,
+		);
+		const isOnline = liveIsOnline ?? user.is_online;
+		return (
+			<span
+				data-slot="user-mobile-online-dot"
+				data-online={isOnline ? "true" : "false"}
+				aria-hidden="true"
+				className={cn(
+					"inline-block size-2 shrink-0 rounded-full",
+					isOnline
+						? "bg-green-600 ring-2 ring-green-600/20 dark:bg-panel-success dark:ring-panel-success/20"
+						: "bg-panel-text-muted/45",
+				)}
+			/>
+		);
+	},
+);
 
 export const MobileLifetimeDetail: FC<{
 	totalUsedTraffic: number;
-}> = ({ totalUsedTraffic }) => {
+}> = memo(({ totalUsedTraffic }) => {
 	const { i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	return (
@@ -148,12 +157,12 @@ export const MobileLifetimeDetail: FC<{
 			<LocalizedBytesText bytes={totalUsedTraffic} decimals={2} lang={lang} />
 		</p>
 	);
-};
+});
 
 export const MobileUsageDetail: FC<{
 	used: number;
 	total: number | null;
-}> = ({ used, total }) => {
+}> = memo(({ used, total }) => {
 	const { i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	return (
@@ -161,4 +170,4 @@ export const MobileUsageDetail: FC<{
 			<LocalizedUsagePairText used={used} total={total} lang={lang} />
 		</p>
 	);
-};
+});

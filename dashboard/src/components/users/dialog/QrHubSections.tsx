@@ -12,7 +12,7 @@ import {
 	Wifi,
 } from "lucide-react";
 import { QRCodeCanvas } from "qrcode.react";
-import { type FC, useEffect, useState } from "react";
+import { type FC, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	type AdminL2TPInfo,
@@ -45,14 +45,28 @@ const FORMAT_LABELS: ReadonlyArray<{
 	},
 	{ id: "clash", labelKey: "qrHub.format.clash", fallback: "Clash" },
 	{ id: "outline", labelKey: "qrHub.format.outline", fallback: "Outline" },
-	{ id: "happ", labelKey: "qrHub.format.happ", fallback: "Happ" },
-	{ id: "incy", labelKey: "qrHub.format.incy", fallback: "Incy" },
 	{
 		id: "shadowrocket",
 		labelKey: "qrHub.format.shadowrocket",
 		fallback: "Shadowrocket",
 	},
 ];
+
+type ParsedConfigItem = {
+	id: string;
+	protocol: string;
+	label: string;
+	endpoint: string;
+	copyText: string;
+	qrText: string;
+};
+
+const safeFilenameSlug = (raw: string) =>
+	raw
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9._-]+/g, "-")
+		.replace(/^[-_.]+|[-_.]+$/g, "") || "config";
 
 const parseProtocolAndEndpoint = (link: string) => {
 	const schemeEnd = link.indexOf("://");
@@ -84,17 +98,121 @@ const parseProtocolAndEndpoint = (link: string) => {
 	return { protocol, endpoint };
 };
 
-const encodeBase64Safe = (value: string) => {
+const extractXrayEndpoint = (item: Record<string, unknown>) => {
+	const outbounds = Array.isArray(item.outbounds) ? item.outbounds : [];
+	const target =
+		(outbounds.find(
+			(ob) =>
+				ob &&
+				typeof ob === "object" &&
+				!["freedom", "blackhole", "dns"].includes(
+					String((ob as Record<string, unknown>).protocol ?? ""),
+				),
+		) as Record<string, unknown> | undefined) ?? item;
+	const protocol = String(target.protocol ?? "XRAY").toUpperCase();
+	const settings = target.settings as Record<string, unknown> | undefined;
+	const vnext = Array.isArray(settings?.vnext) ? settings.vnext : [];
+	const servers = Array.isArray(settings?.servers) ? settings.servers : [];
+	const first = (vnext[0] ?? servers[0]) as Record<string, unknown> | undefined;
+	const address = String(first?.address ?? "");
+	const port = first?.port ? String(first.port) : "";
+	const endpoint = address ? (port ? `${address}:${port}` : address) : "";
+	return { protocol, endpoint };
+};
+
+const parseXrayJsonItems = (text: string): ParsedConfigItem[] => {
 	try {
-		const bytes = new TextEncoder().encode(value);
-		let binary = "";
-		for (const byte of bytes) {
-			binary += String.fromCharCode(byte);
-		}
-		return btoa(binary);
+		const parsed = JSON.parse(text) as unknown;
+		const list = Array.isArray(parsed)
+			? parsed
+			: parsed && typeof parsed === "object"
+				? [parsed]
+				: [];
+		return list
+			.filter(
+				(entry): entry is Record<string, unknown> =>
+					Boolean(entry) && typeof entry === "object",
+			)
+			.map((entry, idx) => {
+				const { protocol, endpoint } = extractXrayEndpoint(entry);
+				const remarks = String(entry.remarks ?? entry.remark ?? "").trim();
+				const serialized = JSON.stringify(entry, null, 2);
+				return {
+					id: `xray-${remarks || endpoint || protocol}-${idx}`,
+					protocol,
+					label: remarks || endpoint || `Config ${idx + 1}`,
+					endpoint: remarks ? endpoint : "",
+					copyText: serialized,
+					qrText: JSON.stringify(entry),
+				};
+			});
 	} catch {
-		return "";
+		return [];
 	}
+};
+
+const parseOutlineItems = (text: string): ParsedConfigItem[] => {
+	const trimmed = text.trim();
+	if (!trimmed) return [];
+	if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+		try {
+			const parsed = JSON.parse(trimmed) as unknown;
+			const record =
+				parsed && typeof parsed === "object" && !Array.isArray(parsed)
+					? (parsed as Record<string, unknown>)
+					: null;
+			const rawList = Array.isArray(parsed)
+				? parsed
+				: Array.isArray(record?.servers)
+					? record.servers
+					: [parsed];
+			return rawList
+				.filter(
+					(entry): entry is Record<string, unknown> =>
+						Boolean(entry) && typeof entry === "object",
+				)
+				.map((entry, idx) => {
+					const server = String(entry.server ?? entry.host ?? "").trim();
+					const port = entry.server_port ?? entry.port;
+					const endpoint = server
+						? port
+							? `${server}:${String(port)}`
+							: server
+						: "";
+					const label =
+						String(entry.name ?? entry.remarks ?? entry.tag ?? "").trim() ||
+						endpoint ||
+						`Outline ${idx + 1}`;
+					return {
+						id: `outline-${label}-${idx}`,
+						protocol: "SS",
+						label,
+						endpoint: endpoint && endpoint !== label ? endpoint : "",
+						copyText: JSON.stringify(entry, null, 2),
+						qrText: JSON.stringify(entry),
+					};
+				});
+		} catch {
+			return [];
+		}
+	}
+	return trimmed
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0)
+		.map((line, idx) => {
+			const { protocol, endpoint } = parseProtocolAndEndpoint(line);
+			const label =
+				getConfigLabelFromLink(line) || endpoint || `Outline ${idx + 1}`;
+			return {
+				id: `outline-uri-${line}-${idx}`,
+				protocol,
+				label,
+				endpoint: endpoint && endpoint !== label ? endpoint : "",
+				copyText: line,
+				qrText: line,
+			};
+		});
 };
 
 type ConfigsHubTabProps = {
@@ -111,9 +229,13 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	qrSize,
 }) => {
 	const { t } = useTranslation();
-	const formatList = availableFormats
-		? FORMAT_LABELS.filter((item) => availableFormats.includes(item.id))
-		: FORMAT_LABELS.slice(0, 1);
+	const formatList = useMemo(
+		() =>
+			availableFormats
+				? FORMAT_LABELS.filter((item) => availableFormats.includes(item.id))
+				: FORMAT_LABELS.slice(0, 1),
+		[availableFormats],
+	);
 
 	const [selectedFormat, setSelectedFormat] = useState<SubscriptionFormatId>(
 		() => formatList[0]?.id ?? "links",
@@ -126,7 +248,7 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	const [loadingFormat, setLoadingFormat] = useState(false);
 	const [formatError, setFormatError] = useState<string | null>(null);
 	const [copiedKey, setCopiedKey] = useState<string | null>(null);
-	const [expandedQrIndex, setExpandedQrIndex] = useState<number | null>(null);
+	const [expandedQrKey, setExpandedQrKey] = useState<string | null>(null);
 	const [wgQrMode, setWgQrMode] = useState<"config" | "uri">("config");
 
 	useEffect(() => {
@@ -145,7 +267,7 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	}, [formatList, selectedFormat]);
 
 	useEffect(() => {
-		setExpandedQrIndex(null);
+		setExpandedQrKey(null);
 		setFormatError(null);
 		if (selectedFormat === "links") {
 			setFormatText(fallbackLinks.join("\n"));
@@ -193,7 +315,144 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 			.catch(() => toast.error(t("usersTable.copyFailed"), { duration: 1800 }));
 	};
 
+	const parsedItems = useMemo<ParsedConfigItem[]>(() => {
+		if (selectedFormat === "xray-json") return parseXrayJsonItems(formatText);
+		if (selectedFormat === "outline") return parseOutlineItems(formatText);
+		return [];
+	}, [formatText, selectedFormat]);
+
 	const activeLinks = selectedFormat === "links" ? fallbackLinks : [];
+
+	const renderItemRow = (item: ParsedConfigItem, wgConf?: string | null) => {
+		const isQrOpen = expandedQrKey === item.id;
+		const isCopied = copiedKey === item.id;
+		return (
+			<div key={item.id} className="flex flex-col">
+				<div className="flex items-center justify-between gap-2 px-3 py-2.5">
+					<div className="min-w-0 flex-1">
+						<div className="flex min-w-0 items-center gap-1.5">
+							<span
+								dir="ltr"
+								className="shrink-0 rounded-[6px] border border-panel-border/80 bg-panel-surface px-1.5 py-0.5 text-[10px] font-semibold leading-none text-panel-text-muted [unicode-bidi:isolate]"
+							>
+								{item.protocol}
+							</span>
+							<span className="min-w-0 truncate text-[13px] font-medium text-panel-text">
+								<AppleEmojiText>{item.label}</AppleEmojiText>
+							</span>
+						</div>
+						{item.endpoint ? (
+							<p
+								dir="ltr"
+								className="mt-0.5 truncate text-start text-[11px] text-panel-text-muted rb-tabular [unicode-bidi:isolate]"
+							>
+								{item.endpoint}
+							</p>
+						) : null}
+					</div>
+					<div className="flex shrink-0 items-center gap-1">
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon-sm"
+							title={t("copy")}
+							aria-label={t("a11y.copyConfig")}
+							onClick={() =>
+								copyValue(item.id, item.copyText, t("usersTable.configCopied"))
+							}
+							className={cn(
+								"size-8 rounded-[9px] max-md:size-11",
+								isCopied
+									? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success"
+									: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+							)}
+						>
+							{isCopied ? (
+								<Check aria-hidden="true" className="size-3.5" />
+							) : (
+								<Copy aria-hidden="true" className="size-3.5" />
+							)}
+						</Button>
+						<Button
+							type="button"
+							variant={isQrOpen ? "default" : "ghost"}
+							size="icon-sm"
+							aria-label={t("a11y.configQr")}
+							onClick={() => {
+								setExpandedQrKey(isQrOpen ? null : item.id);
+								setWgQrMode("config");
+							}}
+							className={cn(
+								"size-8 rounded-[9px] max-md:size-11",
+								isQrOpen
+									? "bg-panel-accent text-white"
+									: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+							)}
+						>
+							<QrCode aria-hidden="true" className="size-3.5" />
+						</Button>
+					</div>
+				</div>
+				{isQrOpen ? (
+					<div className="flex flex-col items-center gap-3 border-t border-panel-border/50 bg-panel-surface/70 px-3 py-3.5">
+						{wgConf ? (
+							<div className="flex items-center gap-1 rounded-[10px] border border-panel-border/80 bg-panel-elevated/50 p-1">
+								<button
+									type="button"
+									onClick={() => setWgQrMode("config")}
+									className={cn(
+										"h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium max-md:min-h-11",
+										wgQrMode === "config"
+											? "bg-panel-accent text-white"
+											: "text-panel-text-secondary",
+									)}
+								>
+									{t("qrHub.wgConfig")}
+								</button>
+								<button
+									type="button"
+									onClick={() => setWgQrMode("uri")}
+									className={cn(
+										"h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium max-md:min-h-11",
+										wgQrMode === "uri"
+											? "bg-panel-accent text-white"
+											: "text-panel-text-secondary",
+									)}
+								>
+									URI
+								</button>
+							</div>
+						) : null}
+						<div className="rounded-[16px] bg-white p-3 ring-1 ring-black/10">
+							<QRCodeCanvas
+								value={wgConf && wgQrMode === "config" ? wgConf : item.qrText}
+								size={Math.min(qrSize, 190)}
+								level="M"
+								includeMargin={false}
+							/>
+						</div>
+						{wgConf ? (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() =>
+									downloadTextFile(
+										wgConf,
+										`${safeFilenameSlug(username || "user")}-${safeFilenameSlug(item.label)}.conf`,
+									)
+								}
+								className="h-8 gap-1.5 rounded-[10px] border-panel-border/80 bg-panel-surface text-xs max-md:min-h-11"
+							>
+								<Download aria-hidden="true" className="size-3.5" />
+								<span>.conf</span>
+							</Button>
+						) : null}
+					</div>
+				) : null}
+			</div>
+		);
+	};
 
 	return (
 		<div className="flex flex-col gap-3">
@@ -252,7 +511,9 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 					<span>
 						{copiedKey === "format-all"
 							? t("copied")
-							: t("userDialog.links.copyAllConfigs")}
+							: selectedFormat === "links"
+								? t("userDialog.links.copyAllConfigs")
+								: t("copy")}
 					</span>
 				</Button>
 				<Button
@@ -300,157 +561,16 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 								getConfigLabelFromLink(link) ||
 								t("userDialog.links.configFallback", { index: index + 1 });
 							const wgConf = wireguardLinkToConfig(link, username);
-							const isQrOpen = expandedQrIndex === index;
-							const uriCopied = copiedKey === `uri-${index}`;
-							const b64Copied = copiedKey === `b64-${index}`;
-							return (
-								<div key={link} className="flex flex-col">
-									<div className="flex items-center justify-between gap-2 px-3 py-2.5">
-										<div className="min-w-0 flex-1">
-											<div className="flex min-w-0 items-center gap-1.5">
-												<span
-													dir="ltr"
-													className="shrink-0 rounded-[6px] border border-panel-border/80 bg-panel-surface px-1.5 py-0.5 text-[10px] font-semibold leading-none text-panel-text-muted [unicode-bidi:isolate]"
-												>
-													{protocol}
-												</span>
-												<span className="min-w-0 truncate text-[13px] font-medium text-panel-text">
-													<AppleEmojiText>{label}</AppleEmojiText>
-												</span>
-											</div>
-											{endpoint ? (
-												<p
-													dir="ltr"
-													className="mt-0.5 truncate text-start text-[11px] text-panel-text-muted rb-tabular [unicode-bidi:isolate]"
-												>
-													{endpoint}
-												</p>
-											) : null}
-										</div>
-										<div className="flex shrink-0 items-center gap-1">
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon-sm"
-												title={t("copy")}
-												aria-label={t("a11y.copyConfig")}
-												onClick={() =>
-													copyValue(
-														`uri-${index}`,
-														link,
-														t("usersTable.configCopied"),
-													)
-												}
-												className={cn(
-													"size-8 rounded-[9px] max-md:size-11",
-													uriCopied
-														? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success"
-														: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
-												)}
-											>
-												{uriCopied ? (
-													<Check aria-hidden="true" className="size-3.5" />
-												) : (
-													<Copy aria-hidden="true" className="size-3.5" />
-												)}
-											</Button>
-											<Button
-												type="button"
-												variant="ghost"
-												size="sm"
-												title={t("qrHub.copyBase64")}
-												onClick={() =>
-													copyValue(`b64-${index}`, encodeBase64Safe(link))
-												}
-												className={cn(
-													"h-8 rounded-[9px] px-2 text-[11px] font-semibold max-md:min-h-11",
-													b64Copied
-														? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success"
-														: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
-												)}
-											>
-												{b64Copied ? "✓" : "B64"}
-											</Button>
-											<Button
-												type="button"
-												variant={isQrOpen ? "default" : "ghost"}
-												size="icon-sm"
-												aria-label={t("a11y.configQr")}
-												onClick={() => {
-													setExpandedQrIndex(isQrOpen ? null : index);
-													setWgQrMode("config");
-												}}
-												className={cn(
-													"size-8 rounded-[9px] max-md:size-11",
-													isQrOpen
-														? "bg-panel-accent text-white"
-														: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
-												)}
-											>
-												<QrCode aria-hidden="true" className="size-3.5" />
-											</Button>
-										</div>
-									</div>
-									{isQrOpen ? (
-										<div className="flex flex-col items-center gap-3 border-t border-panel-border/50 bg-panel-surface/70 px-3 py-3.5">
-											{wgConf ? (
-												<div className="flex items-center gap-1 rounded-[10px] border border-panel-border/80 bg-panel-elevated/50 p-1">
-													<button
-														type="button"
-														onClick={() => setWgQrMode("config")}
-														className={cn(
-															"h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium max-md:min-h-11",
-															wgQrMode === "config"
-																? "bg-panel-accent text-white"
-																: "text-panel-text-secondary",
-														)}
-													>
-														{t("qrHub.wgConfig")}
-													</button>
-													<button
-														type="button"
-														onClick={() => setWgQrMode("uri")}
-														className={cn(
-															"h-7 cursor-pointer rounded-[7px] px-2.5 text-xs font-medium max-md:min-h-11",
-															wgQrMode === "uri"
-																? "bg-panel-accent text-white"
-																: "text-panel-text-secondary",
-														)}
-													>
-														URI
-													</button>
-												</div>
-											) : null}
-											<div className="rounded-[16px] bg-white p-3 ring-1 ring-black/10">
-												<QRCodeCanvas
-													value={
-														wgConf && wgQrMode === "config" ? wgConf : link
-													}
-													size={Math.min(qrSize, 190)}
-													level="M"
-													includeMargin={false}
-												/>
-											</div>
-											{wgConf ? (
-												<Button
-													type="button"
-													variant="outline"
-													size="sm"
-													onClick={() =>
-														downloadTextFile(
-															wgConf,
-															`${username || "user"}-wg-${index + 1}.conf`,
-														)
-													}
-													className="h-8 gap-1.5 rounded-[10px] border-panel-border/80 bg-panel-surface text-xs max-md:min-h-11"
-												>
-													<Download aria-hidden="true" className="size-3.5" />
-													<span>.conf</span>
-												</Button>
-											) : null}
-										</div>
-									) : null}
-								</div>
+							return renderItemRow(
+								{
+									id: link,
+									protocol,
+									label,
+									endpoint,
+									copyText: link,
+									qrText: link,
+								},
+								wgConf,
 							);
 						})}
 					</div>
@@ -458,6 +578,28 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 			) : !formatText.trim() ? (
 				<div className="rounded-[14px] border border-panel-border/75 bg-panel-elevated/20 px-4 py-8 text-center text-sm text-panel-text-muted">
 					{t("userDialog.links.noConfigs")}
+				</div>
+			) : parsedItems.length > 0 ? (
+				<div className="flex flex-col gap-3">
+					<div className="flex flex-col gap-1.5">
+						<span className="text-[11px] font-semibold text-panel-text-muted">
+							{t("qrHub.itemsList")}
+						</span>
+						<div className="divide-y divide-panel-border/60 overflow-hidden rounded-[14px] border border-panel-border/80 bg-panel-elevated/15">
+							{parsedItems.map((item) => renderItemRow(item))}
+						</div>
+					</div>
+					<details className="overflow-hidden rounded-[14px] border border-panel-border/70 bg-panel-elevated/20">
+						<summary className="cursor-pointer px-3 py-2 text-xs font-medium text-panel-text-secondary select-none">
+							{t("qrHub.fullFile")}
+						</summary>
+						<pre
+							dir="ltr"
+							className="max-h-[220px] overflow-auto border-t border-panel-border/60 p-3 text-start font-mono text-[11px] leading-relaxed text-panel-text [unicode-bidi:isolate]"
+						>
+							{formatText}
+						</pre>
+					</details>
 				</div>
 			) : (
 				<pre
@@ -498,28 +640,28 @@ export const VpnProfilesTab: FC<VpnProfilesTabProps> = ({ info, qrSize }) => {
 	}, [copiedKey]);
 
 	const cards: UnifiedProfileCard[] = [
-		...(info.openvpn?.profiles ?? []).map((p: AdminOVProfile, i: number) => ({
-			key: `ov-${p.host_tag}-${i}`,
+		...(info.openvpn?.profiles ?? []).map((p: AdminOVProfile) => ({
+			key: `ov-${p.host_tag}-${p.filename}`,
 			protocolLabel: "OpenVPN",
 			title: p.remark || p.filename || p.host_tag,
-			filename: p.filename || `openvpn-${i + 1}.ovpn`,
+			filename: p.filename || "openvpn.ovpn",
 			body: p.body || "",
 			contentType: "application/x-openvpn-profile",
 		})),
-		...(info.wireguard?.profiles ?? []).map((p: AdminWGProfile, i: number) => ({
-			key: `wg-${p.host_tag}-${i}`,
+		...(info.wireguard?.profiles ?? []).map((p: AdminWGProfile) => ({
+			key: `wg-${p.host_tag}-${p.filename}`,
 			protocolLabel: "WireGuard",
 			title: p.remark || p.host_name || p.filename || p.host_tag,
-			filename: p.filename || `wireguard-${i + 1}.conf`,
+			filename: p.filename || "wireguard.conf",
 			body: p.body || "",
 			link: p.link,
 			contentType: "text/plain; charset=utf-8",
 		})),
-		...(info.amneziawg?.profiles ?? []).map((p: AdminWGProfile, i: number) => ({
-			key: `awg-${p.host_tag}-${i}`,
+		...(info.amneziawg?.profiles ?? []).map((p: AdminWGProfile) => ({
+			key: `awg-${p.host_tag}-${p.filename}`,
 			protocolLabel: "AmneziaWG",
 			title: p.remark || p.host_name || p.filename || p.host_tag,
-			filename: p.filename || `amneziawg-${i + 1}.conf`,
+			filename: p.filename || "amneziawg.conf",
 			body: p.body || "",
 			link: p.link,
 			contentType: "text/plain; charset=utf-8",
@@ -677,7 +819,7 @@ export const DirectConnectionTab: FC<{ info: AdminSubscriptionInfo }> = ({
 		protocol: string,
 		entries: DirectEntry[],
 	) => {
-		for (const [idx, item] of (list ?? []).entries()) {
+		for (const item of list ?? []) {
 			const fields: Array<{ label: string; value: string }> = [];
 			if (item.server || item.address) {
 				fields.push({
@@ -702,7 +844,7 @@ export const DirectConnectionTab: FC<{ info: AdminSubscriptionInfo }> = ({
 			}
 			if (fields.length > 0) {
 				entries.push({
-					key: `${protocol}-${item.host_tag}-${idx}`,
+					key: `${protocol}-${item.host_tag}-${item.inbound_tag}`,
 					protocol,
 					title: item.remark || item.host_name || item.host_tag || protocol,
 					fields,
@@ -712,9 +854,7 @@ export const DirectConnectionTab: FC<{ info: AdminSubscriptionInfo }> = ({
 	};
 
 	const entries: DirectEntry[] = [];
-	for (const [idx, item] of (info.l2tp ?? []).entries() as Iterable<
-		[number, AdminL2TPInfo]
-	>) {
+	for (const item of (info.l2tp ?? []) as AdminL2TPInfo[]) {
 		const fields: Array<{ label: string; value: string }> = [];
 		if (item.server || item.address)
 			fields.push({
@@ -729,15 +869,13 @@ export const DirectConnectionTab: FC<{ info: AdminSubscriptionInfo }> = ({
 			fields.push({ label: t("qrHub.direct.password"), value: item.password });
 		if (item.ipsec_psk) fields.push({ label: "PSK", value: item.ipsec_psk });
 		entries.push({
-			key: `l2tp-${item.host_tag}-${idx}`,
+			key: `l2tp-${item.host_tag}-${item.inbound_tag}`,
 			protocol: "L2TP/IPSec",
 			title: item.remark || item.host_name || item.host_tag || "L2TP",
 			fields,
 		});
 	}
-	for (const [idx, item] of (info.pptp ?? []).entries() as Iterable<
-		[number, AdminPPTPInfo]
-	>) {
+	for (const item of (info.pptp ?? []) as AdminPPTPInfo[]) {
 		const fields: Array<{ label: string; value: string }> = [];
 		if (item.server || item.address)
 			fields.push({
@@ -751,7 +889,7 @@ export const DirectConnectionTab: FC<{ info: AdminSubscriptionInfo }> = ({
 		if (item.password)
 			fields.push({ label: t("qrHub.direct.password"), value: item.password });
 		entries.push({
-			key: `pptp-${item.host_tag}-${idx}`,
+			key: `pptp-${item.host_tag}-${item.inbound_tag}`,
 			protocol: "PPTP",
 			title: item.remark || item.host_name || item.host_tag || "PPTP",
 			fields,

@@ -24,6 +24,7 @@ import {
 	LoaderCircle,
 	Pencil,
 	QrCode,
+	Shield,
 } from "lucide-react";
 import { type FC, memo, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,6 +33,8 @@ import {
 	downloadTextFile,
 	fetchAdminSubscriptionFormat,
 	fetchAdminSubscriptionInfo,
+	getCachedSubscriptionFormat,
+	getCachedSubscriptionInfo,
 	type SubscriptionFormatId,
 } from "service/userSubscription";
 import type { User, UserListItem } from "types/User";
@@ -68,63 +71,72 @@ type ActionButtonsUser = User | UserListItem;
 
 const EMPTY_MENU_ACTIONS: RowActionItem[] = [];
 
-type UserRowActionButtonsProps = {
-	user: ActionButtonsUser;
-	onViewDetails?: (user: UserListItem) => void;
-	onEdit?: () => void;
-	onEditUser?: (user: UserListItem) => void;
-	isRTL?: boolean;
-	menuActions?: RowActionItem[];
-	buildMenuActions?: (user: UserListItem) => RowActionItem[];
-	hasMenuActions?: boolean;
-	menuOnly?: boolean;
-};
-
 const formatLink = (link?: string | null) => {
 	if (!link) return "";
 	return link.startsWith("/") ? window.location.origin + link : link;
 };
 
-const QUICK_COPY_FORMATS: ReadonlyArray<{
+const TEXT_FORMATS: ReadonlyArray<{
 	id: SubscriptionFormatId;
 	labelKey: string;
 	fallback: string;
+	downloadable: boolean;
 }> = [
-	{ id: "links", labelKey: "qrHub.format.links", fallback: "Config URIs" },
+	{
+		id: "links",
+		labelKey: "qrHub.format.links",
+		fallback: "Config URIs",
+		downloadable: false,
+	},
 	{
 		id: "links-base64",
 		labelKey: "qrHub.format.base64",
 		fallback: "Base64",
+		downloadable: false,
 	},
 	{
 		id: "xray-json",
 		labelKey: "qrHub.format.xrayJson",
 		fallback: "Xray JSON",
+		downloadable: true,
 	},
-	{ id: "sing-box", labelKey: "qrHub.format.singBox", fallback: "Sing-box" },
+	{
+		id: "sing-box",
+		labelKey: "qrHub.format.singBox",
+		fallback: "Sing-box",
+		downloadable: true,
+	},
 	{
 		id: "clash-meta",
 		labelKey: "qrHub.format.clashMeta",
 		fallback: "Clash Meta",
+		downloadable: true,
 	},
-	{ id: "clash", labelKey: "qrHub.format.clash", fallback: "Clash" },
-	{ id: "outline", labelKey: "qrHub.format.outline", fallback: "Outline" },
-	{ id: "happ", labelKey: "qrHub.format.happ", fallback: "Happ" },
-	{ id: "incy", labelKey: "qrHub.format.incy", fallback: "Incy" },
+	{
+		id: "clash",
+		labelKey: "qrHub.format.clash",
+		fallback: "Clash",
+		downloadable: true,
+	},
+	{
+		id: "outline",
+		labelKey: "qrHub.format.outline",
+		fallback: "Outline",
+		downloadable: false,
+	},
+	{
+		id: "shadowrocket",
+		labelKey: "qrHub.format.shadowrocket",
+		fallback: "Shadowrocket",
+		downloadable: false,
+	},
 ];
 
-const QUICK_DOWNLOAD_FORMATS: ReadonlyArray<{
-	id: SubscriptionFormatId;
+const VPN_PROTOCOL_META: ReadonlyArray<{
+	id: "openvpn" | "wireguard" | "amneziawg";
 	labelKey: string;
 	fallback: string;
 }> = [
-	{ id: "xray-json", labelKey: "qrHub.format.xrayJson", fallback: "Xray JSON" },
-	{ id: "sing-box", labelKey: "qrHub.format.singBox", fallback: "Sing-box" },
-	{
-		id: "clash-meta",
-		labelKey: "qrHub.format.clashMeta",
-		fallback: "Clash Meta",
-	},
 	{ id: "openvpn", labelKey: "qrHub.format.openvpn", fallback: "OpenVPN" },
 	{
 		id: "wireguard",
@@ -138,93 +150,277 @@ const QUICK_DOWNLOAD_FORMATS: ReadonlyArray<{
 	},
 ];
 
+export const FormatMenuItems: FC<{
+	user: ActionButtonsUser;
+	onDone?: () => void;
+}> = ({ user, onDone }) => {
+	const { t } = useTranslation();
+	const linkTemplates = useDashboard((state) => state.linkTemplates);
+	const setQRCode = useDashboard((state) => state.setQRCode);
+	const setSubLink = useDashboard((state) => state.setSubLink);
+	const [subInfo, setSubInfo] = useState<AdminSubscriptionInfo | null>(() =>
+		getCachedSubscriptionInfo(user.username),
+	);
+	const [loadingInfo, setLoadingInfo] = useState(
+		() => !getCachedSubscriptionInfo(user.username),
+	);
+	const [busyKey, setBusyKey] = useState<string | null>(null);
+
+	useEffect(() => {
+		let mounted = true;
+		const cached = getCachedSubscriptionInfo(user.username);
+		if (cached) {
+			setSubInfo(cached);
+			setLoadingInfo(false);
+			for (const fmt of cached.available_formats) {
+				if (TEXT_FORMATS.some((item) => item.id === fmt)) {
+					void fetchAdminSubscriptionFormat(user.username, fmt).catch(() => {});
+				}
+			}
+			return () => {
+				mounted = false;
+			};
+		}
+		setLoadingInfo(true);
+		fetchAdminSubscriptionInfo(user.username)
+			.then((data) => {
+				if (!mounted) return;
+				setSubInfo(data);
+				setLoadingInfo(false);
+				for (const fmt of data.available_formats) {
+					if (TEXT_FORMATS.some((item) => item.id === fmt)) {
+						void fetchAdminSubscriptionFormat(user.username, fmt).catch(
+							() => {},
+						);
+					}
+				}
+			})
+			.catch(() => {
+				if (mounted) {
+					setSubInfo(null);
+					setLoadingInfo(false);
+				}
+			});
+		return () => {
+			mounted = false;
+		};
+	}, [user.username]);
+
+	const copyFormat = useCallback(
+		(format: SubscriptionFormatId) => {
+			const cached = getCachedSubscriptionFormat(user.username, format);
+			if (cached?.text.trim()) {
+				void copyTextToClipboard(cached.text)
+					.then(() => {
+						toast.success(
+							format === "links" ? t("usersTable.configsCopied") : t("copied"),
+							{ duration: 1600 },
+						);
+						onDone?.();
+					})
+					.catch(() =>
+						toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+					);
+				return;
+			}
+			if (format === "links") {
+				const fallbackLinks = generateUserLinks(user, linkTemplates);
+				if (fallbackLinks.length > 0) {
+					void copyTextToClipboard(fallbackLinks.join("\n"))
+						.then(() => {
+							toast.success(t("usersTable.configsCopied"), { duration: 1600 });
+							onDone?.();
+						})
+						.catch(() =>
+							toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+						);
+					return;
+				}
+			}
+			setBusyKey(`copy-${format}`);
+			fetchAdminSubscriptionFormat(user.username, format)
+				.then((result) => {
+					if (!result.text.trim()) {
+						toast.error(t("userDialog.links.noConfigs"), { duration: 1800 });
+						return;
+					}
+					return copyTextToClipboard(result.text).then(() => {
+						toast.success(
+							format === "links" ? t("usersTable.configsCopied") : t("copied"),
+							{ duration: 1600 },
+						);
+						onDone?.();
+					});
+				})
+				.catch(() =>
+					toast.error(t("usersTable.copyFailed"), { duration: 1800 }),
+				)
+				.finally(() => setBusyKey(null));
+		},
+		[linkTemplates, onDone, t, user],
+	);
+
+	const downloadFormat = useCallback(
+		(format: SubscriptionFormatId, host?: string) => {
+			const key = `dl-${format}-${host ?? ""}`;
+			setBusyKey(key);
+			fetchAdminSubscriptionFormat(user.username, format, { host })
+				.then((result) => {
+					downloadTextFile(result.text, result.filename, result.contentType);
+					onDone?.();
+				})
+				.catch(() => toast.error(t("error"), { duration: 1800 }))
+				.finally(() => setBusyKey(null));
+		},
+		[onDone, t, user.username],
+	);
+
+	const openVpnTab = () => {
+		const links = generateUserLinks(user, linkTemplates);
+		setQRCode(links, user.username, "vpn");
+		setSubLink(formatLink(user.subscription_url));
+		onDone?.();
+	};
+
+	const availableSet = subInfo ? new Set(subInfo.available_formats) : null;
+	const visibleTextFormats = availableSet
+		? TEXT_FORMATS.filter((item) => availableSet.has(item.id))
+		: TEXT_FORMATS.slice(0, 1);
+
+	const vpnEntries = subInfo
+		? VPN_PROTOCOL_META.flatMap((proto) => {
+				const profiles = subInfo[proto.id]?.profiles ?? [];
+				return profiles.map((profile) => ({
+					id: `${proto.id}-${profile.host_tag}-${profile.filename}`,
+					format: proto.id,
+					host: profile.host_tag,
+					label:
+						profiles.length > 1
+							? `${t(proto.labelKey, proto.fallback)} · ${profile.remark || profile.host_tag}`
+							: t(proto.labelKey, proto.fallback),
+				}));
+			})
+		: [];
+
+	if (loadingInfo && !subInfo) {
+		return (
+			<div className="flex items-center justify-center gap-2 px-3 py-3 text-xs text-panel-text-muted">
+				<LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+				<span>{t("loading")}</span>
+			</div>
+		);
+	}
+
+	if (visibleTextFormats.length === 0 && vpnEntries.length === 0) {
+		return (
+			<div className="px-3 py-2.5 text-xs text-panel-text-muted">
+				{t("userDialog.links.noConfigs")}
+			</div>
+		);
+	}
+
+	const showOpenVpnHub = vpnEntries.length > 1;
+
+	return (
+		<>
+			{visibleTextFormats.map((item) => (
+				<div
+					key={item.id}
+					className="flex min-h-8 items-center gap-1 rounded-[9px] px-1 transition-colors min-[769px]:hover:bg-panel-elevated/70 max-md:min-h-11"
+				>
+					<DropdownMenuItem
+						disabled={busyKey !== null}
+						onSelect={(event) => {
+							event.preventDefault();
+							copyFormat(item.id);
+						}}
+						className="min-h-8 flex-1 cursor-pointer gap-2 rounded-[8px] px-2 py-1 text-xs font-medium max-md:min-h-10 [&>svg]:size-3.5 [&>svg]:shrink-0"
+					>
+						{busyKey === `copy-${item.id}` ? (
+							<LoaderCircle aria-hidden="true" className="animate-spin" />
+						) : (
+							<Copy aria-hidden="true" />
+						)}
+						<span className="truncate">{t(item.labelKey, item.fallback)}</span>
+					</DropdownMenuItem>
+					{item.downloadable ? (
+						<button
+							type="button"
+							title={t("download")}
+							aria-label={`${t("download")} ${t(item.labelKey, item.fallback)}`}
+							disabled={busyKey !== null}
+							onPointerDown={(event) => event.stopPropagation()}
+							onMouseDown={(event) => event.stopPropagation()}
+							onClick={(event) => {
+								event.stopPropagation();
+								downloadFormat(item.id);
+							}}
+							className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-panel-text-muted transition-colors min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text max-md:size-10"
+						>
+							{busyKey === `dl-${item.id}-` ? (
+								<LoaderCircle
+									aria-hidden="true"
+									className="size-3.5 animate-spin"
+								/>
+							) : (
+								<Download aria-hidden="true" className="size-3.5" />
+							)}
+						</button>
+					) : null}
+				</div>
+			))}
+			{vpnEntries.length > 0 ? (
+				<>
+					<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
+					{vpnEntries.map((entry) => (
+						<DropdownMenuItem
+							key={entry.id}
+							disabled={busyKey !== null}
+							onSelect={(event) => {
+								event.preventDefault();
+								downloadFormat(entry.format, entry.host);
+							}}
+							className="min-h-8 cursor-pointer gap-2 rounded-[9px] px-2.5 py-1.5 text-xs font-medium max-md:min-h-11 [&>svg]:size-3.5 [&>svg]:shrink-0"
+						>
+							{busyKey === `dl-${entry.format}-${entry.host}` ? (
+								<LoaderCircle aria-hidden="true" className="animate-spin" />
+							) : (
+								<Download aria-hidden="true" />
+							)}
+							<span className="truncate">{entry.label}</span>
+						</DropdownMenuItem>
+					))}
+					{showOpenVpnHub ? (
+						<DropdownMenuItem
+							onSelect={(event) => {
+								event.preventDefault();
+								openVpnTab();
+							}}
+							className="min-h-8 cursor-pointer gap-2 rounded-[9px] px-2.5 py-1.5 text-xs font-medium text-panel-accent max-md:min-h-11 [&>svg]:size-3.5 [&>svg]:shrink-0"
+						>
+							<Shield aria-hidden="true" />
+							<span className="truncate">{t("qrHub.openVpnTab")}</span>
+						</DropdownMenuItem>
+					) : null}
+				</>
+			) : null}
+		</>
+	);
+};
+
 const QuickFormatDropdown: FC<{
 	user: ActionButtonsUser;
 	isRTL?: boolean;
 }> = ({ user, isRTL }) => {
 	const { t } = useTranslation();
-	const linkTemplates = useDashboard((state) => state.linkTemplates);
 	const [open, setOpen] = useState(false);
-	const [loadingInfo, setLoadingInfo] = useState(false);
-	const [busyFormat, setBusyFormat] = useState<string | null>(null);
-	const [subInfo, setSubInfo] = useState<AdminSubscriptionInfo | null>(null);
-
-	const loadInfo = useCallback(async () => {
-		if (subInfo || loadingInfo) return;
-		setLoadingInfo(true);
-		try {
-			const data = await fetchAdminSubscriptionInfo(user.username);
-			setSubInfo(data);
-		} catch {
-			setSubInfo(null);
-		} finally {
-			setLoadingInfo(false);
-		}
-	}, [loadingInfo, subInfo, user.username]);
-
-	const handleOpenChange = (next: boolean) => {
-		setOpen(next);
-		if (next) {
-			void loadInfo();
-		}
-	};
-
-	const availableSet = subInfo ? new Set(subInfo.available_formats) : null;
-
-	const visibleCopyFormats = availableSet
-		? QUICK_COPY_FORMATS.filter((item) => availableSet.has(item.id))
-		: QUICK_COPY_FORMATS.slice(0, 1);
-
-	const visibleDownloadFormats = availableSet
-		? QUICK_DOWNLOAD_FORMATS.filter((item) => availableSet.has(item.id))
-		: [];
-
-	const handleCopyFormat = async (format: SubscriptionFormatId) => {
-		setBusyFormat(`copy-${format}`);
-		try {
-			if (format === "links" && !subInfo) {
-				const fallbackLinks = generateUserLinks(user, linkTemplates);
-				if (fallbackLinks.length > 0) {
-					await copyTextToClipboard(fallbackLinks.join("\n"));
-					toast.success(t("usersTable.configsCopied"), { duration: 1800 });
-					setOpen(false);
-					return;
-				}
-			}
-			const result = await fetchAdminSubscriptionFormat(user.username, format);
-			if (!result.text.trim()) {
-				toast.error(t("userDialog.links.noConfigs"), { duration: 1800 });
-				return;
-			}
-			await copyTextToClipboard(result.text);
-			toast.success(t("copied"), { duration: 1800 });
-			setOpen(false);
-		} catch {
-			toast.error(t("usersTable.copyFailed"), { duration: 1800 });
-		} finally {
-			setBusyFormat(null);
-		}
-	};
-
-	const handleDownloadFormat = async (format: SubscriptionFormatId) => {
-		setBusyFormat(`dl-${format}`);
-		try {
-			const result = await fetchAdminSubscriptionFormat(user.username, format);
-			downloadTextFile(result.text, result.filename, result.contentType);
-			setOpen(false);
-		} catch {
-			toast.error(t("error"), { duration: 1800 });
-		} finally {
-			setBusyFormat(null);
-		}
-	};
 
 	return (
 		<DropdownMenu
 			dir={isRTL ? "rtl" : "ltr"}
 			modal={false}
 			open={open}
-			onOpenChange={handleOpenChange}
+			onOpenChange={setOpen}
 		>
 			<DropdownMenuTrigger asChild>
 				<RowActionButton
@@ -236,79 +432,37 @@ const QuickFormatDropdown: FC<{
 			<DropdownMenuContent
 				align="end"
 				sideOffset={4}
-				collisionPadding={12}
+				collisionPadding={{
+					top: 12,
+					right: 12,
+					bottom:
+						typeof window !== "undefined" && window.innerWidth <= 768 ? 96 : 12,
+					left: 12,
+				}}
 				onCloseAutoFocus={(event) => event.preventDefault()}
+				onPointerDown={(event) => event.stopPropagation()}
+				onMouseDown={(event) => event.stopPropagation()}
 				onClick={(event) => event.stopPropagation()}
-				className="z-[2500] max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[200px] overflow-y-auto overscroll-contain rounded-[14px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+				className="max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[216px] overflow-y-auto overscroll-contain rounded-[14px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
-				{loadingInfo && !subInfo ? (
-					<div className="flex items-center justify-center gap-2 px-3 py-3 text-xs text-panel-text-muted">
-						<LoaderCircle
-							aria-hidden="true"
-							className="size-3.5 animate-spin"
-						/>
-						<span>{t("loading")}</span>
-					</div>
-				) : visibleCopyFormats.length === 0 &&
-					visibleDownloadFormats.length === 0 ? (
-					<div className="px-3 py-2.5 text-xs text-panel-text-muted">
-						{t("userDialog.links.noConfigs")}
-					</div>
-				) : (
-					<>
-						{visibleCopyFormats.map((item) => (
-							<DropdownMenuItem
-								key={`copy-${item.id}`}
-								disabled={busyFormat !== null}
-								onSelect={(event) => {
-									event.preventDefault();
-									void handleCopyFormat(item.id);
-								}}
-								className="min-h-8 gap-2 rounded-[9px] px-2.5 py-1.5 text-xs font-medium max-md:min-h-11 [&>svg]:size-3.5 [&>svg]:shrink-0"
-							>
-								{busyFormat === `copy-${item.id}` ? (
-									<LoaderCircle aria-hidden="true" className="animate-spin" />
-								) : (
-									<Copy aria-hidden="true" />
-								)}
-								<span className="truncate">
-									{t(item.labelKey, item.fallback)}
-								</span>
-							</DropdownMenuItem>
-						))}
-						{visibleDownloadFormats.length > 0 ? (
-							<>
-								<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
-								{visibleDownloadFormats.map((item) => (
-									<DropdownMenuItem
-										key={`dl-${item.id}`}
-										disabled={busyFormat !== null}
-										onSelect={(event) => {
-											event.preventDefault();
-											void handleDownloadFormat(item.id);
-										}}
-										className="min-h-8 gap-2 rounded-[9px] px-2.5 py-1.5 text-xs font-medium max-md:min-h-11 [&>svg]:size-3.5 [&>svg]:shrink-0"
-									>
-										{busyFormat === `dl-${item.id}` ? (
-											<LoaderCircle
-												aria-hidden="true"
-												className="animate-spin"
-											/>
-										) : (
-											<Download aria-hidden="true" />
-										)}
-										<span className="truncate">
-											{t(item.labelKey, item.fallback)}
-										</span>
-									</DropdownMenuItem>
-								))}
-							</>
-						) : null}
-					</>
-				)}
+				{open ? (
+					<FormatMenuItems user={user} onDone={() => setOpen(false)} />
+				) : null}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
+};
+
+type UserRowActionButtonsProps = {
+	user: ActionButtonsUser;
+	onViewDetails?: (user: UserListItem) => void;
+	onEdit?: () => void;
+	onEditUser?: (user: UserListItem) => void;
+	isRTL?: boolean;
+	menuActions?: RowActionItem[];
+	buildMenuActions?: (user: UserListItem) => RowActionItem[];
+	hasMenuActions?: boolean;
+	menuOnly?: boolean;
 };
 
 const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
@@ -342,6 +496,8 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 			role="toolbar"
 			aria-label={t("actions")}
 			dir={isRTL ? "rtl" : "ltr"}
+			onPointerDown={(event) => event.stopPropagation()}
+			onMouseDown={(event) => event.stopPropagation()}
 			onClick={(event) => {
 				event.preventDefault();
 				event.stopPropagation();

@@ -1974,8 +1974,6 @@
 	"qrHub.format.clashMeta": "Clash Meta",
 	"qrHub.format.clash": "Clash",
 	"qrHub.format.outline": "Outline",
-	"qrHub.format.happ": "Happ",
-	"qrHub.format.incy": "Incy",
 	"qrHub.format.shadowrocket": "Shadowrocket",
 	"qrHub.format.openvpn": "OpenVPN",
 	"qrHub.format.wireguard": "WireGuard",
@@ -1985,5 +1983,9 @@
 	"qrHub.direct.server": "Сервер",
 	"qrHub.direct.port": "Порт",
 	"qrHub.direct.password": "Пароль",
-	"qrHub.direct.copyGuide": "Копировать всё"
+	"qrHub.direct.copyGuide": "Копировать всё",
+	"qrHub.formatsMenu": "Форматы и скачивание",
+	"qrHub.openVpnTab": "Все профили VPN",
+	"qrHub.itemsList": "Отдельные конфиги",
+	"qrHub.fullFile": "Полный файл"
 }

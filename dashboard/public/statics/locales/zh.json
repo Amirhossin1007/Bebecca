@@ -1974,8 +1974,6 @@
 	"qrHub.format.clashMeta": "Clash Meta",
 	"qrHub.format.clash": "Clash",
 	"qrHub.format.outline": "Outline",
-	"qrHub.format.happ": "Happ",
-	"qrHub.format.incy": "Incy",
 	"qrHub.format.shadowrocket": "Shadowrocket",
 	"qrHub.format.openvpn": "OpenVPN",
 	"qrHub.format.wireguard": "WireGuard",
@@ -1985,5 +1983,9 @@
 	"qrHub.direct.server": "服务器",
 	"qrHub.direct.port": "端口",
 	"qrHub.direct.password": "密码",
-	"qrHub.direct.copyGuide": "复制全部"
+	"qrHub.direct.copyGuide": "复制全部",
+	"qrHub.formatsMenu": "格式与下载",
+	"qrHub.openVpnTab": "所有 VPN 配置",
+	"qrHub.itemsList": "单个配置",
+	"qrHub.fullFile": "完整文件"
 }

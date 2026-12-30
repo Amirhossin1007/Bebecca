@@ -229,6 +229,7 @@ type DashboardStateType = {
 	subscribeUrl: string | null;
 	QRcodeLinks: string[] | null;
 	qrCodeUsername: string | null;
+	qrCodeInitialTab: "subscription" | "configs" | "vpn" | "direct" | null;
 	isEditingNodes: boolean;
 	isResetingAllUsage: boolean;
 	lastUsersFetchAt: number | null;
@@ -255,7 +256,11 @@ type DashboardStateType = {
 	createUserWithService: (user: UserCreateWithService) => Promise<User>;
 	editUser: (userId: number, body: Partial<UserCreate>) => Promise<void>;
 	fetchUserUsage: (user: UserListItem, query: FilterUsageType) => Promise<void>;
-	setQRCode: (links: string[] | null, username?: string | null) => void;
+	setQRCode: (
+		links: string[] | null,
+		username?: string | null,
+		initialTab?: "subscription" | "configs" | "vpn" | "direct" | null,
+	) => void;
 	setSubLink: (subscribeURL: string | null) => void;
 	onEditingNodes: (isEditingNodes: boolean) => void;
 	resetDataUsage: (user: UserListItem) => Promise<void>;
@@ -575,6 +580,7 @@ export const clearDashboardCache = () => {
 		subscribeUrl: null,
 		QRcodeLinks: null,
 		qrCodeUsername: null,
+		qrCodeInitialTab: null,
 		filters: createDefaultFilters(),
 	});
 };
@@ -589,6 +595,7 @@ export const useDashboard = create(
 		cloningUser: null,
 		QRcodeLinks: null,
 		qrCodeUsername: null,
+		qrCodeInitialTab: null,
 		subscribeUrl: null,
 		users: createEmptyUsersResponse(),
 		usersError: null,
@@ -675,10 +682,15 @@ export const useDashboard = create(
 			});
 			get().refetchUsers(true);
 		},
-		setQRCode: (QRcodeLinks, qrCodeUsername = null) => {
+		setQRCode: (
+			QRcodeLinks,
+			qrCodeUsername = null,
+			qrCodeInitialTab = null,
+		) => {
 			set({
 				QRcodeLinks,
 				qrCodeUsername: QRcodeLinks === null ? null : qrCodeUsername,
+				qrCodeInitialTab: QRcodeLinks === null ? null : qrCodeInitialTab,
 			});
 		},
 		deleteUser: (user: UserListItem) => {

@@ -40,14 +40,15 @@ export const QRCodeDialog: FC = () => {
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const QRcodeLinks = useDashboard((state) => state.QRcodeLinks);
 	const qrCodeUsername = useDashboard((state) => state.qrCodeUsername);
+	const qrCodeInitialTab = useDashboard((state) => state.qrCodeInitialTab);
 	const setQRCode = useDashboard((state) => state.setQRCode);
 	const setSubLink = useDashboard((state) => state.setSubLink);
 	const subscribeUrl = useDashboard((state) => state.subscribeUrl);
 	const qrSize = useBreakpointValue({ base: 196, sm: 220 }) ?? 196;
 
 	const [subInfo, setSubInfo] = useState<AdminSubscriptionInfo | null>(null);
-	const [selectedTab, setSelectedTab] = useState<HubTabId>(() =>
-		subscribeUrl ? "subscription" : "configs",
+	const [selectedTab, setSelectedTab] = useState<HubTabId>(
+		() => qrCodeInitialTab ?? (subscribeUrl ? "subscription" : "configs"),
 	);
 	const [selectedSubKey, setSelectedSubKey] = useState<string>("");
 	const [copiedText, setCopiedText] = useState(false);
@@ -59,14 +60,21 @@ export const QRCodeDialog: FC = () => {
 			setSubInfo(null);
 			return undefined;
 		}
-		const controller = new AbortController();
-		fetchAdminSubscriptionInfo(qrCodeUsername, controller.signal)
-			.then((data) => setSubInfo(data))
+		if (qrCodeInitialTab) {
+			setSelectedTab(qrCodeInitialTab);
+		}
+		let active = true;
+		fetchAdminSubscriptionInfo(qrCodeUsername)
+			.then((data) => {
+				if (active) setSubInfo(data);
+			})
 			.catch(() => {
-				if (!controller.signal.aborted) setSubInfo(null);
+				if (active) setSubInfo(null);
 			});
-		return () => controller.abort();
-	}, [qrCodeUsername]);
+		return () => {
+			active = false;
+		};
+	}, [qrCodeInitialTab, qrCodeUsername]);
 
 	useEffect(() => {
 		if (!copiedText) return undefined;

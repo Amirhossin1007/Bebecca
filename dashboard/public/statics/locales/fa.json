@@ -4878,8 +4878,6 @@
 	"qrHub.format.clashMeta": "Clash Meta",
 	"qrHub.format.clash": "Clash",
 	"qrHub.format.outline": "Outline",
-	"qrHub.format.happ": "Happ",
-	"qrHub.format.incy": "Incy",
 	"qrHub.format.shadowrocket": "Shadowrocket",
 	"qrHub.format.openvpn": "OpenVPN",
 	"qrHub.format.wireguard": "WireGuard",
@@ -4889,5 +4887,9 @@
 	"qrHub.direct.server": "سرور",
 	"qrHub.direct.port": "پورت",
 	"qrHub.direct.password": "رمز عبور",
-	"qrHub.direct.copyGuide": "کپی راهنما"
+	"qrHub.direct.copyGuide": "کپی راهنما",
+	"qrHub.formatsMenu": "فرمت‌ها و دانلود",
+	"qrHub.openVpnTab": "همه پروفایل‌های VPN",
+	"qrHub.itemsList": "کانفیگ‌های تکی",
+	"qrHub.fullFile": "فایل کامل"
 }

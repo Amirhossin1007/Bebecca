@@ -1,7 +1,7 @@
 import { AppleEmojiText } from "components/common/AppleEmojiText";
 import { TagChips } from "components/labels/TagChips";
 import { OnlineStatus } from "components/OnlineStatus";
-import { type DataTableRowAction, RowActionsMenu } from "components/ui";
+import { type RowActionItem, RowActionsMenu } from "components/ui";
 import { Checkbox } from "components/ui/checkbox";
 import {
 	UserAdminChip,
@@ -23,10 +23,7 @@ import {
 	formatLocalizedDateTime,
 	isPersianLanguage,
 } from "utils/userFormatting";
-import {
-	toMenuItems,
-	USER_MENU_SECTION_PRIORITY,
-} from "./UserRowActionButtons";
+import { USER_MENU_SECTION_PRIORITY } from "./UserRowActionButtons";
 import {
 	MobileUserOnlineDot,
 	UserSpeed,
@@ -40,7 +37,7 @@ type UserMobileCardProps = {
 	inspected: boolean;
 	canViewTraffic: boolean;
 	mobileExpandedFields: UserViewFieldId[];
-	getRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
+	getMenuItems: (user: UserListItem) => RowActionItem[];
 	onSelectChange: (username: string, checked: boolean) => void;
 	onInspect: (user: UserListItem) => void;
 };
@@ -139,7 +136,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 	inspected,
 	canViewTraffic,
 	mobileExpandedFields,
-	getRowActions,
+	getMenuItems,
 	onSelectChange,
 	onInspect,
 }) => {
@@ -204,7 +201,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 					<RowActionsMenu
 						nativeTooltip
 						sectionPriority={USER_MENU_SECTION_PRIORITY}
-						actions={() => toMenuItems(getRowActions(user), user)}
+						actions={() => getMenuItems(user)}
 						hasActions
 						label={t("actions")}
 					/>

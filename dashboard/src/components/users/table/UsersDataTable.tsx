@@ -7,7 +7,7 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import type { DataTableColumn, DataTableRowAction } from "components/ui";
+import type { DataTableColumn, RowActionItem } from "components/ui";
 import {
 	groupRowActions,
 	orderRowActions,
@@ -18,6 +18,9 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
 import { Skeleton } from "components/ui/skeleton";
@@ -54,10 +57,7 @@ import { useTranslation } from "react-i18next";
 import type { UserListItem } from "types/User";
 import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 import { UserMobileCard } from "./UserMobileCard";
-import {
-	toMenuItems,
-	USER_MENU_SECTION_PRIORITY,
-} from "./UserRowActionButtons";
+import { USER_MENU_SECTION_PRIORITY } from "./UserRowActionButtons";
 import type { UserViewFieldId } from "./userViewPreferences";
 
 type BreakpointKey = "base" | "sm" | "md" | "lg" | "xl";
@@ -253,7 +253,7 @@ type UsersDataTableProps = {
 	onInspectUser: (user: UserListItem) => void;
 	sorting: SortingState;
 	onSortingChange?: (sorting: SortingState) => void;
-	getUserRowActions: (user: UserListItem) => DataTableRowAction<UserListItem>[];
+	getUserMenuItems: (user: UserListItem) => RowActionItem[];
 	renderRowActions: (user: UserListItem, compact: boolean) => ReactNode;
 	canViewTraffic: boolean;
 	emptyState: ReactNode;
@@ -277,7 +277,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 	onInspectUser,
 	sorting = EMPTY_SORTING,
 	onSortingChange,
-	getUserRowActions,
+	getUserMenuItems,
 	renderRowActions,
 	canViewTraffic,
 	emptyState,
@@ -326,7 +326,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 
 	const handleRowContextMenu = useCallback(
 		(event: ReactMouseEvent<HTMLTableRowElement>, user: UserListItem) => {
-			if (getUserRowActions(user).length === 0) return;
+			if (getUserMenuItems(user).length === 0) return;
 			event.preventDefault();
 			setContextMenu({
 				user,
@@ -334,7 +334,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 				y: event.clientY,
 			});
 		},
-		[getUserRowActions],
+		[getUserMenuItems],
 	);
 
 	const contextMenuGroups = useMemo(
@@ -342,15 +342,12 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			contextMenu
 				? groupRowActions(
 						orderRowActions(
-							toMenuItems(
-								getUserRowActions(contextMenu.user),
-								contextMenu.user,
-							),
+							getUserMenuItems(contextMenu.user),
 							USER_MENU_SECTION_PRIORITY,
 						),
 					)
 				: [],
-		[contextMenu, getUserRowActions],
+		[contextMenu, getUserMenuItems],
 	);
 
 	const effectiveWidth =
@@ -645,7 +642,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 							inspected={inspectedUsername === user.username}
 							canViewTraffic={canViewTraffic}
 							mobileExpandedFields={mobileExpandedFields}
-							getRowActions={getUserRowActions}
+							getMenuItems={getUserMenuItems}
 							onSelectChange={handleMobileSelectChange}
 							onInspect={onInspectUser}
 						/>
@@ -895,25 +892,49 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 								{groupIndex > 0 ? (
 									<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
 								) : null}
-								{group.map((action) => (
-									<DropdownMenuItem
-										key={action.id}
-										disabled={action.disabled}
-										onSelect={(event) => {
-											event.stopPropagation();
-											setContextMenu(null);
-											action.onClick?.();
-										}}
-										className={cn(
-											"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
-											action.isDanger &&
-												"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
-										)}
-									>
-										{action.icon}
-										<span className="truncate">{action.label}</span>
-									</DropdownMenuItem>
-								))}
+								{group.map((action) =>
+									action.renderSubContent ? (
+										<DropdownMenuSub key={action.id}>
+											<DropdownMenuSubTrigger className="min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0">
+												{action.icon}
+												<span className="truncate">{action.label}</span>
+											</DropdownMenuSubTrigger>
+											<DropdownMenuSubContent
+												collisionPadding={{
+													top: 12,
+													right: 12,
+													bottom:
+														typeof window !== "undefined" &&
+														window.innerWidth <= 768
+															? 96
+															: 12,
+													left: 12,
+												}}
+												className="max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+											>
+												{action.renderSubContent(() => setContextMenu(null))}
+											</DropdownMenuSubContent>
+										</DropdownMenuSub>
+									) : (
+										<DropdownMenuItem
+											key={action.id}
+											disabled={action.disabled}
+											onSelect={(event) => {
+												event.stopPropagation();
+												setContextMenu(null);
+												action.onClick?.();
+											}}
+											className={cn(
+												"min-h-9 gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99] max-md:min-h-11 max-md:text-sm [&>svg]:size-4 [&>svg]:shrink-0",
+												action.isDanger &&
+													"text-red-700 focus:bg-panel-danger/12 focus:text-red-700 dark:text-red-400 dark:focus:text-red-400",
+											)}
+										>
+											{action.icon}
+											<span className="truncate">{action.label}</span>
+										</DropdownMenuItem>
+									),
+								)}
 							</Fragment>
 						))}
 					</DropdownMenuContent>
