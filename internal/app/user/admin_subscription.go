@@ -12,6 +12,30 @@ import (
 
 var unsafeFilenameCharsRe = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 
+func stripRealityAdminParams(links []string) []string {
+	if len(links) == 0 {
+		return links
+	}
+	cleaned := make([]string, len(links))
+	for i, raw := range links {
+		parsed, err := url.Parse(strings.TrimSpace(raw))
+		if err != nil {
+			cleaned[i] = raw
+			continue
+		}
+		query := parsed.Query()
+		if !query.Has("spx") && !query.Has("pqv") {
+			cleaned[i] = raw
+			continue
+		}
+		query.Del("spx")
+		query.Del("pqv")
+		parsed.RawQuery = query.Encode()
+		cleaned[i] = parsed.String()
+	}
+	return cleaned
+}
+
 func sanitizeAdminFilename(name string, ext string) string {
 	clean := strings.Trim(unsafeFilenameCharsRe.ReplaceAllString(strings.TrimSpace(name), "_"), "._-")
 	if clean == "" {
@@ -287,7 +311,14 @@ func (s Service) AdminSubscriptionFormat(ctx context.Context, target UserTarget,
 		settings := s.effectiveSettings(ctx, user.AdminID, user.ServiceID)
 		cfg.warningSettings = SubscriptionSettings{}
 		cfg.FlatJSON = jsonvalue.FirstNonEmpty(cfg.JSONFormat, settings.XrayJSONFormat) != xrayJSONFormatLegacy
-		body, err := s.generateSubscriptionConfig(ctx, user, cfg, "")
+		if format == "clash" || format == "clash-meta" {
+		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, User: user.configUser, target: targetOrdinary})
+		if err == nil {
+			user.Links = stripRealityAdminParams(links.forClient(false).Links)
+		}
+	}
+
+	body, err := s.generateSubscriptionConfig(ctx, user, cfg, "")
 		if err != nil {
 			return SubscriptionHTTPResponse{}, err
 		}
@@ -329,6 +360,13 @@ func (s Service) AdminSubscriptionFormat(ctx context.Context, target UserTarget,
 		}
 		if !hasSS {
 			return SubscriptionHTTPResponse{}, clientError(404, "Outline format is not available for this user")
+		}
+	}
+
+	if format == "clash" || format == "clash-meta" {
+		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, User: user.configUser, target: targetOrdinary})
+		if err == nil {
+			user.Links = stripRealityAdminParams(links.forClient(false).Links)
 		}
 	}
 
