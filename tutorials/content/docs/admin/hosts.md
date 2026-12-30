@@ -5,7 +5,7 @@ description: "Create host entries that turn an inbound into the address, port, S
 adminOnly: true
 ---
 
-A **host** is the client-facing view of one inbound. The inbound owns the server side — protocol, transport, listening port, TLS/REALITY keys and certificates, and the credentials a user authenticates with. The host owns what the client is told to connect to: the public **Address** and **Port**, the display name (**Remark**), and optional per-host overrides such as **SNI**, **Request Host**, **Path**, **ALPN**, **Fingerprint**, FinalMask, and client tuning. One inbound can have many hosts — for example one per domain, CDN, entry server, or forwarded port — and each host becomes at most one config per user in a subscription.
+A **host** is the client-facing view of one inbound. The inbound owns the server side — protocol, transport, listening port, TLS/REALITY keys and certificates, and the credentials a user authenticates with. The host owns what the client is told to connect to: the public **Address** and **Port**, the display name (**Remark**), and optional per-host overrides such as **SNI**, **Request Host**, **Path**, **ALPN**, **Fingerprint**, FinalMask, and client tuning. One inbound can have many hosts — for example one per domain, CDN, entry server, or forwarded port — and each host can produce several links for one account.
 
 Creating a host alone gives it to nobody. A user receives a host only when all of these are true:
 
@@ -168,7 +168,7 @@ FinalMask travels in share links as the `fm` parameter (VMess payload field `fm`
 
 - **Encryption (client)** — shown for VLESS, VMess, and Shadowsocks. It sets the client-side encryption written into links: VLESS `encryption` (for example `mlkem768x25519plus.native.0rtt.<key>`), VMess `security` (`auto`, `aes-128-gcm`, `chacha20-poly1305`, `zero`), or the Shadowsocks `method`, which must match the server or the config cannot connect. Empty (or `none`) inherits the inbound value. It must be a single value without spaces, `&`, `#`, or `?`, at most 8192 characters.
 - **Allow Insecure** — TLS hosts only, off by default. Skips certificate verification in the client (`allowInsecure=1` / `insecure=1`). Use it only when the destination certificate genuinely cannot be verified; prefer fixing the certificate, **SNI**, **Verify peer certificate by name**, or a pin. Turning it off on the host does not clear an allow-insecure inherited from the inbound.
-- **Enable MUX** — off by default; shown only when the inbound can mux (not for VLESS with `xtls-rprx-vision` flow over TCP, and not for UDP-only Shadowsocks). It asks supported clients to multiplex connections and takes effect in Xray/V2Ray JSON output (default template: concurrency 8, xudpConcurrency 8, xudpProxyUDP443 `reject`, unless your mux template overrides it; never combined with Vision). Plain share links do not carry it.
+- **Enable MUX** is off by default. When enabled, the backend sets `concurrency` and `xudpConcurrency` to 8 and `xudpProxyUDP443` to `reject` in Xray/V2Ray JSON. Host settings override these defaults. Plain share links omit Mux settings.
 - **Use random user agent** — shown when the transport has a request host, off by default. It is stored on the host for exported configurations; whether a given client/output actually sends a generated User-Agent depends on the subscription format, so verify with your client before relying on it. For a fixed header, use the client-settings `headers` instead (step 6), noting the `Host` header itself is set by **Request Host**.
 - **Use sni as host** — shown when both **SNI** and **Request Host** are visible, off by default. When on and an SNI is in effect, the request host is replaced with the SNI value, even if **Request Host** is filled.
 
@@ -202,9 +202,25 @@ For VMess, **VMess Client Encryption** offers Inherit / `auto` / `aes-128-gcm` /
 | `xhttpSettings` | `headers`, `scMaxEachPostBytes`, `scMinPostsIntervalMs` (number or `low-high` range), `xmux` object (`maxConcurrency`, `maxConnections`, `cMaxReuseTimes`, `hMaxRequestTimes`, `hMaxReusableSecs` ranges; `hKeepAlivePeriod` integer) | XHTTP; post sizes must stay within the server's limit |
 | `tcpSettings` | `header.request` with `method`, `version`, `headers` | Raw TCP |
 | `tlsSettings` | `echSockopt` (a nested `sockopt` object) | TLS, via JSON only |
-| `mux` | `concurrency`, `xudpConcurrency` (-1 to 32767), `xudpProxyUDP443` (`reject`/`allow`/`skip`) | Only when **Enable MUX** is on and the outbound is not Vision |
+| `mux` | `maxInnerConns`, `xudpMaxInnerConns`, `maxReuseTimes`, `xudpMaxReuseTimes`, `xudpProxyUDP443` (`reject`/`allow`/`skip`) | VMess and VLESS with MUX enabled. Vision supports only XUDP with an explicit positive connection limit. |
 
 Header names must be valid HTTP field names and cannot be `Host` (use **Request Host**); header values cannot contain line breaks. Most tuning requires Xray JSON output — ordinary share links cannot carry it; the exceptions exported in supported links are ECH, cipher suites, VMess encryption, and gRPC mode. TLS fingerprint emulation may override cipher suites, curves, and version preferences in the client. Optional features such as Happy Eyeballs need client-core support.
+
+## VLESS Routing
+
+Create rules in Xray Routing Rules first. For example, send ID 1 to `de-out` and 14 to `fi-out`. Select the matching VLESS inbound on the host. Find a rule by ID or destination, or type the desired number and choose **Add**. For a range such as 10–20, add a specific number. Use the arrows to reorder entries. Removing every entry restores the original UUID.
+
+Set Remark to `{ROUTE_NAME} · {ROUTE_ID}`. An optional display name overrides the automatic outbound or balancer tag. Clear the name to restore automatic naming. If several destinations match or none is known, the automatic name is `Route 14` for ID 14. `{ROUTE_TAG}` is the unambiguous tag or an empty string. These variables apply to routed links. Tags used in remarks are visible to subscribers.
+
+For the host entry in `PUT /api/hosts`, merge the following object with its other client settings.
+
+```json
+{"client_settings":{"vlessRoutes":[{"id":1},{"id":14,"name":"🇫🇮 Finland"}]}}
+```
+
+IDs are unique integers from 0 to 65535. ID 0 explicitly writes `0000`. An empty list leaves the UUID unchanged. Each selected route produces a link per effective port, all sharing the account quota and expiration. Two routes on ports 443 and 8443 produce four links. A composite group can have at most 32 expanded outbounds including address and SNI choices.
+
+Confirm support on every participating node before rollout. Local tests covered Xray 26.9.9 and 26.11.9. To revert, remove the host selections and refresh subscriptions. Previously imported links remain on devices until refreshed.
 
 ## Remark variables
 
@@ -242,7 +258,7 @@ For example, `Germany — {DATA_LEFT} left` shows each user their own remaining 
 
 ## How a host becomes subscription links
 
-When a subscription (or the user's link list) is generated, Rebecca takes the user's service, collects that service's hosts, drops disabled hosts and hosts whose inbound no longer exists, applies the service order and then the owning admin's MyHosts rename/reorder/hide choices, and emits one config per remaining host, in that order. A user with no service receives no host configs. If the inbound listens on several ports (a comma-separated port list) and the host does not override the port, one link per inbound port is emitted for that host.
+When a subscription (or the user's link list) is generated, Rebecca takes the user's service, collects that service's hosts, drops disabled hosts and hosts whose inbound no longer exists, applies the service order and then the owning admin's MyHosts rename/reorder/hide choices, and emits links for the remaining hosts in that order. A user with no service receives no host configs. If the inbound listens on several ports (a comma-separated port list) and the host does not override the port, one link per inbound port is emitted for that host.
 
 For each host, the effective client config is merged in this order: inbound values first, then host overrides (address, port, security, SNI, request host, path, ALPN, fingerprint, verify name, pin, allow-insecure, encryption, FinalMask, mux, client settings), then per-user substitution (credentials, remark variables, rotation choice, wildcard). The result is rendered per protocol — `vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `wireguard://`, and so on — with the remark as the config name, and then converted to the requested subscription format (raw links, Clash/Mihomo, sing-box, Xray/V2Ray JSON, Outline, profile downloads). Formats that cannot represent a host option either convert it or fail explicitly; they never silently weaken security settings such as pins. Expired, limited, or disabled users may instead receive a [placeholder](../subscription-placeholders/) dummy config, in which case no host data is included at all.
 

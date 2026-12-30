@@ -597,7 +597,7 @@ func (s Service) generateSubscriptionConfig(ctx context.Context, user UserDetail
 		if configLinksHaveUnrepresentedFinalMask(connectable, "") {
 			return "", fmt.Errorf("Mihomo cannot safely represent Xray FinalMask; use xray-json output")
 		}
-		return renderClashSubscription(jsonvalue.FirstNonEmpty(placeholderRemark, user.Username), withGeckoPacketSizes(raw, connectable.Metadata), config.Format == "clash-meta", connectable.hasGroups)
+		return renderClashSubscription(jsonvalue.FirstNonEmpty(placeholderRemark, user.Username), withGeckoPacketSizes(raw, connectable.Metadata), config.Format == "clash-meta", connectable.hasGroups, connectable.Metadata)
 	default:
 		return "", clientError(404, "Unsupported client type")
 	}
@@ -1389,10 +1389,10 @@ func (s Service) renderSubscriptionHTML(ctx context.Context, user UserDetail, re
 }
 
 func renderClashLikeYAML(username string, links []string, meta bool) (string, error) {
-	return renderClashSubscription(username, links, meta, false)
+	return renderClashSubscription(username, links, meta, false, nil)
 }
 
-func renderClashSubscription(username string, links []string, meta, grouped bool) (string, error) {
+func renderClashSubscription(username string, links []string, meta, grouped bool, metadata []ConfigLinkMetadata) (string, error) {
 	var b strings.Builder
 	proxyNames := make([]string, 0, len(links))
 	b.WriteString("proxies:\n")
@@ -1427,6 +1427,9 @@ func renderClashSubscription(username string, links []string, meta, grouped bool
 			}
 		}
 		name := fmt.Sprintf("%s-%d", username, i+1)
+		if i < len(metadata) && metadata[i].routedVLESS && parsed != nil && parsed.Fragment != "" {
+			name += " · " + parsed.Fragment
+		}
 		proxy, ok := clashProxyFromShareLink(name, link)
 		if !ok {
 			if knownScheme {
@@ -2422,20 +2425,20 @@ func renderV2RayJSONSubscription(links []string, reverse bool) (string, error) {
 }
 
 func renderV2RayJSONSubscriptionWithTemplate(links []string, reverse bool, templateContent string) (string, error) {
-	return renderV2RayJSONSubscriptionWithMetadata(links, nil, reverse, templateContent, "")
+	return renderV2RayJSONSubscriptionWithMetadata(links, nil, reverse, templateContent)
 }
 
-func renderV2RayJSONSubscriptionWithMetadata(links []string, metadata []ConfigLinkMetadata, reverse bool, templateContent, muxTemplateContent string) (string, error) {
-	return renderXrayJSONSubscriptionWithMetadata(links, metadata, reverse, templateContent, muxTemplateContent, false)
+func renderV2RayJSONSubscriptionWithMetadata(links []string, metadata []ConfigLinkMetadata, reverse bool, templateContent string) (string, error) {
+	return renderXrayJSONSubscriptionWithMetadata(links, metadata, reverse, templateContent, false)
 }
 
 func renderXrayJSONSubscription(links []string, reverse bool) (string, error) {
-	return renderXrayJSONSubscriptionWithMetadata(links, nil, reverse, "", "", true)
+	return renderXrayJSONSubscriptionWithMetadata(links, nil, reverse, "", true)
 }
 
-func renderXrayJSONSubscriptionWithMetadata(links []string, metadata []ConfigLinkMetadata, reverse bool, templateContent, muxTemplateContent string, current bool) (string, error) {
+func renderXrayJSONSubscriptionWithMetadata(links []string, metadata []ConfigLinkMetadata, reverse bool, templateContent string, current bool) (string, error) {
 	renderer := xraySubscriptionRenderer{
-		current: current, hostTemplates: current, muxTemplate: muxTemplateContent,
+		current: current, hostTemplates: current,
 		readTemplate: func() (settingsapp.TemplateContent, error) {
 			return settingsapp.TemplateContent{Content: templateContent}, nil
 		},
@@ -2458,7 +2461,7 @@ func flattenXrayJSONSubscription(body string) (string, error) {
 	return marshalPretty(configs)
 }
 
-func applyV2RayConfigLinkMetadata(outbound map[string]any, metadata ConfigLinkMetadata, muxTemplateContent string, finalMaskInLink, current bool) error {
+func applyV2RayConfigLinkMetadata(outbound map[string]any, metadata ConfigLinkMetadata, finalMaskInLink, current bool) error {
 	if metadata.hysteriaPort > 0 && outbound["protocol"] == "hysteria" {
 		// Keep the full udpHop port set while restoring this route's primary port.
 		mapValue(outbound["settings"])["port"] = metadata.hysteriaPort
@@ -2500,13 +2503,13 @@ func applyV2RayConfigLinkMetadata(outbound map[string]any, metadata ConfigLinkMe
 		}
 		stream["finalmask"] = finalMask
 	}
-	if metadata.usesMuxTemplate(outbound) {
-		mux, err := v2rayMuxTemplate(muxTemplateContent)
-		if err != nil {
-			return err
+	if metadata.shouldEnableMux(outbound) {
+		outbound["mux"] = map[string]any{
+			"enabled":         true,
+			"concurrency":     8,
+			"xudpConcurrency": 8,
+			"xudpProxyUDP443": "reject",
 		}
-		mux["enabled"] = true
-		outbound["mux"] = mux
 	}
 	settings := outboundHostSettings(outbound, metadata.ClientSettings)
 	if err := (hostSettingsValidator{stored: true}).validate(settings); err != nil {
@@ -2516,7 +2519,7 @@ func applyV2RayConfigLinkMetadata(outbound map[string]any, metadata ConfigLinkMe
 	return nil
 }
 
-func (m ConfigLinkMetadata) usesMuxTemplate(outbound map[string]any) bool {
+func (m ConfigLinkMetadata) shouldEnableMux(outbound map[string]any) bool {
 	// Legacy Vision hosts remain unchanged. An explicit XUDP pool can
 	// opt in to UDP multiplexing, but the server never accepts TCP mux.
 	return m.MuxEnabled && (!v2rayOutboundUsesVision(outbound) || hostVisionUDPMux(mapValue(m.ClientSettings["mux"])))
@@ -2537,26 +2540,6 @@ func v2rayOutboundUsesVision(outbound map[string]any) bool {
 		}
 	}
 	return false
-}
-
-func v2rayMuxTemplate(content string) (map[string]any, error) {
-	if strings.TrimSpace(content) == "" {
-		return map[string]any{
-			"enabled":         true,
-			"concurrency":     8,
-			"xudpConcurrency": 8,
-			"xudpProxyUDP443": "reject",
-		}, nil
-	}
-	template := map[string]any{}
-	if err := json.Unmarshal([]byte(content), &template); err != nil {
-		return nil, fmt.Errorf("invalid mux template: %w", err)
-	}
-	mux, ok := template["v2ray"].(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("invalid mux template: v2ray must be an object")
-	}
-	return cloneJSONMap(mux), nil
 }
 
 func xrayJSONTLSCompatibilityError(link string, parsed *url.URL) error {
