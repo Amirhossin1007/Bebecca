@@ -277,7 +277,6 @@ export const useUserColumns = ({
 					id: "speed",
 					menuLabel: t("usersView.fields.speed"),
 					header: t("usersTable.speed"),
-					sortable: true,
 					minWidth: "96px",
 					maxWidth: "138px",
 					headerAlign: "start",
