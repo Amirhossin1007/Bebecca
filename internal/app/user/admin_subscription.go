@@ -45,10 +45,6 @@ func normalizeAdminFormat(raw string) (string, bool) {
 		return "clash-meta", true
 	case "outline":
 		return "outline", true
-	case "happ":
-		return "happ", true
-	case "incy":
-		return "incy", true
 	case "shadowrocket":
 		return "shadowrocket", true
 	case "openvpn", "ovpn":
@@ -199,7 +195,7 @@ func (s Service) AdminSubscriptionInfo(ctx context.Context, target UserTarget, a
 		available = append(available, "links", "links-base64", "v2ray", "shadowrocket")
 	}
 	if hasXray {
-		available = append(available, "v2ray-json", "xray-json", "happ", "incy")
+		available = append(available, "v2ray-json", "xray-json")
 	}
 	if hasOrdinary && !hasFinalMaskAll {
 		available = append(available, "sing-box", "clash", "clash-meta")
