@@ -37,6 +37,9 @@ export const OnlineStatus: FC<UserStatusProps> = ({
 		? currentTimeInSeconds - unixTime
 		: null;
 
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
+
 	if (
 		isOnline ||
 		(unixTime &&
@@ -46,12 +49,12 @@ export const OnlineStatus: FC<UserStatusProps> = ({
 		return (
 			<span
 				className={cn(
-					"inline-flex items-center gap-1 text-[13px] font-medium text-emerald-700 dark:text-emerald-400",
+					"inline-flex items-center gap-1 text-[13px] font-medium text-green-700 dark:text-emerald-400/90",
 					marginClass,
 					className,
 				)}
 			>
-				{t("onlineStatus.online")}
+				{isFa ? t("onlineStatus.connected") : t("onlineStatus.online")}
 			</span>
 		);
 	}
@@ -69,9 +72,6 @@ export const OnlineStatus: FC<UserStatusProps> = ({
 			</span>
 		);
 	}
-
-	const lang = i18n.resolvedLanguage || i18n.language || "en";
-	const isFa = isPersianLanguage(lang);
 
 	if (isFa) {
 		if (timeDifferenceInSeconds < 60) {
@@ -109,12 +109,12 @@ export const OnlineStatus: FC<UserStatusProps> = ({
 		return (
 			<span
 				className={cn(
-					"inline-flex items-center gap-1 text-[13px] font-medium text-emerald-700 dark:text-emerald-400",
+					"inline-flex items-center gap-1 text-[13px] font-medium text-green-700 dark:text-emerald-400/90",
 					marginClass,
 					className,
 				)}
 			>
-				{t("onlineStatus.online")}
+				{isFa ? t("onlineStatus.connected") : t("onlineStatus.online")}
 			</span>
 		);
 	}

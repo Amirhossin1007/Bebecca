@@ -337,6 +337,47 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 						</Select>
 					</FormField>
 				) : null}
+				{hasExistingKey && canSetCustomKey ? (
+					<div className="flex flex-col gap-2.5 border-t border-panel-border/55 pt-3 sm:col-span-2">
+						<Controller
+							name="manual_key_entry"
+							control={form.control}
+							render={({ field }) => (
+								<label className="flex min-h-8 cursor-pointer touch-manipulation items-center justify-between gap-3 text-[13px] font-medium text-panel-text select-none max-md:min-h-11">
+									<span>{t("userDialog.allowManualKeyEntry")}</span>
+									<Switch
+										checked={field.value}
+										disabled={disabled}
+										onCheckedChange={(checked) => field.onChange(checked)}
+									/>
+								</label>
+							)}
+						/>
+						{manualKeyEntryEnabled ? (
+							<Controller
+								name="credential_key"
+								control={form.control}
+								render={({ field }) => (
+									<FormField
+										label={t("userDialog.credentialKeyLabel")}
+										description={t("userDialog.manualKeyHelper")}
+										error={errors.credential_key?.message}
+									>
+										<Input
+											placeholder="35e4e39c7d5c4f4b8b71558e4f37ff53"
+											maxLength={32}
+											dir="ltr"
+											className="bg-panel-surface rb-tabular tabular-nums max-md:min-h-11 max-md:text-base"
+											value={field.value ?? ""}
+											disabled={disabled}
+											onChange={(event) => field.onChange(event.target.value)}
+										/>
+									</FormField>
+								)}
+							/>
+						) : null}
+					</div>
+				) : null}
 			</div>
 
 			<div className="grid grid-cols-1 gap-4 rounded-[16px] border border-panel-border/65 bg-panel-elevated/15 p-3.5 sm:grid-cols-2 sm:p-4">
@@ -652,48 +693,6 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 			) : null}
 
 			<div className="flex flex-col gap-3">
-				{hasExistingKey && canSetCustomKey ? (
-					<div className="flex flex-col gap-2.5 rounded-[14px] border border-panel-border/80 bg-panel-elevated/25 px-3.5 py-2.5">
-						<Controller
-							name="manual_key_entry"
-							control={form.control}
-							render={({ field }) => (
-								<label className="flex min-h-8 cursor-pointer touch-manipulation items-center justify-between gap-3 text-[13px] font-medium text-panel-text select-none max-md:min-h-11">
-									<span>{t("userDialog.allowManualKeyEntry")}</span>
-									<Switch
-										checked={field.value}
-										disabled={disabled}
-										onCheckedChange={(checked) => field.onChange(checked)}
-									/>
-								</label>
-							)}
-						/>
-						{manualKeyEntryEnabled ? (
-							<Controller
-								name="credential_key"
-								control={form.control}
-								render={({ field }) => (
-									<FormField
-										label={t("userDialog.credentialKeyLabel")}
-										description={t("userDialog.manualKeyHelper")}
-										error={errors.credential_key?.message}
-									>
-										<Input
-											placeholder="35e4e39c7d5c4f4b8b71558e4f37ff53"
-											maxLength={32}
-											dir="ltr"
-											className="bg-panel-surface rb-tabular tabular-nums"
-											value={field.value ?? ""}
-											disabled={disabled}
-											onChange={(event) => field.onChange(event.target.value)}
-										/>
-									</FormField>
-								)}
-							/>
-						) : null}
-					</div>
-				) : null}
-
 				<UserAutoRenewSection
 					open={autoRenewOpen}
 					onOpenChange={onAutoRenewOpenChange}

@@ -33,11 +33,14 @@ import {
 	Clock,
 	Database,
 	Filter,
+	Folder,
 	Gauge,
 	Hash,
 	Layers,
 	Plus,
+	RefreshCw,
 	Shield,
+	Tag,
 	User,
 } from "lucide-react";
 import type React from "react";
@@ -114,6 +117,18 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 				type: "text",
 				icon: <Layers />,
 			},
+			{
+				id: "group",
+				label: t("groups.group"),
+				type: "text",
+				icon: <Folder />,
+			},
+			{
+				id: "tags",
+				label: t("tags.title"),
+				type: "text",
+				icon: <Tag />,
+			},
 		];
 		if (hasPrivilegedRole) {
 			options.push({
@@ -148,6 +163,12 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					label: t("usersTable.lifetimeUsage"),
 					type: "number",
 					icon: <ChartPie />,
+				},
+				{
+					id: "data_limit_reset_strategy",
+					label: t("userDialog.periodicUsageReset"),
+					type: "text",
+					icon: <RefreshCw />,
 				},
 			);
 		}

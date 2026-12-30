@@ -177,20 +177,16 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 					/>
 				</label>
 
-				<button
-					type="button"
-					onClick={() => onInspect(user)}
-					className="flex min-h-11 min-w-0 flex-1 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] px-1 text-start select-none active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent"
-				>
+				<div className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-[10px] px-1 text-start">
 					<MobileUserOnlineDot user={user} />
 					<span
 						dir="ltr"
 						title={user.username}
-						className="min-w-0 flex-1 truncate text-start text-sm font-semibold text-panel-text [unicode-bidi:isolate]"
+						className="min-w-0 flex-1 select-text truncate text-start text-sm font-semibold text-panel-text [unicode-bidi:isolate]"
 					>
 						{user.username}
 					</span>
-				</button>
+				</div>
 
 				<div className="flex shrink-0 flex-row items-center gap-0">
 					<button
@@ -215,11 +211,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 				</div>
 			</div>
 
-			<button
-				type="button"
-				onClick={() => onInspect(user)}
-				className="flex w-full min-w-0 cursor-pointer touch-manipulation flex-col gap-2 px-3 pb-2.5 pt-0.5 text-start select-none active:bg-panel-elevated/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent"
-			>
+			<div className="flex w-full min-w-0 flex-col gap-2 px-3 pb-2.5 pt-0.5 text-start">
 				<div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
 					<UserStatusLabel status={user.status} pill className="shrink-0" />
 					{user.service_name ? (
@@ -254,7 +246,7 @@ const UserMobileCardInner: FC<UserMobileCardProps> = ({
 						</div>
 					) : null}
 				</div>
-			</button>
+			</div>
 
 			{hasExtraFields ? (
 				<div className="border-t border-panel-border/60">

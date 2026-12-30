@@ -287,6 +287,14 @@ export const useUserRowActions = ({
 					},
 				},
 				{
+					id: "copy-id",
+					section: "access",
+					label: t("usersTable.copyId"),
+					icon: <Copy className="size-4" />,
+					onClick: () =>
+						void copyUserText(String(user.id), t("usersTable.idCopied")),
+				},
+				{
 					id: "qr",
 					section: "access",
 					label: t("usersTable.qrCode"),

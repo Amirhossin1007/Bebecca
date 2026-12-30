@@ -3,13 +3,37 @@ import {
 	type RowActionItem,
 	RowActionsMenu,
 } from "components/ui";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "components/ui/dropdown-menu";
 import { RowActionButton } from "components/ui/row-actions";
 import { toast } from "components/ui/sonner";
 import { useDashboard } from "contexts/DashboardContext";
 import { cn } from "lib/cn";
-import { Check, Eye, Link2, Pencil, QrCode } from "lucide-react";
-import { type FC, memo, useEffect, useState } from "react";
+import {
+	Check,
+	Copy,
+	Download,
+	Eye,
+	FileCode2,
+	Link2,
+	LoaderCircle,
+	Pencil,
+	QrCode,
+} from "lucide-react";
+import { type FC, memo, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+	type AdminSubscriptionInfo,
+	downloadTextFile,
+	fetchAdminSubscriptionFormat,
+	fetchAdminSubscriptionInfo,
+	type SubscriptionFormatId,
+} from "service/userSubscription";
 import type { User, UserListItem } from "types/User";
 import { copyTextToClipboard } from "utils/clipboard";
 import { generateUserLinks } from "utils/userLinks";
@@ -59,6 +83,232 @@ type UserRowActionButtonsProps = {
 const formatLink = (link?: string | null) => {
 	if (!link) return "";
 	return link.startsWith("/") ? window.location.origin + link : link;
+};
+
+const QUICK_COPY_FORMATS: ReadonlyArray<{
+	id: SubscriptionFormatId;
+	labelKey: string;
+	fallback: string;
+}> = [
+	{ id: "links", labelKey: "qrHub.format.links", fallback: "Config URIs" },
+	{
+		id: "links-base64",
+		labelKey: "qrHub.format.base64",
+		fallback: "Base64",
+	},
+	{
+		id: "xray-json",
+		labelKey: "qrHub.format.xrayJson",
+		fallback: "Xray JSON",
+	},
+	{ id: "sing-box", labelKey: "qrHub.format.singBox", fallback: "Sing-box" },
+	{
+		id: "clash-meta",
+		labelKey: "qrHub.format.clashMeta",
+		fallback: "Clash Meta",
+	},
+	{ id: "clash", labelKey: "qrHub.format.clash", fallback: "Clash" },
+	{ id: "outline", labelKey: "qrHub.format.outline", fallback: "Outline" },
+	{ id: "happ", labelKey: "qrHub.format.happ", fallback: "Happ" },
+	{ id: "incy", labelKey: "qrHub.format.incy", fallback: "Incy" },
+];
+
+const QUICK_DOWNLOAD_FORMATS: ReadonlyArray<{
+	id: SubscriptionFormatId;
+	labelKey: string;
+	fallback: string;
+}> = [
+	{ id: "xray-json", labelKey: "qrHub.format.xrayJson", fallback: "Xray JSON" },
+	{ id: "sing-box", labelKey: "qrHub.format.singBox", fallback: "Sing-box" },
+	{
+		id: "clash-meta",
+		labelKey: "qrHub.format.clashMeta",
+		fallback: "Clash Meta",
+	},
+	{ id: "openvpn", labelKey: "qrHub.format.openvpn", fallback: "OpenVPN" },
+	{
+		id: "wireguard",
+		labelKey: "qrHub.format.wireguard",
+		fallback: "WireGuard",
+	},
+	{
+		id: "amneziawg",
+		labelKey: "qrHub.format.amneziawg",
+		fallback: "AmneziaWG",
+	},
+];
+
+const QuickFormatDropdown: FC<{
+	user: ActionButtonsUser;
+	isRTL?: boolean;
+}> = ({ user, isRTL }) => {
+	const { t } = useTranslation();
+	const linkTemplates = useDashboard((state) => state.linkTemplates);
+	const [open, setOpen] = useState(false);
+	const [loadingInfo, setLoadingInfo] = useState(false);
+	const [busyFormat, setBusyFormat] = useState<string | null>(null);
+	const [subInfo, setSubInfo] = useState<AdminSubscriptionInfo | null>(null);
+
+	const loadInfo = useCallback(async () => {
+		if (subInfo || loadingInfo) return;
+		setLoadingInfo(true);
+		try {
+			const data = await fetchAdminSubscriptionInfo(user.username);
+			setSubInfo(data);
+		} catch {
+			setSubInfo(null);
+		} finally {
+			setLoadingInfo(false);
+		}
+	}, [loadingInfo, subInfo, user.username]);
+
+	const handleOpenChange = (next: boolean) => {
+		setOpen(next);
+		if (next) {
+			void loadInfo();
+		}
+	};
+
+	const availableSet = subInfo ? new Set(subInfo.available_formats) : null;
+
+	const visibleCopyFormats = availableSet
+		? QUICK_COPY_FORMATS.filter((item) => availableSet.has(item.id))
+		: QUICK_COPY_FORMATS.slice(0, 1);
+
+	const visibleDownloadFormats = availableSet
+		? QUICK_DOWNLOAD_FORMATS.filter((item) => availableSet.has(item.id))
+		: [];
+
+	const handleCopyFormat = async (format: SubscriptionFormatId) => {
+		setBusyFormat(`copy-${format}`);
+		try {
+			if (format === "links" && !subInfo) {
+				const fallbackLinks = generateUserLinks(user, linkTemplates);
+				if (fallbackLinks.length > 0) {
+					await copyTextToClipboard(fallbackLinks.join("\n"));
+					toast.success(t("usersTable.configsCopied"), { duration: 1800 });
+					setOpen(false);
+					return;
+				}
+			}
+			const result = await fetchAdminSubscriptionFormat(user.username, format);
+			if (!result.text.trim()) {
+				toast.error(t("userDialog.links.noConfigs"), { duration: 1800 });
+				return;
+			}
+			await copyTextToClipboard(result.text);
+			toast.success(t("copied"), { duration: 1800 });
+			setOpen(false);
+		} catch {
+			toast.error(t("usersTable.copyFailed"), { duration: 1800 });
+		} finally {
+			setBusyFormat(null);
+		}
+	};
+
+	const handleDownloadFormat = async (format: SubscriptionFormatId) => {
+		setBusyFormat(`dl-${format}`);
+		try {
+			const result = await fetchAdminSubscriptionFormat(user.username, format);
+			downloadTextFile(result.text, result.filename, result.contentType);
+			setOpen(false);
+		} catch {
+			toast.error(t("error"), { duration: 1800 });
+		} finally {
+			setBusyFormat(null);
+		}
+	};
+
+	return (
+		<DropdownMenu
+			dir={isRTL ? "rtl" : "ltr"}
+			modal={false}
+			open={open}
+			onOpenChange={handleOpenChange}
+		>
+			<DropdownMenuTrigger asChild>
+				<RowActionButton
+					nativeTooltip
+					label={t("qrHub.quickFormats")}
+					icon={<FileCode2 aria-hidden="true" />}
+				/>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent
+				align="end"
+				sideOffset={4}
+				collisionPadding={12}
+				onCloseAutoFocus={(event) => event.preventDefault()}
+				onClick={(event) => event.stopPropagation()}
+				className="z-[2500] max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[200px] overflow-y-auto overscroll-contain rounded-[14px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+			>
+				{loadingInfo && !subInfo ? (
+					<div className="flex items-center justify-center gap-2 px-3 py-3 text-xs text-panel-text-muted">
+						<LoaderCircle
+							aria-hidden="true"
+							className="size-3.5 animate-spin"
+						/>
+						<span>{t("loading")}</span>
+					</div>
+				) : visibleCopyFormats.length === 0 &&
+					visibleDownloadFormats.length === 0 ? (
+					<div className="px-3 py-2.5 text-xs text-panel-text-muted">
+						{t("userDialog.links.noConfigs")}
+					</div>
+				) : (
+					<>
+						{visibleCopyFormats.map((item) => (
+							<DropdownMenuItem
+								key={`copy-${item.id}`}
+								disabled={busyFormat !== null}
+								onSelect={(event) => {
+									event.preventDefault();
+									void handleCopyFormat(item.id);
+								}}
+								className="min-h-8 gap-2 rounded-[9px] px-2.5 py-1.5 text-xs font-medium max-md:min-h-11 [&>svg]:size-3.5 [&>svg]:shrink-0"
+							>
+								{busyFormat === `copy-${item.id}` ? (
+									<LoaderCircle aria-hidden="true" className="animate-spin" />
+								) : (
+									<Copy aria-hidden="true" />
+								)}
+								<span className="truncate">
+									{t(item.labelKey, item.fallback)}
+								</span>
+							</DropdownMenuItem>
+						))}
+						{visibleDownloadFormats.length > 0 ? (
+							<>
+								<DropdownMenuSeparator className="my-1 bg-panel-border/75" />
+								{visibleDownloadFormats.map((item) => (
+									<DropdownMenuItem
+										key={`dl-${item.id}`}
+										disabled={busyFormat !== null}
+										onSelect={(event) => {
+											event.preventDefault();
+											void handleDownloadFormat(item.id);
+										}}
+										className="min-h-8 gap-2 rounded-[9px] px-2.5 py-1.5 text-xs font-medium max-md:min-h-11 [&>svg]:size-3.5 [&>svg]:shrink-0"
+									>
+										{busyFormat === `dl-${item.id}` ? (
+											<LoaderCircle
+												aria-hidden="true"
+												className="animate-spin"
+											/>
+										) : (
+											<Download aria-hidden="true" />
+										)}
+										<span className="truncate">
+											{t(item.labelKey, item.fallback)}
+										</span>
+									</DropdownMenuItem>
+								))}
+							</>
+						) : null}
+					</>
+				)}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
 };
 
 const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
@@ -137,6 +387,7 @@ const UserRowActionButtonsInner: FC<UserRowActionButtonsProps> = ({
 								);
 						}}
 					/>
+					<QuickFormatDropdown user={user} isRTL={isRTL} />
 					<RowActionButton
 						nativeTooltip
 						label={t("usersTable.qrCode")}

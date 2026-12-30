@@ -311,7 +311,6 @@ export const UsersTable: FC<UsersTableProps> = ({
 	const userColumns = useUserColumns({
 		canViewTraffic,
 		hasPrivilegedRole,
-		onViewDetails: handleInspectUser,
 	});
 
 	const userSorting = useMemo<SortingState>(() => {
@@ -419,24 +418,9 @@ export const UsersTable: FC<UsersTableProps> = ({
 		[onEditingUser],
 	);
 
-	const INLINE_ROW_ACTION_IDS = useMemo(
-		() => new Set(["copy-subscription", "qr", "edit"]),
-		[],
-	);
-
-	const buildCompactMenuActions = useCallback(
+	const buildFullMenuActions = useCallback(
 		(user: UserListItem) => toMenuItems(getUserRowActions(user), user),
 		[getUserRowActions],
-	);
-
-	const buildFullMenuActions = useCallback(
-		(user: UserListItem) => {
-			const actions = getUserRowActions(user).filter(
-				(action) => !INLINE_ROW_ACTION_IDS.has(action.id),
-			);
-			return toMenuItems(actions, user);
-		},
-		[INLINE_ROW_ACTION_IDS, getUserRowActions],
 	);
 
 	const renderRowActions = useCallback(
@@ -445,16 +429,13 @@ export const UsersTable: FC<UsersTableProps> = ({
 				user={user}
 				isRTL={isRTL}
 				menuOnly={compact}
-				buildMenuActions={
-					compact ? buildCompactMenuActions : buildFullMenuActions
-				}
+				buildMenuActions={buildFullMenuActions}
 				hasMenuActions
 				onViewDetails={handleInspectUser}
 				onEditUser={canEditRow(user) ? handleEditUser : undefined}
 			/>
 		),
 		[
-			buildCompactMenuActions,
 			buildFullMenuActions,
 			canEditRow,
 			handleEditUser,

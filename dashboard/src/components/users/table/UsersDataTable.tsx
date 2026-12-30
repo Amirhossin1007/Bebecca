@@ -135,12 +135,29 @@ type UsersDesktopRowProps = {
 	isInspected: boolean;
 	tableColumns: ColumnDef<UserListItem, unknown>[];
 	activeBreakpoint: BreakpointKey;
-	onInspectUser: (user: UserListItem) => void;
 	onRowContextMenu: (
 		event: ReactMouseEvent<HTMLTableRowElement>,
 		user: UserListItem,
 	) => void;
 };
+
+const ROW_BG_SURFACE = "bg-panel-surface";
+const ROW_BG_HOVER =
+	"min-[769px]:hover:bg-[color-mix(in_srgb,var(--rb-panel-elevated)_48%,var(--rb-panel-surface))]";
+const ROW_BG_EXPANDED =
+	"has-aria-expanded:bg-[color-mix(in_srgb,var(--rb-panel-elevated)_48%,var(--rb-panel-surface))]";
+const ROW_BG_SELECTED =
+	"bg-[color-mix(in_srgb,var(--rb-panel-accent)_7%,var(--rb-panel-surface))] min-[769px]:hover:bg-[color-mix(in_srgb,var(--rb-panel-accent)_10%,var(--rb-panel-surface))] has-aria-expanded:bg-[color-mix(in_srgb,var(--rb-panel-accent)_10%,var(--rb-panel-surface))]";
+const ROW_BG_INSPECTED =
+	"bg-[color-mix(in_srgb,var(--rb-panel-accent)_9%,var(--rb-panel-surface))]";
+const CELL_BG_HOVER =
+	"min-[769px]:group-hover/row:bg-[color-mix(in_srgb,var(--rb-panel-elevated)_48%,var(--rb-panel-surface))]";
+const CELL_BG_EXPANDED =
+	"group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--rb-panel-elevated)_48%,var(--rb-panel-surface))]";
+const CELL_BG_SELECTED =
+	"bg-[color-mix(in_srgb,var(--rb-panel-accent)_7%,var(--rb-panel-surface))] min-[769px]:group-hover/row:bg-[color-mix(in_srgb,var(--rb-panel-accent)_10%,var(--rb-panel-surface))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--rb-panel-accent)_10%,var(--rb-panel-surface))]";
+const CELL_BG_INSPECTED =
+	"bg-[color-mix(in_srgb,var(--rb-panel-accent)_9%,var(--rb-panel-surface))]";
 
 const UsersDesktopRow = memo<UsersDesktopRowProps>(
 	({
@@ -149,28 +166,21 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		isSelected,
 		isInspected,
 		activeBreakpoint,
-		onInspectUser,
 		onRowContextMenu,
 	}) => (
 		<TableRow
-			tabIndex={0}
+			unstyled
 			aria-current={isInspected ? "true" : undefined}
 			data-state={isSelected ? "selected" : undefined}
 			data-inspected={isInspected ? "true" : undefined}
-			onClick={() => onInspectUser(user)}
-			onKeyDown={(event) => {
-				if (event.target !== event.currentTarget) return;
-				if (event.key === "Enter" || event.key === " ") {
-					event.preventDefault();
-					onInspectUser(user);
-				}
-			}}
 			onContextMenu={(event) => onRowContextMenu(event, user)}
 			className={cn(
-				"group/row cursor-pointer border-b border-panel-border/60 transition-[background-color] duration-100 last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/45",
-				isSelected &&
-					"bg-panel-accent/[0.05] min-[769px]:hover:bg-panel-accent/[0.08]",
-				isInspected && "bg-panel-accent/[0.07]",
+				"group/row border-b border-panel-border/60 transition-[background-color] duration-100 last:border-b-0",
+				isSelected
+					? ROW_BG_SELECTED
+					: isInspected
+						? ROW_BG_INSPECTED
+						: cn(ROW_BG_SURFACE, ROW_BG_HOVER, ROW_BG_EXPANDED),
 			)}
 		>
 			{row.getVisibleCells().map((cell) => {
@@ -199,11 +209,12 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 							isSelect && "px-1.5 text-center",
 							isActions &&
 								cn(
-									"sticky end-0 z-10 border-s border-panel-border/60 bg-panel-surface px-1.5 text-end transition-[background-color] duration-100 min-[769px]:group-hover/row:bg-[color-mix(in_srgb,var(--rb-panel-elevated)_45%,var(--rb-panel-surface))]",
-									isSelected &&
-										"bg-[color-mix(in_srgb,var(--rb-panel-accent)_5%,var(--rb-panel-surface))] min-[769px]:group-hover/row:bg-[color-mix(in_srgb,var(--rb-panel-accent)_8%,var(--rb-panel-surface))]",
-									isInspected &&
-										"bg-[color-mix(in_srgb,var(--rb-panel-accent)_7%,var(--rb-panel-surface))]",
+									"sticky end-0 z-10 border-s border-panel-border/60 px-1.5 text-end transition-[background-color] duration-100",
+									isSelected
+										? CELL_BG_SELECTED
+										: isInspected
+											? CELL_BG_INSPECTED
+											: cn(ROW_BG_SURFACE, CELL_BG_HOVER, CELL_BG_EXPANDED),
 								),
 							config?.multiline && "whitespace-normal",
 						)}
@@ -222,7 +233,6 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 		prev.isInspected === next.isInspected &&
 		prev.tableColumns === next.tableColumns &&
 		prev.activeBreakpoint === next.activeBreakpoint &&
-		prev.onInspectUser === next.onInspectUser &&
 		prev.onRowContextMenu === next.onRowContextMenu,
 );
 
@@ -347,8 +357,8 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 		containerWidth > 0
 			? containerWidth
 			: DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
-	const isCompactActions = compactRowActions || effectiveWidth < 860;
-	const actionsWidthPx = isCompactActions ? 48 : 168;
+	const isCompactActions = compactRowActions || effectiveWidth < 920;
+	const actionsWidthPx = isCompactActions ? 48 : 220;
 
 	useEffect(() => {
 		if (users.length === 0) return;
@@ -689,8 +699,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 					<TableHeader>
 						{table.getHeaderGroups().map((headerGroup) => (
 							<TableRow
+								unstyled
 								key={headerGroup.id}
-								className="border-b border-panel-border/70 bg-panel-elevated/35 min-[769px]:hover:bg-panel-elevated/35"
+								className="border-b border-panel-border/70 bg-[color-mix(in_srgb,var(--rb-panel-elevated)_35%,var(--rb-panel-surface))]"
 							>
 								{headerGroup.headers.map((header) => {
 									const config = header.column.columnDef.meta as
@@ -805,8 +816,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 						{showLoadingState
 							? Array.from({ length: loadingRows }, (_, rowIndex) => (
 									<TableRow
+										unstyled
 										key={`skeleton-row-${rowIndex + 1}`}
-										className="border-b border-panel-border last:border-b-0 min-[769px]:hover:bg-transparent"
+										className="border-b border-panel-border bg-panel-surface last:border-b-0"
 									>
 										{Array.from(
 											{ length: visibleColumnCount },
@@ -832,7 +844,6 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 											isInspected={inspectedUsername === user.username}
 											tableColumns={tableColumns}
 											activeBreakpoint={activeBreakpoint}
-											onInspectUser={onInspectUser}
 											onRowContextMenu={handleRowContextMenu}
 										/>
 									);

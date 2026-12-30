@@ -10,7 +10,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "components/ui/tabs";
 import {
 	Check,
 	Pencil,
@@ -22,7 +21,6 @@ import {
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { UserDetailsTab } from "./users/dialog/UserDetailsTab";
-import { UserLinksTab } from "./users/dialog/UserLinksTab";
 import type { UserDialogProps } from "./users/dialog/userDialog.types";
 import { useUserDialogForm } from "./users/dialog/useUserDialogForm";
 
@@ -56,7 +54,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 					onSubmit={dialog.form.handleSubmit(dialog.submit)}
 					className="flex min-h-0 flex-1 flex-col"
 				>
-					<DialogHeader className="flex-row items-center gap-3 border-b border-panel-border/70 px-5 py-3.5 pe-12 text-start sm:text-start">
+					<DialogHeader className="shrink-0 flex-row items-center gap-3 border-b border-panel-border/70 px-5 py-3.5 pe-12 text-start sm:text-start">
 						<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-accent/12 text-panel-accent">
 							{dialog.isEditing ? (
 								<Pencil aria-hidden="true" className="size-4" />
@@ -65,7 +63,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 							)}
 						</div>
 						<div className="min-w-0 flex-1">
-							<DialogTitle className="truncate text-[15px] font-bold text-start text-panel-text">
+							<DialogTitle className="truncate text-start text-[15px] font-bold text-panel-text">
 								{dialog.title}
 							</DialogTitle>
 							{dialog.isEditing &&
@@ -80,131 +78,87 @@ export const UserDialog: FC<UserDialogProps> = () => {
 										{dialog.editingUser.admin_username}
 									</span>
 								</DialogDescription>
-							) : null}
+							) : (
+								<DialogDescription className="sr-only">
+									{dialog.title}
+								</DialogDescription>
+							)}
 						</div>
 					</DialogHeader>
 
-					<Tabs
-						dir={dialog.isRTL ? "rtl" : "ltr"}
-						value={dialog.tab}
-						onValueChange={dialog.handleTabChange}
-						className="flex min-h-0 flex-1 flex-col"
+					<div
+						ref={dialog.bodyRef}
+						className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
 					>
-						{dialog.isEditing ? (
-							<div className="border-b border-panel-border/70 bg-panel-surface px-5 py-2.5">
-								<TabsList className="w-full rounded-[12px] bg-panel-elevated/65 p-1">
-									<TabsTrigger
-										value="details"
-										className="flex-1 rounded-[9px] text-xs font-semibold sm:text-[13px]"
-									>
-										{t("details")}
-									</TabsTrigger>
-									<TabsTrigger
-										value="links"
-										className="flex-1 rounded-[9px] text-xs font-semibold sm:text-[13px]"
-									>
-										{t("userDialog.tabs.links")}
-									</TabsTrigger>
-								</TabsList>
-							</div>
+						{dialog.limitReached ? (
+							<Alert variant="destructive" className="mb-4">
+								<AlertDescription>
+									{dialog.usersLimit && dialog.usersLimit > 0
+										? t("userDialog.limitReachedBody", {
+												limit: dialog.usersLimit,
+												active: dialog.activeUsersCount ?? dialog.usersLimit,
+											})
+										: t("userDialog.limitReachedContent")}
+								</AlertDescription>
+							</Alert>
 						) : null}
 
-						<div
-							ref={dialog.bodyRef}
-							className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
-						>
-							{dialog.limitReached ? (
-								<Alert variant="destructive" className="mb-4">
-									<AlertDescription>
-										{dialog.usersLimit && dialog.usersLimit > 0
-											? t("userDialog.limitReachedBody", {
-													limit: dialog.usersLimit,
-													active: dialog.activeUsersCount ?? dialog.usersLimit,
-												})
-											: t("userDialog.limitReachedContent")}
-									</AlertDescription>
-								</Alert>
-							) : null}
+						<UserDetailsTab
+							form={dialog.form}
+							isRTL={dialog.isRTL}
+							isEditing={dialog.isEditing}
+							disabled={dialog.disabled}
+							serviceSelectionDisabled={dialog.serviceSelectionDisabled}
+							statusNotice={dialog.statusNotice}
+							isServiceManagedUser={dialog.isServiceManagedUser}
+							editingServiceName={dialog.editingUser?.service_name}
+							userManagementLocked={dialog.userManagementLocked}
+							showServiceSelector={dialog.showServiceSelector}
+							servicesLoading={dialog.servicesLoading}
+							services={dialog.services}
+							selectedServiceId={dialog.selectedServiceId}
+							selectedService={dialog.selectedService}
+							onSelectServiceId={dialog.setSelectedServiceId}
+							usernameValue={dialog.usernameValue}
+							randomUsernameLoading={dialog.randomUsernameLoading}
+							onGenerateUsername={dialog.createRandomUsername}
+							userStatus={dialog.userStatus}
+							ipLimitEditable={dialog.ipLimitEditable}
+							speedLimitEditable={dialog.speedLimitEditable}
+							remainingDataInfo={dialog.remainingDataInfo}
+							dataLimitSet={dialog.dataLimitSet}
+							isOnHold={dialog.isOnHold}
+							expireHelperText={dialog.expireHelperText}
+							quickExpiryOptions={dialog.quickExpiryOptions}
+							onToggleOnHold={dialog.toggleOnHold}
+							canConfigurePeriodicUsageReset={
+								dialog.canConfigurePeriodicUsageReset
+							}
+							hasExistingKey={dialog.hasExistingKey}
+							canSetCustomKey={dialog.canSetCustomKey}
+							manualKeyEntryEnabled={dialog.manualKeyEntryEnabled}
+							autoRenewOpen={dialog.autoRenewOpen}
+							onAutoRenewOpenChange={(open) => {
+								dialog.setAutoRenewOpen(open);
+								if (open) dialog.scrollBodyToEnd();
+							}}
+							autoRenewRules={dialog.autoRenewRules}
+							ruleDraft={dialog.ruleDraft}
+							setRuleDraft={dialog.setRuleDraft}
+							onStartRuleDraft={dialog.startRuleDraft}
+							onSaveRuleDraft={dialog.saveRuleDraft}
+							onDeleteRule={dialog.deleteRule}
+							otherInfoOpen={dialog.otherInfoOpen}
+							onOtherInfoOpenChange={(open) => {
+								dialog.setOtherInfoOpen(open);
+								if (open) dialog.scrollBodyToEnd();
+							}}
+							knownUserTags={dialog.knownUserTags}
+							error={dialog.error}
+						/>
+					</div>
 
-							<TabsContent value="details" className="mt-0">
-								<UserDetailsTab
-									form={dialog.form}
-									isRTL={dialog.isRTL}
-									isEditing={dialog.isEditing}
-									disabled={dialog.disabled}
-									serviceSelectionDisabled={dialog.serviceSelectionDisabled}
-									statusNotice={dialog.statusNotice}
-									isServiceManagedUser={dialog.isServiceManagedUser}
-									editingServiceName={dialog.editingUser?.service_name}
-									userManagementLocked={dialog.userManagementLocked}
-									showServiceSelector={dialog.showServiceSelector}
-									servicesLoading={dialog.servicesLoading}
-									services={dialog.services}
-									selectedServiceId={dialog.selectedServiceId}
-									selectedService={dialog.selectedService}
-									onSelectServiceId={dialog.setSelectedServiceId}
-									usernameValue={dialog.usernameValue}
-									randomUsernameLoading={dialog.randomUsernameLoading}
-									onGenerateUsername={dialog.createRandomUsername}
-									userStatus={dialog.userStatus}
-									ipLimitEditable={dialog.ipLimitEditable}
-									speedLimitEditable={dialog.speedLimitEditable}
-									remainingDataInfo={dialog.remainingDataInfo}
-									dataLimitSet={dialog.dataLimitSet}
-									isOnHold={dialog.isOnHold}
-									expireHelperText={dialog.expireHelperText}
-									quickExpiryOptions={dialog.quickExpiryOptions}
-									onToggleOnHold={dialog.toggleOnHold}
-									canConfigurePeriodicUsageReset={
-										dialog.canConfigurePeriodicUsageReset
-									}
-									hasExistingKey={dialog.hasExistingKey}
-									canSetCustomKey={dialog.canSetCustomKey}
-									manualKeyEntryEnabled={dialog.manualKeyEntryEnabled}
-									autoRenewOpen={dialog.autoRenewOpen}
-									onAutoRenewOpenChange={(open) => {
-										dialog.setAutoRenewOpen(open);
-										if (open) dialog.scrollBodyToEnd();
-									}}
-									autoRenewRules={dialog.autoRenewRules}
-									ruleDraft={dialog.ruleDraft}
-									setRuleDraft={dialog.setRuleDraft}
-									onStartRuleDraft={dialog.startRuleDraft}
-									onSaveRuleDraft={dialog.saveRuleDraft}
-									onDeleteRule={dialog.deleteRule}
-									otherInfoOpen={dialog.otherInfoOpen}
-									onOtherInfoOpenChange={(open) => {
-										dialog.setOtherInfoOpen(open);
-										if (open) dialog.scrollBodyToEnd();
-									}}
-									knownUserTags={dialog.knownUserTags}
-									error={dialog.error}
-								/>
-							</TabsContent>
-
-							{dialog.isEditing ? (
-								<TabsContent value="links" className="mt-0">
-									<UserLinksTab
-										username={dialog.editingUser?.username ?? null}
-										subscriptionLinks={dialog.subscriptionLinks}
-										configItems={dialog.configItems}
-										configLinksText={dialog.configLinksText}
-										copiedKey={dialog.copiedKey}
-										onCopy={dialog.copyValue}
-										onOpenQr={(links, subLink) => {
-											dialog.setQRCode(
-												links,
-												dialog.editingUser?.username ?? null,
-											);
-											dialog.setSubLink(subLink);
-										}}
-									/>
-								</TabsContent>
-							) : null}
-						</div>
-					</Tabs>
-
-					<DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 bg-panel-surface px-5 py-3.5">
+					<DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 bg-panel-surface px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
 						<div className="flex flex-wrap items-center gap-1">
 							{dialog.isEditing && dialog.canDeleteUsersVisible ? (
 								<DeleteConfirmDialog

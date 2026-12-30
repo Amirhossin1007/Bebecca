@@ -31,13 +31,11 @@ import {
 type UseUserColumnsOptions = {
 	canViewTraffic: boolean;
 	hasPrivilegedRole: boolean;
-	onViewDetails: (user: UserListItem) => void;
 };
 
 export const useUserColumns = ({
 	canViewTraffic,
 	hasPrivilegedRole,
-	onViewDetails,
 }: UseUserColumnsOptions): DataTableColumn<UserListItem>[] => {
 	const { t, i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
@@ -69,31 +67,22 @@ export const useUserColumns = ({
 					<div className="flex min-w-0 flex-col items-start gap-0.5">
 						<div className="flex max-w-full min-w-0 flex-row items-center gap-1.5">
 							<MobileUserOnlineDot user={user} />
-							<button
-								type="button"
-								onClick={(event) => {
-									event.stopPropagation();
-									onViewDetails(user);
-								}}
+							<span
+								dir="ltr"
 								title={user.username}
-								className="min-w-0 max-w-full cursor-pointer truncate rounded-sm text-start font-semibold text-panel-text transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent min-[769px]:hover:text-panel-accent"
+								className="min-w-0 max-w-full select-text truncate text-start font-semibold text-panel-text [unicode-bidi:isolate]"
 							>
-								<span
-									dir="ltr"
-									className="inline-block max-w-full truncate align-bottom [unicode-bidi:isolate]"
-								>
-									{user.username}
-								</span>
-							</button>
+								{user.username}
+							</span>
 						</div>
 						<div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-tight text-panel-text-muted">
-							<UserConnectionMeta user={user} />
 							{user.admin_username ? (
 								<UserAdminChip
 									adminUsername={user.admin_username}
 									className="text-[11px] text-panel-text-muted"
 								/>
 							) : null}
+							<UserConnectionMeta user={user} />
 						</div>
 					</div>
 				),
@@ -179,6 +168,7 @@ export const useUserColumns = ({
 				menuLabel: t("usersView.fields.group"),
 				header: t("groups.group"),
 				accessor: (user) => user.group?.name ?? "",
+				sortable: true,
 				priority: "medium",
 				minWidth: "82px",
 				maxWidth: "126px",
@@ -206,6 +196,7 @@ export const useUserColumns = ({
 				id: "tags",
 				menuLabel: t("usersView.fields.tags"),
 				header: t("tags.title"),
+				sortable: true,
 				priority: "low",
 				minWidth: "92px",
 				maxWidth: "170px",
@@ -344,6 +335,7 @@ export const useUserColumns = ({
 					id: "data_limit_reset_strategy",
 					menuLabel: t("usersView.fields.data_limit_reset_strategy"),
 					header: t("userDialog.periodicUsageReset"),
+					sortable: true,
 					minWidth: "110px",
 					maxWidth: "152px",
 					headerAlign: "start",
@@ -385,13 +377,5 @@ export const useUserColumns = ({
 		}
 
 		return columns;
-	}, [
-		canViewTraffic,
-		hasPrivilegedRole,
-		lang,
-		numDir,
-		numericClass,
-		onViewDetails,
-		t,
-	]);
+	}, [canViewTraffic, hasPrivilegedRole, lang, numDir, numericClass, t]);
 };

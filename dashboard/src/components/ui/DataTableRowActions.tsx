@@ -188,7 +188,13 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 			)}
 			<DropdownMenuContent
 				align="end"
-				collisionPadding={12}
+				collisionPadding={{
+					top: 12,
+					right: 12,
+					bottom:
+						typeof window !== "undefined" && window.innerWidth <= 768 ? 96 : 12,
+					left: 12,
+				}}
 				onCloseAutoFocus={(event) => event.preventDefault()}
 				onFocusOutside={(event) => {
 					const target = event.target as HTMLElement | null;
@@ -197,7 +203,7 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 					}
 				}}
 				onClick={(event) => event.stopPropagation()}
-				className="z-[2500] max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+				className="max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[min(224px,calc(100vw-24px))] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 			>
 				{actionGroups.map((group, groupIndex) => (
 					<Fragment key={group.map((item) => item.id).join("-")}>

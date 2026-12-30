@@ -35,8 +35,6 @@ export type FormType = Pick<
 	tags: string[];
 };
 
-export type TabValue = "details" | "links";
-
 export type AutoRenewRule = {
 	id: string;
 	dataLimit: number | null;
@@ -51,15 +49,4 @@ export type RuleDraft = {
 	days: string;
 	addRemaining: boolean;
 	fireOnEither: boolean;
-};
-
-export type SubscriptionLinkItem = {
-	key: string;
-	label: string;
-	url: string;
-};
-
-export type ConfigLinkItem = {
-	link: string;
-	label: string;
 };
