@@ -202,6 +202,23 @@ func (s *Server) handleUserTargetPath(w http.ResponseWriter, r *http.Request, ta
 			s.handleUserIPs(w, r, target)
 			return
 		}
+		if suffix == "subscription/info" {
+			if r.Method != http.MethodGet {
+				writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+				return
+			}
+			s.handleUserSubscriptionInfo(w, r, target)
+			return
+		}
+		if strings.HasPrefix(suffix, "subscription/") {
+			if r.Method != http.MethodGet {
+				writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+				return
+			}
+			format := strings.TrimPrefix(suffix, "subscription/")
+			s.handleUserSubscriptionFormat(w, r, target, format)
+			return
+		}
 		s.handleUserMutationAction(w, r, target, suffix)
 		return
 	}
@@ -287,6 +304,65 @@ func (s *Server) handleUserGet(w http.ResponseWriter, r *http.Request, target us
 	}
 	s.attachUserDetailLabels(ctx, &result)
 	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) handleUserSubscriptionInfo(w http.ResponseWriter, r *http.Request, target userapp.UserTarget) {
+	setSubscriptionNoCacheHeaders(w)
+	principal, ok := r.Context().Value(adminContextKey).(adminPrincipal)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "missing admin context")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	info, err := s.userService.AdminSubscriptionInfo(ctx, target, s.userAdminContext(principal, nil), requestOrigin(r))
+	if err != nil {
+		writeUserReadError(w, err)
+		return
+	}
+	if detail, ok := info["user"].(userapp.UserDetail); ok {
+		if !canViewUserTraffic(principal.Context.Admin, detail.ServiceID) {
+			detail.UsedTraffic = 0
+			detail.LifetimeUsedTraffic = 0
+			info["user"] = detail
+		}
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+func (s *Server) handleUserSubscriptionFormat(w http.ResponseWriter, r *http.Request, target userapp.UserTarget, format string) {
+	setSubscriptionNoCacheHeaders(w)
+	principal, ok := r.Context().Value(adminContextKey).(adminPrincipal)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "missing admin context")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	response, err := s.userService.AdminSubscriptionFormat(
+		ctx,
+		target,
+		s.userAdminContext(principal, nil),
+		requestOrigin(r),
+		format,
+		r.URL.Query().Get("host"),
+	)
+	if err != nil {
+		writeUserReadError(w, err)
+		return
+	}
+	for key, value := range response.Headers {
+		w.Header().Set(key, value)
+	}
+	if response.MediaType != "" {
+		w.Header().Set("Content-Type", response.MediaType)
+	}
+	status := response.Status
+	if status == 0 {
+		status = http.StatusOK
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(response.Body)
 }
 
 func (s *Server) handleUserUsage(w http.ResponseWriter, r *http.Request, target userapp.UserTarget) {
@@ -915,19 +991,22 @@ func optionalQueryBool(value string) (bool, error) {
 
 func parseUsersSort(values []string, admin adminapp.Admin, serviceID *int64) ([]userapp.SortOption, error) {
 	allowed := map[string]struct{}{
-		"username":              {},
-		"used_traffic":          {},
-		"data_limit":            {},
-		"expire":                {},
-		"created_at":            {},
-		"id":                    {},
-		"status":                {},
-		"service":               {},
-		"admin":                 {},
-		"lifetime_used_traffic": {},
-		"remaining_traffic":     {},
-		"online":                {},
-		"last_connection":       {},
+		"username":                  {},
+		"used_traffic":              {},
+		"data_limit":                {},
+		"data_limit_reset_strategy": {},
+		"expire":                    {},
+		"created_at":                {},
+		"id":                        {},
+		"status":                    {},
+		"service":                   {},
+		"admin":                     {},
+		"group":                     {},
+		"tags":                      {},
+		"lifetime_used_traffic":     {},
+		"remaining_traffic":         {},
+		"online":                    {},
+		"last_connection":           {},
 	}
 	trafficFields := map[string]struct{}{
 		"used_traffic":          {},

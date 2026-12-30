@@ -11,10 +11,14 @@ import (
 
 func TestUsersOrderSQLMapsTableSortKeys(t *testing.T) {
 	cases := map[string]string{
-		"service":           "s.name DESC",
-		"admin":             "a.username DESC",
-		"status":            "u.status DESC",
-		"remaining_traffic": "(CASE WHEN COALESCE(u.data_limit, 0) <= 0 THEN 9223372036854775807 WHEN COALESCE(u.data_limit, 0) - COALESCE(u.used_traffic, 0) < 0 THEN 0 ELSE COALESCE(u.data_limit, 0) - COALESCE(u.used_traffic, 0) END) DESC",
+		"service":                   "s.name DESC",
+		"admin":                     "a.username DESC",
+		"status":                    "u.status DESC",
+		"created_at":                "u.created_at DESC",
+		"data_limit_reset_strategy": "u.data_limit_reset_strategy DESC",
+		"group":                     "(SELECT g.name FROM entity_group_members m JOIN entity_groups g ON g.id = m.group_id WHERE m.entity_type = 'user' AND m.entity_id = u.id LIMIT 1) DESC",
+		"tags":                      "(SELECT MIN(t.tag) FROM entity_tags t WHERE t.entity_type = 'user' AND t.entity_id = u.id) DESC",
+		"remaining_traffic":         "(CASE WHEN COALESCE(u.data_limit, 0) <= 0 THEN 9223372036854775807 WHEN COALESCE(u.data_limit, 0) - COALESCE(u.used_traffic, 0) < 0 THEN 0 ELSE COALESCE(u.data_limit, 0) - COALESCE(u.used_traffic, 0) END) DESC",
 	}
 	for field, want := range cases {
 		got := usersOrderSQL([]SortOption{{Field: field, Direction: "desc"}})
@@ -43,12 +47,18 @@ func TestUsersListRunsTableSortKeysOnSQLite(t *testing.T) {
 		`CREATE TABLE nodes (id INTEGER PRIMARY KEY, status TEXT)`,
 		`CREATE TABLE user_online_ips (node_id BIGINT, user_id BIGINT, last_seen_at DATETIME)`,
 		`CREATE TABLE vpn_user_sessions (node_id BIGINT, user_id BIGINT, last_seen_at DATETIME, ended_at DATETIME)`,
+		`CREATE TABLE entity_groups (id INTEGER PRIMARY KEY, entity_type TEXT, name TEXT)`,
+		`CREATE TABLE entity_group_members (entity_type TEXT, entity_id BIGINT, group_id BIGINT)`,
+		`CREATE TABLE entity_tags (entity_type TEXT, entity_id BIGINT, entity_name TEXT, tag TEXT)`,
 		`INSERT INTO admins (id, username) VALUES (1, 'zed'), (2, 'amy')`,
 		`INSERT INTO services (id, name) VALUES (1, 'svc-b'), (2, 'svc-a')`,
-		`INSERT INTO users (id, username, status, used_traffic, created_at, data_limit, service_id, admin_id, credential_key) VALUES
-			(1, 'one', 'active', 500, CURRENT_TIMESTAMP, 1000, 1, 1, 'k1'),
-			(2, 'two', 'limited', 900, CURRENT_TIMESTAMP, 1000, 2, 2, 'k2'),
-			(3, 'three', 'disabled', 0, CURRENT_TIMESTAMP, NULL, NULL, NULL, 'k3')`,
+		`INSERT INTO entity_groups (id, entity_type, name) VALUES (1, 'user', 'zeta'), (2, 'user', 'alpha')`,
+		`INSERT INTO entity_group_members (entity_type, entity_id, group_id) VALUES ('user', 1, 1), ('user', 2, 2)`,
+		`INSERT INTO entity_tags (entity_type, entity_id, entity_name, tag) VALUES ('user', 1, 'one', 'vip'), ('user', 2, 'two', 'alpha')`,
+		`INSERT INTO users (id, username, status, used_traffic, created_at, data_limit, data_limit_reset_strategy, service_id, admin_id, credential_key) VALUES
+			(1, 'one', 'active', 500, '2026-01-01 00:00:00', 1000, 'month', 1, 1, 'k1'),
+			(2, 'two', 'limited', 900, '2026-01-03 00:00:00', 1000, 'day', 2, 2, 'k2'),
+			(3, 'three', 'disabled', 0, '2026-01-02 00:00:00', NULL, 'no_reset', NULL, NULL, 'k3')`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
@@ -87,6 +97,10 @@ func TestUsersListRunsTableSortKeysOnSQLite(t *testing.T) {
 	assertOrder("remaining_traffic", "desc", "three", "one", "two")
 	assertOrder("service", "desc", "one", "two", "three")
 	assertOrder("status", "desc", "two", "three", "one")
+	assertOrder("created_at", "desc", "two", "three", "one")
+	assertOrder("data_limit_reset_strategy", "desc", "three", "one", "two")
+	assertOrder("group", "desc", "one", "two", "three")
+	assertOrder("tags", "desc", "one", "two", "three")
 	for _, field := range []string{"admin", "lifetime_used_traffic", "online", "last_connection"} {
 		usernames(field, "asc")
 	}
