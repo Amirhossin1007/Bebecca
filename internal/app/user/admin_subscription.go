@@ -311,7 +311,14 @@ func (s Service) AdminSubscriptionFormat(ctx context.Context, target UserTarget,
 		settings := s.effectiveSettings(ctx, user.AdminID, user.ServiceID)
 		cfg.warningSettings = SubscriptionSettings{}
 		cfg.FlatJSON = jsonvalue.FirstNonEmpty(cfg.JSONFormat, settings.XrayJSONFormat) != xrayJSONFormatLegacy
-		body, err := s.generateSubscriptionConfig(ctx, user, cfg, "")
+		if format == "clash" || format == "clash-meta" {
+		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, User: user.configUser, target: targetOrdinary})
+		if err == nil {
+			user.Links = stripRealityAdminParams(links.forClient(false).Links)
+		}
+	}
+
+	body, err := s.generateSubscriptionConfig(ctx, user, cfg, "")
 		if err != nil {
 			return SubscriptionHTTPResponse{}, err
 		}
@@ -358,30 +365,9 @@ func (s Service) AdminSubscriptionFormat(ctx context.Context, target UserTarget,
 
 	if format == "clash" || format == "clash-meta" {
 		links, err := s.ConfigLinks(ctx, ConfigLinksRequest{UserID: user.ID, User: user.configUser, target: targetOrdinary})
-		if err != nil {
-			return SubscriptionHTTPResponse{}, err
+		if err == nil {
+			user.Links = stripRealityAdminParams(links.forClient(false).Links)
 		}
-		connectable := links.forClient(false)
-		if configLinksHaveUnrepresentedFinalMask(connectable, "") {
-			return SubscriptionHTTPResponse{}, clientError(400, "Clash format is not available for this user")
-		}
-		cleanedLinks := stripRealityAdminParams(connectable.Links)
-		body, err := renderClashSubscription(
-			user.Username,
-			withGeckoPacketSizes(cleanedLinks, connectable.Metadata),
-			format == "clash-meta",
-			connectable.hasGroups,
-		)
-		if err != nil {
-			return SubscriptionHTTPResponse{}, clientError(400, err.Error())
-		}
-		filename := sanitizeAdminFilename(user.Username+"-"+format, ".yaml")
-		return SubscriptionHTTPResponse{
-			Status:    200,
-			MediaType: "text/yaml; charset=utf-8",
-			Headers:   map[string]string{"Content-Disposition": `attachment; filename="` + filename + `"`},
-			Body:      []byte(body),
-		}, nil
 	}
 
 	body, err := s.generateSubscriptionConfig(ctx, user, cfg, "")
