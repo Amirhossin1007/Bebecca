@@ -25,6 +25,10 @@ import {
 import { relativeExpiryDate } from "utils/dateFormatter";
 import { formatBytes } from "utils/formatByte";
 import {
+	formatLocalizedDuration,
+	isPersianLanguage,
+} from "utils/userFormatting";
+import {
 	BYTES_PER_GB,
 	convertDaysToSecondsFromNow,
 	formatUserToForm,
@@ -222,9 +226,18 @@ export const useUserDialogForm = () => {
 
 	const expireHelperText = useMemo(() => {
 		if (!expireValue) return null;
+		const lang = i18n.resolvedLanguage || i18n.language || "en";
+		if (isPersianLanguage(lang)) {
+			const nowSec = Math.floor(Date.now() / 1000);
+			const diff = expireValue - nowSec;
+			const status = diff > 0 ? "expires" : "expired";
+			return t(status, {
+				time: formatLocalizedDuration(Math.abs(diff), lang, 2),
+			});
+		}
 		const { status, time } = relativeExpiryDate(expireValue);
 		return t(status, { time });
-	}, [expireValue, t]);
+	}, [expireValue, i18n.language, i18n.resolvedLanguage, t]);
 
 	const remainingDataInfo = useMemo(() => {
 		if (!isEditing || !editingUser || !canViewTraffic) return null;

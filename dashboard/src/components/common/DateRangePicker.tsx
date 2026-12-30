@@ -10,6 +10,11 @@ import { resolveAppLanguageCode } from "lib/language";
 import { Calendar } from "lucide-react";
 import { type FC, type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+	formatLocalizedDateTime,
+	formatLocalizedNumber,
+	isPersianLanguage,
+} from "utils/userFormatting";
 
 type DateType = Date | null;
 
@@ -82,6 +87,8 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 	className,
 }) => {
 	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const { isOpen, onOpen, onClose } = useDisclosure();
 	const radioGroupName = useId();
@@ -196,8 +203,47 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 		}
 	};
 
-	const startLabel = dayjs(value.start).format("YYYY-MM-DD");
-	const endLabel = dayjs(value.end).format("YYYY-MM-DD");
+	const formatPresetLabel = (preset: {
+		label: string;
+		amount: number;
+		unit: "hour" | "day" | "week" | "month";
+	}) => {
+		if (!isFa) return preset.label;
+		const num = formatLocalizedNumber(preset.amount, lang, {
+			useGrouping: false,
+		});
+		const unitMap = {
+			hour: "ساعت",
+			day: "روز",
+			week: "هفته",
+			month: "ماه",
+		} as const;
+		return `${num} ${unitMap[preset.unit]}`;
+	};
+
+	const formatRelativeOption = (option: string) => {
+		if (!isFa) return option;
+		const num = Number(option.slice(0, -1));
+		const suffix = option[option.length - 1];
+		const unitMap: Record<string, string> = {
+			h: "ساعت",
+			d: "روز",
+			w: "هفته",
+			m: "ماه",
+		};
+		return `${formatLocalizedNumber(num, lang, { useGrouping: false })} ${unitMap[suffix] ?? ""}`.trim();
+	};
+
+	const startLabel = isFa
+		? (formatLocalizedDateTime(value.start.getTime(), lang, {
+				includeTime: false,
+			}) ?? dayjs(value.start).format("YYYY-MM-DD"))
+		: dayjs(value.start).format("YYYY-MM-DD");
+	const endLabel = isFa
+		? (formatLocalizedDateTime(value.end.getTime(), lang, {
+				includeTime: false,
+			}) ?? dayjs(value.end).format("YYYY-MM-DD"))
+		: dayjs(value.end).format("YYYY-MM-DD");
 	const rangeLabel =
 		startLabel === endLabel ? startLabel : `${startLabel} – ${endLabel}`;
 
@@ -220,14 +266,20 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 								size="xs"
 								variant="ghost"
 								className={cn(
-									"h-7 min-w-[40px] rounded-[9px] px-2 text-xs font-medium transition-colors rb-tabular tabular-nums max-md:min-h-9",
+									"h-7 min-w-[40px] rounded-[9px] px-2 text-xs font-medium transition-colors max-md:min-h-9",
+									isFa
+										? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+										: "rb-tabular tabular-nums",
 									active
 										? "bg-panel-accent text-white shadow-2xs min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
 										: "text-panel-text-secondary min-[769px]:hover:bg-panel-surface min-[769px]:hover:text-panel-text",
 								)}
 							>
-								<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-									{preset.label}
+								<span
+									dir={isFa ? "rtl" : "ltr"}
+									className="inline-block [unicode-bidi:isolate]"
+								>
+									{formatPresetLabel(preset)}
 								</span>
 							</Button>
 						);
@@ -244,13 +296,21 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 						type="button"
 						variant="outline"
 						size="sm"
-						className="h-9 max-w-full gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-3 text-xs font-medium text-panel-text shadow-2xs rb-tabular tabular-nums min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
+						className={cn(
+							"h-9 max-w-full gap-1.5 rounded-[12px] border-panel-border bg-panel-surface px-3 text-xs font-medium text-panel-text shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11",
+							isFa
+								? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+								: "rb-tabular tabular-nums",
+						)}
 					>
 						<Calendar
 							aria-hidden="true"
 							className="size-3.5 shrink-0 text-panel-text-muted"
 						/>
-						<span dir="ltr" className="truncate [unicode-bidi:isolate]">
+						<span
+							dir={isFa ? "rtl" : "ltr"}
+							className="truncate [unicode-bidi:isolate]"
+						>
 							{rangeLabel}
 						</span>
 					</Button>
@@ -301,10 +361,15 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 													onSelect={handleRelativeChange}
 												>
 													<span
-														dir="ltr"
-														className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+														dir={isFa ? "rtl" : "ltr"}
+														className={cn(
+															"inline-block [unicode-bidi:isolate]",
+															isFa
+																? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+																: "rb-tabular tabular-nums",
+														)}
 													>
-														{option}
+														{formatRelativeOption(option)}
 													</span>
 												</FilterItem>
 											))}

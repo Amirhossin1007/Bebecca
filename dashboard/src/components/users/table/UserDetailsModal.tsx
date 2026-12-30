@@ -16,6 +16,7 @@ import { UserAdminChip } from "components/users/UserAdminChip";
 import { UserExpiryCountdown } from "components/users/UserExpiryCountdown";
 import { UserUsageBar } from "components/users/UserUsageBar";
 import { resetStrategy } from "constants/UserSettings";
+import { useDashboard } from "contexts/DashboardContext";
 import { cn } from "lib/cn";
 import {
 	AlertCircle,
@@ -275,6 +276,13 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 
 	const isDetailLoading = detailQuery.isPending && !detail;
 	const detailError = detailQuery.isError ? t("usersTable.loadError") : null;
+	const liveUserStat = useDashboard((state) =>
+		user ? state.liveUserStats[user.id] : undefined,
+	);
+	const effectiveIsOnline = liveUserStat?.is_online ?? user?.is_online ?? false;
+	const effectiveUpload = liveUserStat?.upload_speed ?? user?.upload_speed ?? 0;
+	const effectiveDownload =
+		liveUserStat?.download_speed ?? user?.download_speed ?? 0;
 
 	const strategyMatched = user
 		? resetStrategy.find(
@@ -310,7 +318,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 		detail?.online_count && detail.online_count > 0,
 	);
 	const hasLiveSpeed = Boolean(
-		user && ((user.upload_speed ?? 0) > 0 || (user.download_speed ?? 0) > 0),
+		user && (effectiveUpload > 0 || effectiveDownload > 0),
 	);
 	const nextPlans = detail?.next_plans ?? [];
 	const firstNextPlan = nextPlans[0];
@@ -631,12 +639,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 													value={
 														<span
 															dir="ltr"
-															className={cn(
-																"inline-block [unicode-bidi:isolate]",
-																isFa
-																	? "[font-variant-numeric:normal] [font-feature-settings:normal]"
-																	: "rb-tabular tabular-nums",
-															)}
+															className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
 														>
 															{formatLocalizedSpeedLimit(
 																detail?.speed_limit_kbps ?? 0,
@@ -659,7 +662,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 											<span
 												className={cn(
 													"inline-flex items-center gap-1.5 text-[13px] font-semibold",
-													user.is_online
+													effectiveIsOnline
 														? "text-green-700 dark:text-panel-success"
 														: "text-panel-text-secondary",
 												)}
@@ -668,13 +671,13 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 													aria-hidden="true"
 													className={cn(
 														"size-1.5 rounded-full",
-														user.is_online
+														effectiveIsOnline
 															? "bg-green-600 dark:bg-panel-success"
 															: "bg-panel-text-muted",
 													)}
 												/>
 												{t(
-													user.is_online
+													effectiveIsOnline
 														? "usersTable.online"
 														: "usersTable.offline",
 												)}
@@ -711,7 +714,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 										value={
 											<OnlineStatus
 												lastOnline={user.online_at ?? null}
-												isOnline={user.is_online}
+												isOnline={effectiveIsOnline}
 												withMargin={false}
 												compact
 											/>

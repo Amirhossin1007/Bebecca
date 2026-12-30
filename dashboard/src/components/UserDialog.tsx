@@ -26,7 +26,10 @@ import { UserLinksTab } from "./users/dialog/UserLinksTab";
 import type { UserDialogProps } from "./users/dialog/userDialog.types";
 import { useUserDialogForm } from "./users/dialog/useUserDialogForm";
 
-export type { FormType, UserDialogProps } from "./users/dialog/userDialog.types";
+export type {
+	FormType,
+	UserDialogProps,
+} from "./users/dialog/userDialog.types";
 
 export const UserDialog: FC<UserDialogProps> = () => {
 	const { t } = useTranslation();
@@ -47,7 +50,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 		>
 			<DialogContent
 				dir={dialog.isRTL ? "rtl" : "ltr"}
-				className="flex max-h-[min(680px,calc(100dvh-6rem))] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-xl max-md:inset-x-3 max-md:top-[4.5rem] max-md:bottom-24 max-md:w-auto max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0"
+				className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-xl"
 			>
 				<form
 					onSubmit={dialog.form.handleSubmit(dialog.submit)}
@@ -62,7 +65,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 							)}
 						</div>
 						<div className="min-w-0 flex-1">
-							<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-start text-panel-text">
+							<DialogTitle className="truncate text-[15px] font-bold text-start text-panel-text">
 								{dialog.title}
 							</DialogTitle>
 							{dialog.isEditing &&

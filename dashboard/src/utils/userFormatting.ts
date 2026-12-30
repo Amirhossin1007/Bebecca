@@ -96,12 +96,11 @@ export const formatLocalizedId = (id: number, lang?: string): string => {
 export const formatLocalizedBytesParts = (
 	bytes: number,
 	decimals = 2,
-	lang?: string,
+	_lang?: string,
 ): [string, string] => {
-	const fa = isPersianLanguage(lang);
 	const units = LATIN_BYTE_UNITS;
 	if (!+bytes || bytes <= 0) {
-		return [fa ? "۰" : "0", units[0]];
+		return ["0", units[0]];
 	}
 	const k = 1024;
 	const dm = decimals < 0 ? 0 : decimals;
@@ -110,47 +109,25 @@ export const formatLocalizedBytesParts = (
 		units.length - 1,
 	);
 	const rawValue = parseFloat((bytes / k ** index).toFixed(dm));
-	if (fa) {
-		return [formatLocalizedDecimal(rawValue, dm, lang), units[index]];
-	}
 	return [String(rawValue), units[index]];
 };
 
 export const formatLocalizedBytes = (
 	bytes: number,
 	decimals = 2,
-	lang?: string,
-): string => {
-	if (!isPersianLanguage(lang)) {
-		return formatBytes(bytes, decimals);
-	}
-	const [value, unit] = formatLocalizedBytesParts(bytes, decimals, lang);
-	return `${value} ${unit}`;
-};
+	_lang?: string,
+): string => formatBytes(bytes, decimals);
 
 export const formatLocalizedSpeed = (
 	bytesPerSecond: number,
-	lang?: string,
-): string => {
-	if (!isPersianLanguage(lang)) {
-		return `${formatBytes(bytesPerSecond)}/s`;
-	}
-	const [value, unit] = formatLocalizedBytesParts(bytesPerSecond, 1, lang);
-	return `${value} ${unit}/s`;
-};
+	_lang?: string,
+): string => `${formatBytes(bytesPerSecond)}/s`;
 
 export const formatLocalizedSpeedLimit = (
 	kbps: number,
-	lang?: string,
+	_lang?: string,
 ): string => {
 	const safe = Math.max(0, kbps);
-	if (isPersianLanguage(lang)) {
-		if (safe < 1000) {
-			return `${formatLocalizedNumber(safe, lang, { useGrouping: false })} kbps`;
-		}
-		const mbps = Number((safe / 1000).toFixed(2));
-		return `${formatLocalizedDecimal(mbps, 2, lang)} Mbps`;
-	}
 	if (safe < 1000) return `${safe} kbps`;
 	return `${Number((safe / 1000).toFixed(2))} Mbps`;
 };
@@ -291,6 +268,98 @@ export const formatLocalizedDaysCount = (
 	const num = formatLocalizedNumber(safe, lang, { useGrouping: false });
 	if (isPersianLanguage(lang)) return `${num} روز`;
 	return safe === 1 ? "1 day" : `${num} days`;
+};
+
+export const formatLocalizedShortDay = (
+	days: number,
+	lang?: string,
+): string => {
+	const safe = Math.max(0, Math.floor(days));
+	if (isPersianLanguage(lang)) {
+		return `${formatLocalizedNumber(safe, lang, { useGrouping: false })} روز`;
+	}
+	return `${safe}D`;
+};
+
+export const formatLocalizedTime = (date: Date, lang?: string): string => {
+	const fa = isPersianLanguage(lang);
+	return new Intl.DateTimeFormat(fa ? "fa-IR" : "en-US", {
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit",
+		hour12: false,
+		numberingSystem: fa ? "arabext" : "latn",
+	}).format(date);
+};
+
+export const formatLocalizedChartDate = (
+	raw: string,
+	granularity: "day" | "hour",
+	lang?: string,
+	axis = false,
+): string => {
+	if (!raw) return "";
+	const unix = parseServerTimeToUnix(raw);
+	const date = unix !== null ? new Date(unix * 1000) : new Date(raw);
+	if (Number.isNaN(date.getTime())) return raw;
+	const fa = isPersianLanguage(lang);
+	if (fa) {
+		const options: Intl.DateTimeFormatOptions = axis
+			? granularity === "hour"
+				? {
+						hour: "2-digit",
+						minute: "2-digit",
+						hour12: false,
+						timeZone: "Asia/Tehran",
+						numberingSystem: "arabext",
+					}
+				: {
+						month: "2-digit",
+						day: "2-digit",
+						timeZone: "Asia/Tehran",
+						numberingSystem: "arabext",
+					}
+			: granularity === "hour"
+				? {
+						month: "2-digit",
+						day: "2-digit",
+						hour: "2-digit",
+						minute: "2-digit",
+						hour12: false,
+						timeZone: "Asia/Tehran",
+						numberingSystem: "arabext",
+					}
+				: {
+						year: "numeric",
+						month: "2-digit",
+						day: "2-digit",
+						timeZone: "Asia/Tehran",
+						numberingSystem: "arabext",
+					};
+		return new Intl.DateTimeFormat("fa-IR-u-ca-persian", options)
+			.format(date)
+			.replace(",", "")
+			.replace(/\s+/g, " ")
+			.trim();
+	}
+	const options: Intl.DateTimeFormatOptions = axis
+		? granularity === "hour"
+			? { hour: "2-digit", minute: "2-digit", hour12: false }
+			: { month: "2-digit", day: "2-digit" }
+		: granularity === "hour"
+			? {
+					month: "2-digit",
+					day: "2-digit",
+					hour: "2-digit",
+					minute: "2-digit",
+					hour12: false,
+				}
+			: { year: "numeric", month: "2-digit", day: "2-digit" };
+	return new Intl.DateTimeFormat("en-CA", options)
+		.format(date)
+		.replace(",", "")
+		.replace(/\s+/g, " ")
+		.trim();
 };
 
 export const formatLocalizedNumberForLocaleText = (

@@ -27,6 +27,11 @@ import { useTranslation } from "react-i18next";
 import type { ServiceSummary } from "types/Service";
 import type { Status } from "types/User";
 import { addQuickExpiry } from "utils/expiry";
+import {
+	formatLocalizedNumber,
+	formatLocalizedShortDay,
+	isPersianLanguage,
+} from "utils/userFormatting";
 import { UnitInput } from "./UnitInput";
 import { UserAutoRenewSection } from "./UserAutoRenewSection";
 import { UserOtherInfoSection } from "./UserOtherInfoSection";
@@ -134,7 +139,9 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 	knownUserTags,
 	error,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const { errors } = form.formState;
 	const hasServices = services.length > 0;
 	const speedUnit = "Mbps";
@@ -147,7 +154,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 	);
 
 	return (
-		<div className="flex flex-col gap-5">
+		<div className="flex flex-col gap-3.5">
 			{hasNotices ? (
 				<div className="flex flex-col gap-2">
 					{statusNotice ? (
@@ -185,14 +192,12 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 				</div>
 			) : null}
 
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 rounded-[16px] border border-panel-border/65 bg-panel-elevated/15 p-3.5 sm:grid-cols-2 sm:p-4">
 				<FormField
 					label={t("username")}
 					htmlFor="user-username"
 					error={errors.username?.message}
-					className={cn(
-						!isEditing && !showServiceSelector && "sm:col-span-2",
-					)}
+					className={cn(!isEditing && !showServiceSelector && "sm:col-span-2")}
 				>
 					<div className="flex flex-col gap-1">
 						<div className="flex items-center gap-1.5">
@@ -201,10 +206,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 								dir="ltr"
 								disabled={disabled || isEditing}
 								aria-invalid={!!errors.username || undefined}
-								className={cn(
-									"min-w-0 flex-1 bg-panel-elevated/35",
-									isRTL && "text-end",
-								)}
+								className="min-w-0 flex-1 bg-panel-surface text-left max-md:min-h-11 max-md:text-base"
 								{...form.register("username")}
 							/>
 							{!isEditing ? (
@@ -232,10 +234,17 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 						{!isEditing ? (
 							<p className="flex justify-end text-[11px] leading-none text-panel-text-muted">
 								<span
-									dir="ltr"
-									className="rb-tabular tabular-nums [unicode-bidi:isolate]"
+									dir={isFa ? "rtl" : "ltr"}
+									className={cn(
+										"[unicode-bidi:isolate]",
+										isFa
+											? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+											: "rb-tabular tabular-nums",
+									)}
 								>
-									{usernameValue?.length ?? 0}/32
+									{isFa
+										? `${formatLocalizedNumber(usernameValue?.length ?? 0, lang, { useGrouping: false })} از ۳۲`
+										: `${usernameValue?.length ?? 0}/32`}
 								</span>
 							</p>
 						) : null}
@@ -330,7 +339,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 				) : null}
 			</div>
 
-			<div className="grid grid-cols-1 gap-4 border-t border-panel-border/60 pt-4 sm:grid-cols-2">
+			<div className="grid grid-cols-1 gap-4 rounded-[16px] border border-panel-border/65 bg-panel-elevated/15 p-3.5 sm:grid-cols-2 sm:p-4">
 				<Controller
 					control={form.control}
 					name="data_limit"
@@ -529,17 +538,20 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 													});
 												}}
 												className={cn(
-													"h-8 w-full rounded-[10px] px-0 text-xs font-medium rb-tabular tabular-nums max-md:min-h-11",
+													"h-8 w-full rounded-[10px] px-0 text-xs font-medium max-md:min-h-11",
+													isFa
+														? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+														: "rb-tabular tabular-nums",
 													active
 														? "border-panel-accent/55 bg-panel-accent/12 text-panel-accent min-[769px]:hover:bg-panel-accent/18 min-[769px]:hover:text-panel-accent"
-														: "border-panel-border/80 bg-panel-elevated/35 text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+														: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 												)}
 											>
 												<span
-													dir="ltr"
+													dir={isFa ? "rtl" : "ltr"}
 													className="inline-block [unicode-bidi:isolate]"
 												>
-													{days}D
+													{formatLocalizedShortDay(days, lang)}
 												</span>
 											</Button>
 										);
@@ -557,7 +569,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 			</div>
 
 			{ipLimitEditable || speedLimitEditable ? (
-				<div className="grid grid-cols-1 gap-4 border-t border-panel-border/60 pt-4 sm:grid-cols-2">
+				<div className="grid grid-cols-1 gap-4 rounded-[16px] border border-panel-border/65 bg-panel-elevated/15 p-3.5 sm:grid-cols-2 sm:p-4">
 					{ipLimitEditable ? (
 						<Controller
 							control={form.control}
@@ -639,7 +651,7 @@ export const UserDetailsTab: FC<UserDetailsTabProps> = ({
 				</div>
 			) : null}
 
-			<div className="flex flex-col gap-3 border-t border-panel-border/60 pt-4">
+			<div className="flex flex-col gap-3">
 				{hasExistingKey && canSetCustomKey ? (
 					<div className="flex flex-col gap-2.5 rounded-[14px] border border-panel-border/80 bg-panel-elevated/25 px-3.5 py-2.5">
 						<Controller

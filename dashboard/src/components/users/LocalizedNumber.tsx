@@ -8,8 +8,6 @@ import {
 	isPersianLanguage,
 } from "utils/userFormatting";
 
-const faNumClass =
-	"inline-block [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]";
 const ltrNumClass =
 	"inline-block [unicode-bidi:isolate] rb-tabular tabular-nums";
 
@@ -20,25 +18,11 @@ export const LocalizedBytesText: FC<{
 	className?: string;
 }> = ({ bytes, decimals = 2, lang, className }) => {
 	const [value, unit] = formatLocalizedBytesParts(bytes, decimals, lang);
-	const isFa = isPersianLanguage(lang);
-	if (!isFa) {
-		return (
-			<span
-				dir="ltr"
-				className={cn(
-					"inline-block whitespace-nowrap rb-tabular tabular-nums [unicode-bidi:isolate]",
-					className,
-				)}
-			>
-				{`${value} ${unit}`}
-			</span>
-		);
-	}
 	return (
 		<span
 			dir="ltr"
 			className={cn(
-				"inline-block whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
+				"inline-block whitespace-nowrap rb-tabular tabular-nums [unicode-bidi:isolate]",
 				className,
 			)}
 		>
@@ -52,30 +36,12 @@ export const LocalizedSpeedText: FC<{
 	lang: string;
 	className?: string;
 }> = ({ bytesPerSecond, lang, className }) => {
-	const isFa = isPersianLanguage(lang);
-	const [value, unit] = formatLocalizedBytesParts(
-		bytesPerSecond,
-		isFa ? 1 : 2,
-		lang,
-	);
-	if (!isFa) {
-		return (
-			<span
-				dir="ltr"
-				className={cn(
-					"inline-block whitespace-nowrap rb-tabular tabular-nums [unicode-bidi:isolate]",
-					className,
-				)}
-			>
-				{`${value} ${unit}/s`}
-			</span>
-		);
-	}
+	const [value, unit] = formatLocalizedBytesParts(bytesPerSecond, 2, lang);
 	return (
 		<span
 			dir="ltr"
 			className={cn(
-				"inline-block whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
+				"inline-block whitespace-nowrap rb-tabular tabular-nums [unicode-bidi:isolate]",
 				className,
 			)}
 		>
@@ -98,11 +64,11 @@ export const LocalizedUsagePairText: FC<{
 				<span
 					dir="rtl"
 					className={cn(
-						"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
+						"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate]",
 						className,
 					)}
 				>
-					<span dir="ltr" className={faNumClass}>
+					<span dir="ltr" className={ltrNumClass}>
 						{`${usedValue} ${usedUnit}`}
 					</span>
 					<span>از ∞</span>
@@ -131,15 +97,15 @@ export const LocalizedUsagePairText: FC<{
 			<span
 				dir="rtl"
 				className={cn(
-					"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate] [font-variant-numeric:normal] [font-feature-settings:normal]",
+					"inline-flex items-baseline gap-1 whitespace-nowrap [unicode-bidi:isolate]",
 					className,
 				)}
 			>
-				<span dir="ltr" className={faNumClass}>
+				<span dir="ltr" className={ltrNumClass}>
 					{usedUnit === totalUnit ? usedValue : `${usedValue} ${usedUnit}`}
 				</span>
 				<span>از</span>
-				<span dir="ltr" className={faNumClass}>
+				<span dir="ltr" className={ltrNumClass}>
 					{`${totalValue} ${totalUnit}`}
 				</span>
 			</span>

@@ -1,4 +1,5 @@
 import { cn } from "lib/cn";
+import { Activity, Database, Users, Wifi } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LocalizedBytesText } from "components/users/LocalizedNumber";
@@ -41,21 +42,21 @@ const STATUS_ORDER: OverviewStatusKey[] = [
 	"disabled",
 ];
 
-type OverviewCellButtonProps = {
+type OverviewCardButtonProps = {
 	label: string;
 	active?: boolean;
 	onSelect: () => void;
-	className?: string;
+	icon: ReactNode;
 	children: ReactNode;
 };
 
-const OverviewCellButton = ({
+const OverviewCardButton = ({
 	label,
 	active = false,
 	onSelect,
-	className,
+	icon,
 	children,
-}: OverviewCellButtonProps) => (
+}: OverviewCardButtonProps) => (
 	<button
 		type="button"
 		aria-label={label}
@@ -63,12 +64,33 @@ const OverviewCellButton = ({
 		title={label}
 		onClick={onSelect}
 		className={cn(
-			"group relative flex h-full w-full cursor-pointer touch-manipulation flex-col justify-between gap-1 px-3 py-2 text-start transition-[background-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:bg-panel-elevated/70 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-panel-accent min-[769px]:hover:bg-panel-elevated/50 max-md:min-h-11 sm:px-3.5 md:flex-row md:items-center md:justify-start md:gap-2.5 md:py-2.5",
-			active &&
-				"bg-panel-accent/[0.07] shadow-[inset_0_2px_0_0_var(--rb-panel-accent)] min-[769px]:hover:bg-panel-accent/[0.11]",
-			className,
+			"group relative flex h-full w-full min-w-0 cursor-pointer touch-manipulation flex-col justify-between gap-2 overflow-hidden rounded-[16px] border bg-panel-surface px-3.5 py-3 text-start transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.985] focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-[76px] sm:px-4 sm:py-3.5",
+			active
+				? "border-panel-accent/55 bg-panel-accent/[0.06] shadow-[inset_0_2px_0_0_var(--rb-panel-accent)] min-[769px]:hover:border-panel-accent/70 min-[769px]:hover:bg-panel-accent/[0.09]"
+				: "border-panel-border/80 min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/45",
 		)}
 	>
+		<div className="flex w-full min-w-0 items-center justify-between gap-2">
+			<span
+				className={cn(
+					"truncate text-xs font-medium",
+					active ? "text-panel-accent" : "text-panel-text-secondary",
+				)}
+			>
+				{label}
+			</span>
+			<span
+				aria-hidden="true"
+				className={cn(
+					"flex size-6 shrink-0 items-center justify-center rounded-[8px] transition-colors duration-150 [&>svg]:size-3.5",
+					active
+						? "bg-panel-accent/14 text-panel-accent"
+						: "bg-panel-elevated/75 text-panel-text-muted min-[769px]:group-hover:text-panel-text-secondary",
+				)}
+			>
+				{icon}
+			</span>
+		</div>
 		{children}
 	</button>
 );
@@ -106,173 +128,128 @@ export const UsersOverviewBand = memo(function UsersOverviewBand({
 		<section
 			data-slot="users-overview-band"
 			className={cn(
-				"relative overflow-hidden",
-				!bare &&
-					"w-full rounded-[16px] border border-panel-border/80 bg-panel-surface md:w-fit md:max-w-full",
+				"grid w-full grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4",
+				bare && "gap-2",
 			)}
 			aria-label={t("usersStatusBreakdown")}
 		>
-			<div className="grid grid-cols-2 md:flex md:flex-wrap md:items-stretch">
-				<OverviewCellButton
-					label={t("usersTable.total")}
-					onSelect={() => onSelect({ kind: "all" })}
-					className="border-b border-e border-panel-border/60 md:w-auto md:border-b-0"
-				>
-					<span className="truncate text-xs font-medium text-panel-text-secondary">
-						{t("usersTable.total")}
-					</span>
-					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-						<span
-							dir={numDir}
-							className={cn(
-								"text-[1.05rem] font-semibold leading-none text-panel-text sm:text-[1.125rem] [unicode-bidi:isolate]",
-								numericClass,
-							)}
-						>
-							{fmtCount(total)}
-						</span>
-						{usersLimit ? (
-							<span
-								dir={numDir}
-								className={cn(
-									"shrink-0 text-[11px] font-medium text-panel-text-muted [unicode-bidi:isolate]",
-									numericClass,
-								)}
-							>
-								{isFa
-									? `از ${fmtCount(usersLimit)}`
-									: `/ ${fmtCount(usersLimit)}`}
-							</span>
-						) : null}
-					</div>
-				</OverviewCellButton>
-
-				<OverviewCellButton
-					label={t("onlineStatus.online")}
-					active={selection.online}
-					onSelect={() => onSelect({ kind: "online" })}
-					className="border-b border-panel-border/60 md:w-auto md:border-b-0 md:border-e"
-				>
-					<span className="inline-flex min-w-0 items-center gap-1.5">
-						<span
-							aria-hidden="true"
-							className={cn(
-								"size-1.5 shrink-0 rounded-full",
-								online > 0
-									? "bg-green-600 dark:bg-panel-success"
-									: "bg-panel-text-muted/60",
-							)}
-						/>
-						<span
-							className={cn(
-								"truncate text-xs font-medium",
-								selection.online
-									? "text-panel-accent"
-									: "text-panel-text-secondary",
-							)}
-						>
-							{t("onlineStatus.online")}
-						</span>
-					</span>
-					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-						<span
-							dir={numDir}
-							className={cn(
-								"text-[1.05rem] font-semibold leading-none sm:text-[1.125rem] [unicode-bidi:isolate]",
-								numericClass,
-								selection.online ? "text-panel-accent" : "text-panel-text",
-							)}
-						>
-							{fmtCount(online)}
-						</span>
-						<span
-							dir="ltr"
-							className={cn(
-								"shrink-0 rounded-md bg-panel-elevated/70 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
-								isFa
-									? "[font-variant-numeric:normal] [font-feature-settings:normal]"
-									: "rb-tabular tabular-nums",
-							)}
-						>
-							{formatLocalizedSharePercent(online, denominator, locale)}
-						</span>
-					</div>
-				</OverviewCellButton>
-
-				<OverviewCellButton
-					label={t("status.active")}
-					active={selection.status === "active"}
-					onSelect={() => onSelect({ kind: "status", status: "active" })}
-					className="border-e border-panel-border/60 md:w-auto"
-				>
+			<OverviewCardButton
+				label={t("usersTable.total")}
+				onSelect={() => onSelect({ kind: "all" })}
+				icon={<Users />}
+			>
+				<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 					<span
+						dir={numDir}
 						className={cn(
-							"truncate text-xs font-medium",
+							"text-xl font-semibold leading-none text-panel-text sm:text-[1.375rem] [unicode-bidi:isolate]",
+							numericClass,
+						)}
+					>
+						{fmtCount(total)}
+					</span>
+					{usersLimit ? (
+						<span
+							dir={numDir}
+							className={cn(
+								"shrink-0 text-xs font-medium text-panel-text-muted [unicode-bidi:isolate]",
+								numericClass,
+							)}
+						>
+							{isFa
+								? `از ${fmtCount(usersLimit)}`
+								: `/ ${fmtCount(usersLimit)}`}
+						</span>
+					) : null}
+				</div>
+			</OverviewCardButton>
+
+			<OverviewCardButton
+				label={t("onlineStatus.online")}
+				active={selection.online}
+				onSelect={() => onSelect({ kind: "online" })}
+				icon={
+					<span className="relative flex items-center justify-center">
+						<Wifi className="size-3.5" />
+						{online > 0 ? (
+							<span className="absolute -end-0.5 -top-0.5 size-1.5 rounded-full bg-green-600 ring-2 ring-panel-surface dark:bg-panel-success" />
+						) : null}
+					</span>
+				}
+			>
+				<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+					<span
+						dir={numDir}
+						className={cn(
+							"text-xl font-semibold leading-none sm:text-[1.375rem] [unicode-bidi:isolate]",
+							numericClass,
+							selection.online ? "text-panel-accent" : "text-panel-text",
+						)}
+					>
+						{fmtCount(online)}
+					</span>
+					<span
+						dir="ltr"
+						className={cn(
+							"shrink-0 rounded-md bg-panel-elevated/80 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
+							numericClass,
+						)}
+					>
+						{formatLocalizedSharePercent(online, denominator, locale)}
+					</span>
+				</div>
+			</OverviewCardButton>
+
+			<OverviewCardButton
+				label={t("status.active")}
+				active={selection.status === "active"}
+				onSelect={() => onSelect({ kind: "status", status: "active" })}
+				icon={<Activity />}
+			>
+				<div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+					<span
+						dir={numDir}
+						className={cn(
+							"text-xl font-semibold leading-none sm:text-[1.375rem] [unicode-bidi:isolate]",
+							numericClass,
 							selection.status === "active"
 								? "text-panel-accent"
-								: "text-panel-text-secondary",
+								: "text-panel-text",
 						)}
 					>
-						{t("status.active")}
-					</span>
-					<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-						<span
-							dir={numDir}
-							className={cn(
-								"text-[1.05rem] font-semibold leading-none sm:text-[1.125rem] [unicode-bidi:isolate]",
-								numericClass,
-								selection.status === "active"
-									? "text-panel-accent"
-									: "text-panel-text",
-							)}
-						>
-							{fmtCount(active)}
-						</span>
-						<span
-							dir="ltr"
-							className={cn(
-								"shrink-0 rounded-md bg-panel-elevated/70 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
-								isFa
-									? "[font-variant-numeric:normal] [font-feature-settings:normal]"
-									: "rb-tabular tabular-nums",
-							)}
-						>
-							{formatLocalizedSharePercent(active, denominator, locale)}
-						</span>
-					</div>
-				</OverviewCellButton>
-
-				<OverviewCellButton
-					label={usageLabel ?? t("usersTable.listUsage")}
-					active={selection.usage}
-					onSelect={() => onSelect({ kind: "usage" })}
-					className="md:w-auto"
-				>
-					<span
-						className={cn(
-							"truncate text-xs font-medium",
-							selection.usage
-								? "text-panel-accent"
-								: "text-panel-text-secondary",
-						)}
-					>
-						{usageLabel ?? t("usersTable.listUsage")}
+						{fmtCount(active)}
 					</span>
 					<span
+						dir="ltr"
 						className={cn(
-							"text-[1.05rem] font-semibold leading-none sm:text-[1.125rem]",
+							"shrink-0 rounded-md bg-panel-elevated/80 px-1.5 py-0.5 text-[11px] font-medium leading-none text-panel-text-muted [unicode-bidi:isolate]",
 							numericClass,
-							selection.usage ? "text-panel-accent" : "text-panel-text",
 						)}
 					>
-						{usage === null ? (
-							"—"
-						) : (
-							<LocalizedBytesText bytes={usage} decimals={2} lang={locale} />
-						)}
+						{formatLocalizedSharePercent(active, denominator, locale)}
 					</span>
-				</OverviewCellButton>
-			</div>
+				</div>
+			</OverviewCardButton>
+
+			<OverviewCardButton
+				label={usageLabel ?? t("usersTable.listUsage")}
+				active={selection.usage}
+				onSelect={() => onSelect({ kind: "usage" })}
+				icon={<Database />}
+			>
+				<span
+					className={cn(
+						"truncate text-xl font-semibold leading-none sm:text-[1.375rem]",
+						selection.usage ? "text-panel-accent" : "text-panel-text",
+					)}
+				>
+					{usage === null ? (
+						"—"
+					) : (
+						<LocalizedBytesText bytes={usage} decimals={2} lang={locale} />
+					)}
+				</span>
+			</OverviewCardButton>
 		</section>
 	);
 });

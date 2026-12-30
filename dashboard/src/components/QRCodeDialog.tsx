@@ -24,6 +24,7 @@ import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyTextToClipboard } from "utils/clipboard";
 import { getConfigLabelFromLink } from "utils/configLabel";
+import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 import { wireguardLinkToConfig } from "utils/wireguardQr";
 import { useDashboard } from "../contexts/DashboardContext";
 
@@ -125,7 +126,7 @@ const QRCopyPanel = ({
 					className={cn(
 						"relative cursor-pointer touch-manipulation rounded-[18px] bg-white p-3.5 shadow-sm transition-[transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-panel-accent",
 						copiedImage
-							? "ring-2 ring-emerald-500/80 shadow-[0_8px_24px_-6px_rgba(16,185,129,0.28)]"
+							? "ring-2 ring-green-600/80 shadow-[0_8px_24px_-6px_rgba(22,163,74,0.28)]"
 							: "ring-1 ring-black/10 min-[769px]:hover:ring-black/20",
 						slideClassName,
 					)}
@@ -138,7 +139,7 @@ const QRCopyPanel = ({
 					/>
 					{copiedImage ? (
 						<span className="pointer-events-none absolute inset-x-3 bottom-2.5 flex items-center justify-center">
-							<span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-md animate-rb-pop-in motion-reduce:animate-none">
+							<span className="inline-flex items-center gap-1 rounded-full bg-green-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-md animate-rb-pop-in motion-reduce:animate-none">
 								<Check aria-hidden="true" className="size-3 shrink-0" />
 								<span>{t("usersTable.qrImageCopied")}</span>
 							</span>
@@ -163,7 +164,7 @@ const QRCopyPanel = ({
 					className={cn(
 						"h-8 shrink-0 gap-1.5 rounded-[9px] px-3 text-xs font-semibold max-md:min-h-11",
 						copiedText
-							? "border-emerald-600/40 bg-emerald-600/12 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-500/16 dark:text-emerald-300 min-[769px]:hover:border-emerald-500/60 min-[769px]:hover:bg-emerald-500/20 min-[769px]:hover:text-emerald-600 dark:min-[769px]:hover:border-emerald-400/70 dark:min-[769px]:hover:bg-emerald-400/25 dark:min-[769px]:hover:text-emerald-200"
+							? "border-green-600/40 bg-green-600/12 text-green-700 dark:border-panel-success/45 dark:bg-panel-success/16 dark:text-panel-success min-[769px]:hover:border-green-600/60 min-[769px]:hover:bg-green-600/18 min-[769px]:hover:text-green-700 dark:min-[769px]:hover:border-panel-success/70 dark:min-[769px]:hover:bg-panel-success/22 dark:min-[769px]:hover:text-panel-success"
 							: "border-panel-border/80 bg-panel-surface text-panel-text-secondary dark:border-panel-border/80 dark:bg-panel-surface dark:text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text",
 					)}
 				>
@@ -181,6 +182,8 @@ const QRCopyPanel = ({
 
 export const QRCodeDialog: FC = () => {
 	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const QRcodeLinks = useDashboard((state) => state.QRcodeLinks);
 	const qrCodeUsername = useDashboard((state) => state.qrCodeUsername);
@@ -375,12 +378,25 @@ export const QRCodeDialog: FC = () => {
 												<AppleEmojiText>{activeConfig.label}</AppleEmojiText>
 											</p>
 											{configItems.length > 0 ? (
-												<p className="text-[11px] text-panel-text-muted rb-tabular tabular-nums">
+												<p
+													className={cn(
+														"text-[11px] text-panel-text-muted",
+														isFa
+															? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+															: "rb-tabular tabular-nums",
+													)}
+												>
 													<span
-														dir="ltr"
+														dir={isFa ? "rtl" : "ltr"}
 														className="inline-block [unicode-bidi:isolate]"
 													>
-														{activeIndex + 1} / {configItems.length}
+														{formatLocalizedNumber(activeIndex + 1, lang, {
+															useGrouping: false,
+														})}{" "}
+														{isFa ? "از" : "/"}{" "}
+														{formatLocalizedNumber(configItems.length, lang, {
+															useGrouping: false,
+														})}
 													</span>
 												</p>
 											) : null}

@@ -23,6 +23,7 @@ import {
 import {
 	MobileLifetimeDetail,
 	MobileUserOnlineDot,
+	UserConnectionMeta,
 	UserSpeed,
 	UserStatusLabel,
 } from "./UserTableCells";
@@ -86,20 +87,11 @@ export const useUserColumns = ({
 							</button>
 						</div>
 						<div className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-tight text-panel-text-muted">
-							<LocalizedIdText id={user.id} lang={lang} className="shrink-0" />
+							<UserConnectionMeta user={user} />
 							{user.admin_username ? (
 								<UserAdminChip
 									adminUsername={user.admin_username}
 									className="text-[11px] text-panel-text-muted"
-								/>
-							) : null}
-							{!user.is_online && user.online_at ? (
-								<OnlineStatus
-									lastOnline={user.online_at}
-									isOnline={false}
-									withMargin={false}
-									compact
-									className="text-[11px] font-normal text-panel-text-muted"
 								/>
 							) : null}
 						</div>

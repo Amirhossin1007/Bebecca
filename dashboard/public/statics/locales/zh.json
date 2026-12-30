@@ -1957,5 +1957,6 @@
 	"usersView.fields.admin": "管理员",
 	"usersView.fields.id": "用户 ID",
 	"usersTable.credentialKey": "连接密钥",
-	"usersTable.keySubscriptionUrl": "密钥订阅链接"
+	"usersTable.keySubscriptionUrl": "密钥订阅链接",
+	"sort.resetDefault": "恢复默认"
 }

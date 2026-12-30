@@ -1957,5 +1957,6 @@
 	"usersView.fields.admin": "Админ",
 	"usersView.fields.id": "ID пользователя",
 	"usersTable.credentialKey": "Ключ доступа",
-	"usersTable.keySubscriptionUrl": "URL подписки по ключу"
+	"usersTable.keySubscriptionUrl": "URL подписки по ключу",
+	"sort.resetDefault": "Сбросить по умолчанию"
 }

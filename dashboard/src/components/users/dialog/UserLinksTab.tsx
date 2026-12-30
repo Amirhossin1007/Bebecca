@@ -5,10 +5,8 @@ import { cn } from "lib/cn";
 import { Check, Copy, Link2, QrCode } from "lucide-react";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-	ConfigLinkItem,
-	SubscriptionLinkItem,
-} from "./userDialog.types";
+import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
+import type { ConfigLinkItem, SubscriptionLinkItem } from "./userDialog.types";
 
 type UserLinksTabProps = {
 	username: string | null;
@@ -36,7 +34,9 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 	onCopy,
 	onOpenQr,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 
 	return (
 		<div className="flex flex-col gap-5">
@@ -98,7 +98,7 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 											className={cn(
 												"rounded-[10px] max-md:size-11",
 												isCopied
-													? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 min-[769px]:hover:bg-emerald-500/16 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
+													? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success min-[769px]:hover:bg-green-600/18 min-[769px]:hover:text-green-700 dark:min-[769px]:hover:bg-panel-success/18 dark:min-[769px]:hover:text-panel-success"
 													: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 											)}
 										>
@@ -135,10 +135,17 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 						</span>
 						{configItems.length > 0 ? (
 							<span
-								dir="ltr"
-								className="inline-flex min-w-5 items-center justify-center rounded-full bg-panel-elevated px-1.5 py-0.5 text-[11px] font-semibold leading-none text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+								dir={isFa ? "rtl" : "ltr"}
+								className={cn(
+									"inline-flex min-w-5 items-center justify-center rounded-full bg-panel-elevated px-1.5 py-0.5 text-[11px] font-semibold leading-none text-panel-text-muted [unicode-bidi:isolate]",
+									isFa
+										? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+										: "rb-tabular tabular-nums",
+								)}
 							>
-								{configItems.length}
+								{formatLocalizedNumber(configItems.length, lang, {
+									useGrouping: false,
+								})}
 							</span>
 						) : null}
 					</div>
@@ -151,7 +158,7 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 							className={cn(
 								"h-8 gap-1.5 rounded-[10px] px-2.5 text-xs font-medium shadow-none max-md:min-h-11",
 								copiedKey === "all"
-									? "border-emerald-500/45 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/45 dark:bg-emerald-500/15 dark:text-emerald-300 min-[769px]:hover:bg-emerald-500/18 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
+									? "border-green-600/40 bg-green-600/12 text-green-700 dark:border-panel-success/45 dark:bg-panel-success/15 dark:text-panel-success min-[769px]:hover:bg-green-600/18 min-[769px]:hover:text-green-700 dark:min-[769px]:hover:text-panel-success"
 									: "border-panel-border bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 							)}
 						>
@@ -211,7 +218,7 @@ export const UserLinksTab: FC<UserLinksTabProps> = ({
 											className={cn(
 												"rounded-[10px] max-md:size-11",
 												isCopied
-													? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 min-[769px]:hover:bg-emerald-500/16 min-[769px]:hover:text-emerald-700 dark:min-[769px]:hover:text-emerald-300"
+													? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success min-[769px]:hover:bg-green-600/18 min-[769px]:hover:text-green-700 dark:min-[769px]:hover:bg-panel-success/18 dark:min-[769px]:hover:text-panel-success"
 													: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 											)}
 										>

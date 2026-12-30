@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { UnitInput } from "./UnitInput";
 import { deriveDaysFromSeconds, isDecimalDraft } from "./userDialog.helpers";
 import type { AutoRenewRule, RuleDraft } from "./userDialog.types";
+import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 
 type UserAutoRenewSectionProps = {
 	open: boolean;
@@ -37,7 +38,9 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 	onSaveRuleDraft,
 	onDeleteRule,
 }) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
 	const dataUnit = "GB";
 	const daysUnit = t("userDialog.days");
 
@@ -53,9 +56,16 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 					{rules.length > 0 ? (
 						<Badge
 							variant="secondary"
-							className="h-5 rounded-full px-1.5 text-[11px] rb-tabular tabular-nums"
+							className={cn(
+								"h-5 rounded-full px-1.5 text-[11px]",
+								isFa
+									? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+									: "rb-tabular tabular-nums",
+							)}
 						>
-							{rules.length}
+							{formatLocalizedNumber(rules.length, lang, {
+								useGrouping: false,
+							})}
 						</Badge>
 					) : null}
 				</span>
@@ -81,11 +91,12 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 							return (
 								<div key={rule.id} className="flex flex-col gap-1 px-3 py-2">
 									<div className="flex items-center justify-between gap-2 text-[13px]">
-										<span className="text-start font-medium text-panel-text rb-tabular tabular-nums">
-											{rule.dataLimit !== null && rule.dataLimit !== undefined ? (
+										<span className="text-start font-medium text-panel-text">
+											{rule.dataLimit !== null &&
+											rule.dataLimit !== undefined ? (
 												<span
 													dir="ltr"
-													className="inline-block [unicode-bidi:isolate]"
+													className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
 												>
 													{rule.dataLimit} {dataUnit}
 												</span>
@@ -93,9 +104,22 @@ export const UserAutoRenewSection: FC<UserAutoRenewSectionProps> = ({
 												t("userDialog.autoRenewUnlimited")
 											)}{" "}
 											·{" "}
-											{dayText !== null
-												? `${dayText} ${daysUnit}`
-												: t("userDialog.autoRenewUnlimited")}
+											{dayText !== null ? (
+												<span
+													className={
+														isFa
+															? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+															: "rb-tabular tabular-nums"
+													}
+												>
+													{formatLocalizedNumber(dayText, lang, {
+														useGrouping: false,
+													})}{" "}
+													{daysUnit}
+												</span>
+											) : (
+												t("userDialog.autoRenewUnlimited")
+											)}
 										</span>
 										<div className="flex items-center gap-0.5">
 											<Button

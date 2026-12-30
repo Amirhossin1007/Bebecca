@@ -401,7 +401,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 			<div
 				role="tablist"
 				aria-label={t("usersTable.status")}
-				className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-[14px] border border-panel-border/80 bg-panel-surface p-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:w-fit [&::-webkit-scrollbar]:hidden"
+				className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-[14px] border border-panel-border/80 bg-panel-surface p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 			>
 				{STATUS_TABS.map((tab) => {
 					const isSelected = activeStatusTab === tab;
@@ -420,7 +420,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 								})
 							}
 							className={cn(
-								"inline-flex h-8 shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11 max-md:px-3",
+								"inline-flex h-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent sm:flex-1 max-md:min-h-11 max-md:px-3",
 								isSelected
 									? "bg-panel-accent text-white shadow-xs"
 									: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text",
@@ -562,6 +562,7 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 					<DataTableSortMenu
 						options={userSortOptions}
 						sorting={userSorting}
+						defaultSort={{ id: "created_at", desc: true }}
 						onSortingChange={handleUserSortChange}
 						showLabel
 						triggerClassName="h-9 min-w-0 rounded-[12px] border border-panel-border bg-panel-surface shadow-2xs min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 max-sm:justify-center max-md:h-11"

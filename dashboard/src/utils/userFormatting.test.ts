@@ -1,37 +1,45 @@
 import { describe, expect, it } from "vitest";
 import {
 	formatLocalizedBytes,
+	formatLocalizedChartDate,
 	formatLocalizedDateTime,
 	formatLocalizedDuration,
 	formatLocalizedId,
 	formatLocalizedPercent,
 	formatLocalizedRelativeAgo,
 	formatLocalizedSharePercent,
+	formatLocalizedShortDay,
 	formatLocalizedSpeed,
 	formatLocalizedSpeedLimit,
 	formatLocalizedUsagePair,
 } from "./userFormatting";
 
 describe("userFormatting", () => {
-	it("formats Persian digits, units, percent, and ids with zero Latin digits", () => {
+	it("uses Latin digits and English units for bytes and speeds across all languages", () => {
+		expect(formatLocalizedBytes(0, 2, "fa")).toBe("0 B");
+		expect(formatLocalizedBytes(5 * 1024 ** 3, 2, "fa")).toBe("5 GB");
+		expect(formatLocalizedBytes(4.82 * 1024 ** 3, 2, "fa")).toBe("4.82 GB");
+		expect(formatLocalizedSpeed(2.5 * 1024 ** 2, "fa")).toBe("2.5 MB/s");
+		expect(formatLocalizedSpeedLimit(750, "fa")).toBe("750 kbps");
+		expect(formatLocalizedSpeedLimit(25000, "fa")).toBe("25 Mbps");
+		expect(formatLocalizedUsagePair(4 * 1024 ** 3, 50 * 1024 ** 3, "fa")).toBe(
+			"4 از 50 GB",
+		);
+		expect(formatLocalizedUsagePair(250 * 1024 ** 2, 5 * 1024 ** 3, "fa")).toBe(
+			"250 MB از 5 GB",
+		);
+		expect(formatLocalizedUsagePair(4 * 1024 ** 3, null, "fa")).toBe(
+			"4 GB از ∞",
+		);
+	});
+
+	it("formats Persian non-byte counters, percents, ids, and short days with Persian digits", () => {
 		expect(formatLocalizedId(5255, "fa")).toBe("#۵۲۵۵");
 		expect(formatLocalizedPercent(42, "fa")).toBe("۴۲٪");
 		expect(formatLocalizedSharePercent(1, 1000, "fa")).toBe("۰٫۱٪");
-		expect(formatLocalizedBytes(0, 2, "fa")).toBe("۰ B");
-		expect(formatLocalizedBytes(5 * 1024 ** 3, 2, "fa")).toBe("۵ GB");
-		expect(formatLocalizedBytes(4.82 * 1024 ** 3, 2, "fa")).toBe("۴٫۸۲ GB");
-		expect(formatLocalizedSpeed(2.5 * 1024 ** 2, "fa")).toBe("۲٫۵ MB/s");
-		expect(formatLocalizedSpeedLimit(750, "fa")).toBe("۷۵۰ kbps");
-		expect(formatLocalizedSpeedLimit(25000, "fa")).toBe("۲۵ Mbps");
-		expect(formatLocalizedUsagePair(4 * 1024 ** 3, 50 * 1024 ** 3, "fa")).toBe(
-			"۴ از ۵۰ GB",
-		);
-		expect(formatLocalizedUsagePair(250 * 1024 ** 2, 5 * 1024 ** 3, "fa")).toBe(
-			"۲۵۰ MB از ۵ GB",
-		);
-		expect(formatLocalizedUsagePair(4 * 1024 ** 3, null, "fa")).toBe(
-			"۴ GB از ∞",
-		);
+		expect(formatLocalizedShortDay(7, "fa")).toBe("۷ روز");
+		expect(formatLocalizedShortDay(30, "fa")).toBe("۳۰ روز");
+		expect(formatLocalizedShortDay(7, "en")).toBe("7D");
 	});
 
 	it("formats Persian durations and relative times with words and conjunction", () => {
@@ -46,11 +54,28 @@ describe("userFormatting", () => {
 		expect(formatLocalizedRelativeAgo(45, "fa")).toBe("۴۵ ثانیه پیش");
 	});
 
-	it("formats Jalali timestamps in Persian with zero Latin digits", () => {
+	it("formats Jalali timestamps and chart labels in Persian with zero Latin digits", () => {
 		const formatted = formatLocalizedDateTime("2026-12-29T15:21:00Z", "fa");
 		expect(formatted).toBeTruthy();
 		expect(formatted).not.toMatch(/[0-9]/);
 		expect(formatted).toContain("۱۴۰۵");
+
+		const chartDay = formatLocalizedChartDate(
+			"2026-12-29T00:00:00Z",
+			"day",
+			"fa",
+			false,
+		);
+		expect(chartDay).not.toMatch(/[0-9]/);
+		expect(chartDay).toContain("۱۴۰۵");
+
+		const chartAxis = formatLocalizedChartDate(
+			"2026-12-29T00:00:00Z",
+			"day",
+			"fa",
+			true,
+		);
+		expect(chartAxis).not.toMatch(/[0-9]/);
 	});
 
 	it("preserves English formatting for non-Persian locales", () => {

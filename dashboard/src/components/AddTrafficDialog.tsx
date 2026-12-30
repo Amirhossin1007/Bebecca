@@ -86,7 +86,7 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 							<CirclePlus aria-hidden="true" className="size-4" />
 						</div>
 						<div className="min-w-0">
-							<DialogTitle className="truncate text-[15px] font-bold tracking-[-0.01em] text-panel-text">
+							<DialogTitle className="truncate text-[15px] font-bold text-panel-text">
 								{t("services.userActions.traffic.add")}
 							</DialogTitle>
 							<DialogDescription className="truncate text-start text-xs text-panel-text-muted">
@@ -116,7 +116,7 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 								variant="outline"
 								disabled={busy}
 								onClick={() => void apply(gb * GB_IN_BYTES)}
-								className="h-10 rounded-[12px] border-panel-border bg-panel-elevated/55 text-panel-text rb-tabular tabular-nums min-[769px]:hover:border-panel-accent/50 min-[769px]:hover:bg-panel-accent/10 min-[769px]:hover:text-panel-accent max-md:min-h-11"
+								className="h-11 rounded-[12px] border-panel-border/85 bg-panel-elevated/40 text-sm font-semibold text-panel-text rb-tabular tabular-nums min-[769px]:hover:border-panel-accent/55 min-[769px]:hover:bg-panel-accent/10 min-[769px]:hover:text-panel-accent max-md:min-h-11"
 							>
 								<span dir="ltr" className="inline-block [unicode-bidi:isolate]">
 									{PRESET_LABELS[gb]}
@@ -128,7 +128,7 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 							variant="outline"
 							disabled={busy}
 							onClick={() => setView("custom")}
-							className="h-10 rounded-[12px] border-panel-border bg-panel-elevated/55 text-panel-text min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-11"
+							className="h-11 rounded-[12px] border-panel-border/85 bg-panel-elevated/40 text-sm font-semibold text-panel-text min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated max-md:min-h-11"
 						>
 							{t("addTraffic.custom")}
 						</Button>
@@ -136,7 +136,9 @@ export const AddTrafficDialog: FC<AddTrafficDialogProps> = ({
 				) : (
 					<>
 						<div className="flex flex-col gap-2 px-5 py-4">
-							<Label htmlFor="add-traffic-amount">{t("addTraffic.amount")}</Label>
+							<Label htmlFor="add-traffic-amount">
+								{t("addTraffic.amount")}
+							</Label>
 							<DataSizeField
 								id="add-traffic-amount"
 								valueGb={amountGb}

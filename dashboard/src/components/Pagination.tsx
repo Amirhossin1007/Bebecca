@@ -5,11 +5,6 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "components/ui/dropdown-menu";
-import {
-	handleSpotlightLeave,
-	handleSpotlightMove,
-	spotlightRef,
-} from "components/users/pointerSpotlight";
 import { useAdminsStore } from "contexts/AdminsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
@@ -204,8 +199,6 @@ export const Pagination: FC<PaginationProps> = ({
 							<Button
 								size="sm"
 								variant="outline"
-								onMouseMove={handleSpotlightMove}
-								onMouseLeave={handleSpotlightLeave}
 								className={cn(
 									surfaceControlClass,
 									"min-w-[78px] justify-between gap-2 px-3 text-panel-text active:scale-[0.97] min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/70 dark:bg-panel-surface dark:border-panel-border dark:min-[769px]:hover:bg-panel-elevated/70 dark:min-[769px]:hover:border-panel-border-strong",
@@ -259,13 +252,11 @@ export const Pagination: FC<PaginationProps> = ({
 
 				{total > 0 ? (
 					<div
-						ref={spotlightRef}
 						className={cn(
 							surfaceControlClass,
 							"inline-flex items-center gap-2 px-3 text-xs font-medium",
 						)}
 					>
-						<div aria-hidden="true" className="rb-spotlight-overlay" />
 						{isLoading ? (
 							<LoaderCircle
 								aria-hidden="true"
@@ -294,13 +285,11 @@ export const Pagination: FC<PaginationProps> = ({
 
 			{noPages > 1 && (
 				<div
-					ref={spotlightRef}
 					className={cn(
 						surfaceControlClass,
 						"order-1 inline-flex w-full max-w-full items-center gap-0.5 p-1 md:order-2 md:w-auto",
 					)}
 				>
-					<div aria-hidden="true" className="rb-spotlight-overlay" />
 					{isLoading ? (
 						<div
 							aria-hidden="true"
@@ -367,7 +356,7 @@ export const Pagination: FC<PaginationProps> = ({
 											"h-7 min-w-7 rounded-[8px] px-2 text-xs font-semibold shadow-none transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.95]",
 											numericClass,
 											pageIndex === page
-												? "bg-blue-600 text-white shadow-2xs min-[769px]:hover:bg-blue-500 min-[769px]:hover:text-white dark:bg-blue-600 dark:min-[769px]:hover:bg-blue-500 dark:min-[769px]:hover:text-white"
+												? "bg-panel-accent text-white shadow-2xs min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
 												: "border-0 bg-transparent text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text dark:min-[769px]:hover:bg-panel-elevated dark:min-[769px]:hover:text-panel-text",
 										)}
 									>

@@ -13,13 +13,19 @@ import { Sparkles } from "lucide-react";
 import { useDisclosure } from "hooks/useDisclosure";
 
 import { PanelSelect as Select } from "components/common/PanelSelect";
-import { AppDialog } from "components/dialogs/AppDialog";
 import { ConfirmDialog } from "components/dialogs/ConfirmDialog";
 import { DataSizeField } from "components/ui/data-size-field";
+import {
+	Dialog,
+	DialogContent,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "components/ui/dialog";
 import { FormField } from "components/ui/form-field";
 import { NumberField } from "components/ui/number-field";
 import { SegmentedMultiControl } from "components/ui/segmented-multi";
-import { SettingsCard } from "components/ui/settings-card";
+import type { ReactNode } from "react";
 import { useAdminsStore } from "contexts/AdminsContext";
 import { useDashboard } from "contexts/DashboardContext";
 import { useServicesStore } from "contexts/ServicesContext";
@@ -47,6 +53,29 @@ import type {
 	AdvancedUserActionStatus,
 } from "types/User";
 import { isUserManagementLocked } from "utils/adminTraffic";
+import { formatLocalizedTime, isPersianLanguage } from "utils/userFormatting";
+
+const AdvancedCard = ({
+	title,
+	description,
+	children,
+}: {
+	title: string;
+	description?: string;
+	children: ReactNode;
+}) => (
+	<section className="flex flex-col gap-3.5 rounded-[16px] border border-panel-border/80 bg-panel-surface p-4">
+		<div className="flex flex-col gap-1">
+			<h3 className="text-sm font-semibold text-panel-text">{title}</h3>
+			{description ? (
+				<p className="text-xs leading-relaxed text-panel-text-muted">
+					{description}
+				</p>
+			) : null}
+		</div>
+		<div className="flex flex-col gap-3">{children}</div>
+	</section>
+);
 
 const AdvancedActionsIcon = withClass(Sparkles, "w-4 h-4");
 
@@ -107,7 +136,10 @@ const AdvancedUserActions = ({
 	compact = false,
 	embedded = false,
 }: AdvancedUserActionsProps) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
+	const isRTL = i18n.dir(i18n.language) === "rtl";
 
 	const performBulkUserAction = useDashboard(
 		(state) => state.performBulkUserAction,
@@ -644,7 +676,7 @@ const AdvancedUserActions = ({
 	}
 
 	const who = (
-		<SettingsCard
+		<AdvancedCard
 			title={t("bulkActions.edit.who")}
 			description={t("bulkActions.edit.whoHelp")}
 		>
@@ -776,12 +808,12 @@ const AdvancedUserActions = ({
 					}
 				/>
 			</FormField>
-		</SettingsCard>
+		</AdvancedCard>
 	);
 
 	const actionCards = (
 		<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-			<SettingsCard
+			<AdvancedCard
 				title={t("filters.advancedActions.expireSection.title")}
 				description={t("filters.advancedActions.expireSection.description")}
 			>
@@ -854,9 +886,9 @@ const AdvancedUserActions = ({
 						{t("filters.advancedActions.expireSection.divideButton")}
 					</Button>
 				</div>
-			</SettingsCard>
+			</AdvancedCard>
 
-			<SettingsCard
+			<AdvancedCard
 				title={t("filters.advancedActions.trafficSection.title")}
 				description={t("filters.advancedActions.trafficSection.description")}
 			>
@@ -922,10 +954,10 @@ const AdvancedUserActions = ({
 						{t("filters.advancedActions.trafficSection.divideButton")}
 					</Button>
 				</div>
-			</SettingsCard>
+			</AdvancedCard>
 
 			{canSeeServiceControls && !serviceTransferDisabled ? (
-				<SettingsCard
+				<AdvancedCard
 					title={t("filters.advancedActions.serviceChange.title")}
 					description={t("filters.advancedActions.serviceChange.helper")}
 				>
@@ -955,10 +987,10 @@ const AdvancedUserActions = ({
 							{t("filters.advancedActions.serviceChange.button")}
 						</Button>
 					</div>
-				</SettingsCard>
+				</AdvancedCard>
 			) : null}
 
-			<SettingsCard
+			<AdvancedCard
 				title={t("bulkActions.status.title")}
 				description={t("bulkActions.status.description")}
 			>
@@ -981,9 +1013,9 @@ const AdvancedUserActions = ({
 						{t("bulkActions.status.disable")}
 					</Button>
 				</div>
-			</SettingsCard>
+			</AdvancedCard>
 
-			<SettingsCard
+			<AdvancedCard
 				title={t("bulkActions.labels.title")}
 				description={t("bulkActions.labels.description")}
 			>
@@ -1039,9 +1071,9 @@ const AdvancedUserActions = ({
 						{t("bulkActions.labels.remove_tags")}
 					</Button>
 				</div>
-			</SettingsCard>
+			</AdvancedCard>
 
-			<SettingsCard
+			<AdvancedCard
 				title={t("filters.advancedActions.cleanupSection.title")}
 				description={t("filters.advancedActions.cleanupSection.description")}
 			>
@@ -1083,7 +1115,7 @@ const AdvancedUserActions = ({
 						{t("filters.advancedActions.cleanupSection.button")}
 					</Button>
 				</div>
-			</SettingsCard>
+			</AdvancedCard>
 		</div>
 	);
 
@@ -1106,7 +1138,7 @@ const AdvancedUserActions = ({
 	];
 
 	const summary = (
-		<SettingsCard
+		<AdvancedCard
 			title={t("bulkActions.edit.summary")}
 			description={t("bulkActions.edit.summaryHelp")}
 		>
@@ -1126,11 +1158,11 @@ const AdvancedUserActions = ({
 						</div>
 					))}
 			</dl>
-		</SettingsCard>
+		</AdvancedCard>
 	);
 
 	const recent = (
-		<SettingsCard
+		<AdvancedCard
 			title={t("bulkActions.edit.recent")}
 			description={t("bulkActions.edit.recentHelp")}
 		>
@@ -1139,7 +1171,7 @@ const AdvancedUserActions = ({
 					{recentRuns.map((run) => (
 						<div
 							key={run.id}
-							className="flex flex-row items-start justify-between gap-3 border-b border-panel-border! pb-3 last:border-b-0 last:pb-0"
+							className="flex flex-row items-start justify-between gap-3 border-b border-panel-border/70 pb-3 last:border-b-0 last:pb-0"
 						>
 							<div className="min-w-0">
 								<p className="truncate text-[0.8125rem] font-medium text-panel-text">
@@ -1155,8 +1187,16 @@ const AdvancedUserActions = ({
 										? t("bulkActions.edit.runOk")
 										: t("bulkActions.edit.runFailed")}
 								</Badge>
-								<span className="text-[0.6875rem] tabular-nums text-panel-text-muted">
-									{run.time.toLocaleTimeString()}
+								<span
+									dir={isFa ? "rtl" : "ltr"}
+									className={cn(
+										"text-[0.6875rem] text-panel-text-muted [unicode-bidi:isolate]",
+										isFa
+											? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+											: "rb-tabular tabular-nums",
+									)}
+								>
+									{formatLocalizedTime(run.time, lang)}
 								</span>
 							</div>
 						</div>
@@ -1167,7 +1207,7 @@ const AdvancedUserActions = ({
 					{t("bulkActions.edit.noRuns")}
 				</p>
 			)}
-		</SettingsCard>
+		</AdvancedCard>
 	);
 
 	const content = (
@@ -1221,10 +1261,7 @@ const AdvancedUserActions = ({
 							onClick={onOpen}
 							variant="outline"
 							size="sm"
-							className={cn(
-								"size-8 p-0",
-								"rounded-full w-[36px] h-[36px] shrink-0",
-							)}
+							className="size-9 shrink-0 rounded-full p-0 max-md:size-11"
 						>
 							<AdvancedActionsIcon />
 						</Button>
@@ -1242,24 +1279,38 @@ const AdvancedUserActions = ({
 					{t("filters.advancedActions.button")}
 				</Button>
 			)}
-			<AppDialog
+			<Dialog
 				open={isOpen}
-				onClose={onClose}
-				size="4xl"
-				title={t("filters.advancedActions.modalTitle")}
-				footer={
-					<Button
-						onClick={onClose}
-						disabled={busy !== null}
-						variant="ghost"
-						size="sm"
-					>
-						{t("close")}
-					</Button>
-				}
+				onOpenChange={(open) => {
+					if (!open && busy === null) onClose();
+				}}
 			>
-				{content}
-			</AppDialog>
+				<DialogContent
+					dir={isRTL ? "rtl" : "ltr"}
+					className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-main p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-4xl"
+				>
+					<DialogHeader className="shrink-0 border-b border-panel-border/70 bg-panel-surface px-5 py-3.5 pe-12 text-start">
+						<DialogTitle className="text-[15px] font-bold text-panel-text">
+							{t("filters.advancedActions.modalTitle")}
+						</DialogTitle>
+					</DialogHeader>
+					<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+						{content}
+					</div>
+					<DialogFooter className="shrink-0 flex-row items-center justify-end gap-2 border-t border-panel-border/70 bg-panel-surface px-5 py-3">
+						<Button
+							type="button"
+							onClick={onClose}
+							disabled={busy !== null}
+							variant="outline"
+							size="sm"
+							className="h-9 rounded-[12px] border-panel-border/85 px-4 text-xs font-semibold max-md:min-h-11"
+						>
+							{t("close")}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 			{confirm}
 		</>
 	);

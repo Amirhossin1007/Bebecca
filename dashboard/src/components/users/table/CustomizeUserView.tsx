@@ -9,7 +9,6 @@ import {
 	DialogTitle,
 } from "components/ui/dialog";
 import { Input } from "components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "components/ui/tabs";
 import { cn } from "lib/cn";
 import {
 	ChevronDown,
@@ -17,10 +16,8 @@ import {
 	Columns3,
 	GripVertical,
 	Lock,
-	Monitor,
 	RotateCcw,
 	Search,
-	Smartphone,
 } from "lucide-react";
 import { type DragEvent, type FC, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -62,11 +59,12 @@ export const CustomizeUserView: FC<CustomizeUserViewProps> = ({
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const [open, setOpen] = useState(false);
 	const [draft, setDraft] = useState<UserViewPreferences>(value);
-	const [section, setSection] = useState<SectionKey>("desktop");
 	const [search, setSearch] = useState("");
 	const [draggedId, setDraggedId] = useState<UserViewFieldId | null>(null);
 	const [dragOverId, setDragOverId] = useState<UserViewFieldId | null>(null);
 
+	const section: SectionKey =
+		viewportWidth < 768 ? "mobileExpanded" : "desktop";
 	const isMobileTab = section === "mobileExpanded";
 
 	const selectedFields = useMemo(
@@ -193,12 +191,6 @@ export const CustomizeUserView: FC<CustomizeUserViewProps> = ({
 	const openDialog = () => {
 		setDraft(value);
 		setSearch("");
-		setSection(
-			typeof window !== "undefined" &&
-				window.matchMedia("(max-width: 767px)").matches
-				? "mobileExpanded"
-				: "desktop",
-		);
 		setOpen(true);
 	};
 
@@ -257,38 +249,8 @@ export const CustomizeUserView: FC<CustomizeUserViewProps> = ({
 						</DialogDescription>
 					</DialogHeader>
 
-					<Tabs
-						dir={isRTL ? "rtl" : "ltr"}
-						value={isMobileTab ? "mobile" : "desktop"}
-						onValueChange={(next) => {
-							setSection(next === "mobile" ? "mobileExpanded" : "desktop");
-							setSearch("");
-						}}
-						className="flex min-h-0 flex-1 flex-col gap-0"
-					>
-						<div className="shrink-0 px-5 pt-3.5">
-							<TabsList className="grid w-full grid-cols-2 rounded-[12px] bg-panel-elevated/60 p-1">
-								<TabsTrigger
-									value="desktop"
-									className="gap-1.5 rounded-[9px] text-xs font-semibold max-md:min-h-11"
-								>
-									<Monitor aria-hidden="true" className="size-3.5" />
-									<span>{t("usersView.desktop")}</span>
-								</TabsTrigger>
-								<TabsTrigger
-									value="mobile"
-									className="gap-1.5 rounded-[9px] text-xs font-semibold max-md:min-h-11"
-								>
-									<Smartphone aria-hidden="true" className="size-3.5" />
-									<span>{t("usersView.mobile")}</span>
-								</TabsTrigger>
-							</TabsList>
-						</div>
-
-						<TabsContent
-							value={isMobileTab ? "mobile" : "desktop"}
-							className="m-0 min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 py-4"
-						>
+					<div className="flex min-h-0 flex-1 flex-col gap-0">
+						<div className="m-0 min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 py-4">
 							<div className="space-y-1.5">
 								<p className="text-[11px] font-semibold text-panel-text-secondary">
 									{t("usersView.preview")}
@@ -492,8 +454,8 @@ export const CustomizeUserView: FC<CustomizeUserViewProps> = ({
 									})
 								)}
 							</ul>
-						</TabsContent>
-					</Tabs>
+						</div>
+					</div>
 
 					<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 px-5 py-3.5">
 						<Button

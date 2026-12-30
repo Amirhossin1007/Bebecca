@@ -10,7 +10,6 @@ import {
 } from "components/users/userColors";
 import { resetStrategy } from "constants/UserSettings";
 import type { FilterUsageType } from "contexts/DashboardContext";
-import dayjs from "dayjs";
 import { cn } from "lib/cn";
 import {
 	Activity,
@@ -41,6 +40,13 @@ import {
 	formatRelativeTimeParts,
 } from "utils/dateFormatter";
 import { formatBytes } from "utils/formatByte";
+import {
+	formatLocalizedDateTime,
+	formatLocalizedNumber,
+	formatLocalizedPercent,
+	formatLocalizedRelativeAgo,
+	isPersianLanguage,
+} from "utils/userFormatting";
 import type {
 	UserUsageChartType,
 	UserUsageNodeRow,
@@ -103,9 +109,7 @@ const SummaryCell: FC<SummaryCellProps> = ({
 		<div className="flex min-w-0 flex-col gap-1">
 			<div className="flex items-center justify-between gap-2 text-[11px] font-medium text-panel-text-muted">
 				<span className="truncate">{label}</span>
-				{meta ? (
-					<span className="shrink-0 rb-tabular tabular-nums">{meta}</span>
-				) : null}
+				{meta ? <span className="shrink-0">{meta}</span> : null}
 			</div>
 			<div className="min-w-0">{value}</div>
 		</div>
@@ -143,12 +147,18 @@ const SummaryCell: FC<SummaryCellProps> = ({
 
 const formatResetTimestamp = (
 	log: UserUsageResetLog,
+	lang: string,
 	fallbackLabel: string,
 ) => {
 	if (log.resetAtUnix !== null) {
-		return dayjs.unix(log.resetAtUnix).local().format("YYYY-MM-DD HH:mm");
+		return (
+			formatLocalizedDateTime(log.resetAtUnix, lang, { isUnixSeconds: true }) ??
+			fallbackLabel
+		);
 	}
-	if (log.resetAt) return log.resetAt;
+	if (log.resetAt) {
+		return formatLocalizedDateTime(log.resetAt, lang) ?? log.resetAt;
+	}
 	return fallbackLabel;
 };
 
@@ -170,6 +180,11 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 	onFilterChange,
 }) => {
 	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
+	const isFa = isPersianLanguage(lang);
+	const faNumClass =
+		"[font-variant-numeric:normal] [font-feature-settings:normal]";
+	const countNumClass = isFa ? faNumClass : "rb-tabular tabular-nums";
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const [activeTab, setActiveTab] = useState<UsageSectionTab>("overview");
 	const [showIdleNodes, setShowIdleNodes] = useState(false);
@@ -246,10 +261,16 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 							<div className="flex items-center justify-between gap-3">
 								<span className="inline-flex min-w-0 items-center gap-2">
 									<span
-										dir="ltr"
-										className="w-5 shrink-0 text-center text-[11px] font-semibold text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+										dir={isFa ? "rtl" : "ltr"}
+										className={cn(
+											"w-6 shrink-0 text-center text-[11px] font-semibold text-panel-text-muted [unicode-bidi:isolate]",
+											countNumClass,
+										)}
 									>
-										#{index + 1}
+										#
+										{formatLocalizedNumber(index + 1, lang, {
+											useGrouping: false,
+										})}
 									</span>
 									<span
 										aria-hidden="true"
@@ -260,13 +281,27 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 										<AppleEmojiText>{node.nodeName}</AppleEmojiText>
 									</span>
 								</span>
-								<span
-									dir="ltr"
-									className="shrink-0 text-xs font-semibold text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
-								>
-									{formatBytes(node.bytes, 2)}{" "}
-									<span className="font-normal text-panel-text-muted">
-										({Math.round(node.percent * 10) / 10}%)
+								<span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-panel-text">
+									<span
+										dir="ltr"
+										className="rb-tabular tabular-nums [unicode-bidi:isolate]"
+									>
+										{formatBytes(node.bytes, 2)}
+									</span>
+									<span
+										dir="ltr"
+										className={cn(
+											"font-normal text-panel-text-muted [unicode-bidi:isolate]",
+											countNumClass,
+										)}
+									>
+										(
+										{formatLocalizedPercent(
+											Math.round(node.percent * 10) / 10,
+											lang,
+											{ maximumFractionDigits: 1 },
+										)}
+										)
 									</span>
 								</span>
 							</div>
@@ -337,14 +372,23 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 								<div className="flex flex-wrap items-baseline gap-2">
 									<span
 										dir="ltr"
-										className="text-[1.625rem] font-bold leading-none tracking-[-0.03em] text-panel-text rb-tabular tabular-nums sm:text-[1.75rem] [unicode-bidi:isolate]"
+										className="text-[1.625rem] font-bold leading-none text-panel-text rb-tabular tabular-nums sm:text-[1.75rem] [unicode-bidi:isolate]"
 									>
 										{formatBytes(totalUsageBytes, 2)}
 									</span>
 									{trendStats.totalBucketsCount > 0 ? (
-										<span className="text-[11px] text-panel-text-muted rb-tabular tabular-nums">
+										<span
+											className={cn(
+												"text-[11px] text-panel-text-muted",
+												countNumClass,
+											)}
+										>
 											{t("usersTable.usageModal.intervalsCount", {
-												count: trendStats.totalBucketsCount,
+												count: formatLocalizedNumber(
+													trendStats.totalBucketsCount,
+													lang,
+													{ useGrouping: false },
+												),
 											})}
 										</span>
 									) : null}
@@ -415,9 +459,19 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 							label={t("usersTable.usageModal.averageUsage")}
 							meta={
 								trendStats.totalBucketsCount > 0 ? (
-									<span dir="ltr" className="[unicode-bidi:isolate]">
-										{trendStats.activeBucketsCount}/
-										{trendStats.totalBucketsCount}
+									<span
+										dir={isFa ? "rtl" : "ltr"}
+										className={cn("[unicode-bidi:isolate]", countNumClass)}
+									>
+										{formatLocalizedNumber(
+											trendStats.activeBucketsCount,
+											lang,
+											{ useGrouping: false },
+										)}
+										{isFa ? " از " : "/"}
+										{formatLocalizedNumber(trendStats.totalBucketsCount, lang, {
+											useGrouping: false,
+										})}
 									</span>
 								) : undefined
 							}
@@ -451,8 +505,11 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 									</span>
 									{trendStats.peakPoint ? (
 										<span
-											dir="ltr"
-											className="text-[11px] text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+											dir={isFa ? "rtl" : "ltr"}
+											className={cn(
+												"text-[11px] text-panel-text-muted [unicode-bidi:isolate]",
+												countNumClass,
+											)}
 										>
 											{trendStats.peakPoint.label}
 										</span>
@@ -471,8 +528,15 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 							meta={
 								trendStats.topNode ? (
 									<span className="inline-flex items-center gap-0.5">
-										<span dir="ltr" className="[unicode-bidi:isolate]">
-											{Math.round(trendStats.topNode.percent * 10) / 10}%
+										<span
+											dir="ltr"
+											className={cn("[unicode-bidi:isolate]", countNumClass)}
+										>
+											{formatLocalizedPercent(
+												Math.round(trendStats.topNode.percent * 10) / 10,
+												lang,
+												{ maximumFractionDigits: 1 },
+											)}
 										</span>
 										<DirectionalChevron
 											aria-hidden="true"
@@ -563,15 +627,18 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 							<span className="truncate">{item.label}</span>
 							{item.badge !== null ? (
 								<span
-									dir="ltr"
+									dir={isFa ? "rtl" : "ltr"}
 									className={cn(
-										"inline-flex min-w-4 shrink-0 items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-semibold leading-none transition-colors duration-150 rb-tabular tabular-nums sm:px-1.5 [unicode-bidi:isolate]",
+										"inline-flex min-w-4 shrink-0 items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-semibold leading-none transition-colors duration-150 sm:px-1.5 [unicode-bidi:isolate]",
+										countNumClass,
 										selected
 											? "bg-panel-accent/15 text-panel-accent"
 											: "bg-panel-surface/70 text-panel-text-muted",
 									)}
 								>
-									{item.badge}
+									{formatLocalizedNumber(item.badge, lang, {
+										useGrouping: false,
+									})}
 								</span>
 							) : null}
 						</button>
@@ -679,7 +746,11 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 											>
 												<span>
 													{t("usersTable.usageModal.viewAllNodes", {
-														count: usageNodes.length,
+														count: formatLocalizedNumber(
+															usageNodes.length,
+															lang,
+															{ useGrouping: false },
+														),
 													})}
 												</span>
 												<DirectionalChevron
@@ -751,7 +822,9 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 									>
 										<span>
 											{t("usersTable.usageModal.idleNodes", {
-												count: idleNodes.length,
+												count: formatLocalizedNumber(idleNodes.length, lang, {
+													useGrouping: false,
+												}),
 											})}
 										</span>
 										<ChevronDown
@@ -795,10 +868,15 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 									label={t("usersTable.usageModal.resetCountLabel")}
 									value={
 										<span
-											dir="ltr"
-											className="text-sm font-semibold text-panel-text rb-tabular tabular-nums sm:text-[15px] [unicode-bidi:isolate]"
+											dir={isFa ? "rtl" : "ltr"}
+											className={cn(
+												"text-sm font-semibold text-panel-text sm:text-[15px] [unicode-bidi:isolate]",
+												countNumClass,
+											)}
 										>
-											{resetLogs.length}
+											{formatLocalizedNumber(resetLogs.length, lang, {
+												useGrouping: false,
+											})}
 										</span>
 									}
 								/>
@@ -829,10 +907,18 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 									{resetLogs.map((entry, idx) => {
 										const relativeText =
 											entry.resetAtUnix !== null
-												? formatRelativeTimeParts(
-														buildRelativeTimeParts(entry.resetAtUnix, nowUnix),
-														{ compact: true },
-													)
+												? isFa
+													? formatLocalizedRelativeAgo(
+															nowUnix - entry.resetAtUnix,
+															lang,
+														)
+													: formatRelativeTimeParts(
+															buildRelativeTimeParts(
+																entry.resetAtUnix,
+																nowUnix,
+															),
+															{ compact: true },
+														)
 												: "";
 										const fillRatio =
 											maxResetBytes > 0
@@ -850,36 +936,59 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 												className="group/row relative flex flex-col gap-1.5 overflow-hidden px-4 py-3 sm:px-5"
 											>
 												<div className="flex flex-wrap items-center justify-between gap-2">
-													<div className="flex min-w-0 items-center gap-2">
+													<div className="flex min-w-0 flex-wrap items-center gap-2.5">
 														<span
 															aria-hidden="true"
 															className="size-1.5 shrink-0 rounded-full bg-panel-accent transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-[769px]:group-hover/row:scale-125"
 														/>
 														<span
-															dir="ltr"
-															className="inline-flex shrink-0 items-center text-[11px] font-semibold text-panel-text-muted rb-tabular tabular-nums [unicode-bidi:isolate]"
+															dir={isFa ? "rtl" : "ltr"}
+															className={cn(
+																"inline-flex shrink-0 items-center rounded-md bg-panel-elevated/75 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-panel-text-muted [unicode-bidi:isolate]",
+																countNumClass,
+															)}
 														>
-															#{resetLogs.length - idx}
+															#
+															{formatLocalizedNumber(
+																resetLogs.length - idx,
+																lang,
+																{ useGrouping: false },
+															)}
 														</span>
 														<span
-															dir="ltr"
-															className="truncate text-xs font-medium text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
+															dir={isFa ? "rtl" : "ltr"}
+															className={cn(
+																"truncate text-xs font-medium text-panel-text [unicode-bidi:isolate]",
+																countNumClass,
+															)}
 														>
 															{formatResetTimestamp(
 																entry,
+																lang,
 																t("usersTable.usageModal.unknownResetTime"),
 															)}
 														</span>
 														{relativeText ? (
-															<span className="text-[11px] text-panel-text-muted">
-																(
-																<span
-																	dir="ltr"
-																	className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
-																>
-																	{relativeText}
-																</span>{" "}
-																{t("usersTable.usageModal.ago")})
+															<span
+																className={cn(
+																	"text-[11px] text-panel-text-muted",
+																	countNumClass,
+																)}
+															>
+																{isFa ? (
+																	`(${relativeText})`
+																) : (
+																	<>
+																		(
+																		<span
+																			dir="ltr"
+																			className="inline-block rb-tabular tabular-nums [unicode-bidi:isolate]"
+																		>
+																			{relativeText}
+																		</span>{" "}
+																		{t("usersTable.usageModal.ago")})
+																	</>
+																)}
 															</span>
 														) : null}
 													</div>

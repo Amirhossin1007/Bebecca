@@ -10,6 +10,7 @@ import type { UserListItem } from "types/User";
 import { generateDistinctColors } from "utils/color";
 import { parseServerTimeToUnix } from "utils/dateFormatter";
 import { formatBytes } from "utils/formatByte";
+import { formatLocalizedChartDate } from "utils/userFormatting";
 
 dayjs.extend(utc);
 
@@ -68,32 +69,34 @@ type UserUsageApiResponse = {
 	reset_logs?: RawResetLog[];
 };
 
+const readCssToken = (name: string, fallback: string) => {
+	if (typeof document === "undefined") return fallback;
+	const value = getComputedStyle(document.documentElement)
+		.getPropertyValue(name)
+		.trim();
+	return value || fallback;
+};
+
 const formatBucketLabel = (
 	timestamp: string,
 	date: string,
 	granularity: "day" | "hour",
+	lang: string,
 ) => {
 	const raw = timestamp || date;
 	if (!raw) return "";
-	const parsed = dayjs.utc(raw);
-	if (!parsed.isValid()) return raw;
-	return granularity === "hour"
-		? parsed.local().format("MM-DD HH:mm")
-		: parsed.format("YYYY-MM-DD");
+	return formatLocalizedChartDate(raw, granularity, lang, false);
 };
 
 const formatBucketAxisLabel = (
 	timestamp: string,
 	date: string,
 	granularity: "day" | "hour",
+	lang: string,
 ) => {
 	const raw = timestamp || date;
 	if (!raw) return "";
-	const parsed = dayjs.utc(raw);
-	if (!parsed.isValid()) return raw;
-	return granularity === "hour"
-		? parsed.local().format("HH:mm")
-		: parsed.format("MM-DD");
+	return formatLocalizedChartDate(raw, granularity, lang, true);
 };
 
 const parseNodeEntries = (
@@ -143,8 +146,22 @@ const buildTrendChartOptions = (
 	isCompactViewport: boolean,
 ): ApexOptions => {
 	const isDark = colorMode === "dark";
-	const axisColor = isDark ? "#a1a1aa" : "#64748b";
-	const gridColor = isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.07)";
+	const axisColor = readCssToken(
+		"--rb-panel-text-muted",
+		isDark ? "#a1a1aa" : "#64748b",
+	);
+	const gridColor = readCssToken(
+		"--rb-panel-border",
+		isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)",
+	);
+	const accentColor = readCssToken(
+		"--rb-panel-accent",
+		isDark ? "#60a5fa" : "#2563eb",
+	);
+	const surfaceColor = readCssToken(
+		"--rb-panel-surface",
+		isDark ? "#242424" : "#ffffff",
+	);
 	const categories = points.map((item) => item.axisLabel);
 	const maxTicks = isCompactViewport ? 4 : 6;
 	const tickAmount =
@@ -160,12 +177,12 @@ const buildTrendChartOptions = (
 			fontFamily: "inherit",
 			animations: { enabled: false },
 		},
-		colors: [isDark ? "#60a5fa" : "#2563eb"],
+		colors: [accentColor],
 		dataLabels: { enabled: false },
 		markers: {
 			size: 0,
 			strokeWidth: 2,
-			strokeColors: isDark ? "#242424" : "#ffffff",
+			strokeColors: surfaceColor,
 			hover: { size: 5, sizeOffset: 1 },
 		},
 		stroke:
@@ -243,7 +260,8 @@ const buildTrendChartOptions = (
 };
 
 export const useUserUsageHistory = (user: UserListItem | null) => {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
+	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	const { colorMode } = useColorMode();
 	const fetchUserUsage = useDashboard((state) => state.fetchUserUsage);
 	const [isCompactViewport, setIsCompactViewport] = useState(() =>
@@ -322,8 +340,13 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 								return {
 									timestamp: ts,
 									date,
-									label: formatBucketLabel(ts, date, nextGranularity),
-									axisLabel: formatBucketAxisLabel(ts, date, nextGranularity),
+									label: formatBucketLabel(ts, date, nextGranularity, lang),
+									axisLabel: formatBucketAxisLabel(
+										ts,
+										date,
+										nextGranularity,
+										lang,
+									),
 									bytes: Math.max(0, Number(item?.used_traffic ?? 0)),
 								};
 							})
@@ -365,7 +388,7 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 					}
 				});
 		},
-		[fetchUserUsage, user],
+		[fetchUserUsage, lang, user],
 	);
 
 	useEffect(() => {
@@ -428,8 +451,14 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 
 	const usage = useMemo(() => {
 		const isDark = colorMode === "dark";
-		const mutedColor = isDark ? "#a1a1aa" : "#64748b";
-		const primaryColor = isDark ? "#f5f5f5" : "#0f172a";
+		const mutedColor = readCssToken(
+			"--rb-panel-text-muted",
+			isDark ? "#a1a1aa" : "#64748b",
+		);
+		const primaryColor = readCssToken(
+			"--rb-panel-text",
+			isDark ? "#f5f5f5" : "#0f172a",
+		);
 		const config = createUsageConfig(
 			colorMode,
 			t("userDialog.total"),

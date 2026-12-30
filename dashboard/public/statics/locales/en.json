@@ -4862,5 +4862,6 @@
 	"usersView.fields.admin": "Admin",
 	"usersView.fields.id": "User ID",
 	"usersTable.credentialKey": "Credential key",
-	"usersTable.keySubscriptionUrl": "Key subscription URL"
+	"usersTable.keySubscriptionUrl": "Key subscription URL",
+	"sort.resetDefault": "Reset to default"
 }

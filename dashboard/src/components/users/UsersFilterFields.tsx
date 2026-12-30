@@ -138,11 +138,13 @@ export const UsersFilterFields: FC<UsersFilterFieldsProps> = ({
 										{t("filters.advanced.adminMyUsers")}
 									</SelectItemText>
 								</SelectItem>
-								{adminOptions.map((record) => (
-									<SelectItem key={record.username} value={record.username}>
-										<SelectItemText>{record.username}</SelectItemText>
-									</SelectItem>
-								))}
+								{adminOptions
+									.filter((record) => record.username !== currentUsername)
+									.map((record) => (
+										<SelectItem key={record.username} value={record.username}>
+											<SelectItemText>{record.username}</SelectItemText>
+										</SelectItem>
+									))}
 							</SelectContent>
 						</Select>
 					</div>

@@ -18,6 +18,7 @@ export type SortOption = {
 type DataTableSortMenuProps = {
 	options: SortOption[];
 	sorting: SortingState;
+	defaultSort?: { id: string; desc: boolean };
 	onSortingChange: (next: SortingState) => void;
 	showLabel?: boolean;
 	triggerClassName?: string;
@@ -75,6 +76,7 @@ export const buildSortOptions = <TData,>(
 export const DataTableSortMenu = ({
 	options,
 	sorting,
+	defaultSort,
 	onSortingChange,
 	showLabel = false,
 	triggerClassName,
@@ -83,6 +85,12 @@ export const DataTableSortMenu = ({
 	const isRTL = i18n.dir(i18n.language) === "rtl";
 	const [open, setOpen] = useState(false);
 	const activeSort = sorting[0];
+	const isNonDefaultSort = Boolean(
+		activeSort &&
+			(!defaultSort ||
+				activeSort.id !== defaultSort.id ||
+				activeSort.desc !== defaultSort.desc),
+	);
 
 	const directionLabels = (type: DataTableSortType): [string, string] => {
 		switch (type) {
@@ -116,8 +124,8 @@ export const DataTableSortMenu = ({
 					? "gap-1.5 px-2.5 text-xs font-medium sm:px-3 sm:text-[13px]"
 					: "w-9 p-0 max-md:w-11",
 				triggerClassName,
-				activeSort &&
-					"bg-panel-accent/10 text-panel-accent dark:bg-panel-accent/14 min-[769px]:hover:bg-panel-accent/18 min-[769px]:hover:text-panel-accent-hover dark:min-[769px]:hover:bg-panel-accent/22 dark:min-[769px]:hover:text-panel-accent-hover",
+				isNonDefaultSort &&
+					"border-panel-accent/40 bg-panel-accent/10 text-panel-accent dark:bg-panel-accent/14 min-[769px]:hover:border-panel-accent/60 min-[769px]:hover:bg-panel-accent/18 min-[769px]:hover:text-panel-accent-hover dark:min-[769px]:hover:bg-panel-accent/22 dark:min-[769px]:hover:text-panel-accent-hover",
 			)}
 		>
 			<ArrowUpDown aria-hidden="true" className="size-3.5 shrink-0" />
@@ -126,7 +134,7 @@ export const DataTableSortMenu = ({
 					{t("dataTable.sortOptions", "Sort options")}
 				</span>
 			) : null}
-			{activeSort ? (
+			{isNonDefaultSort ? (
 				<span
 					aria-hidden="true"
 					className={cn(
@@ -232,7 +240,7 @@ export const DataTableSortMenu = ({
 							);
 						})}
 					</div>
-					{activeSort ? (
+					{isNonDefaultSort ? (
 						<Button
 							onClick={() => onSortingChange([])}
 							variant="ghost"
@@ -240,7 +248,9 @@ export const DataTableSortMenu = ({
 							className="mt-2 w-full rounded-[12px] max-md:min-h-11"
 						>
 							<X aria-hidden="true" className="size-3.5" />
-							{t("sort.clear", "Clear sort")}
+							{defaultSort
+								? t("sort.resetDefault", "Reset to default")
+								: t("sort.clear", "Clear sort")}
 						</Button>
 					) : null}
 				</div>
