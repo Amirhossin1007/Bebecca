@@ -8,10 +8,10 @@ import (
 )
 
 func init() {
-	goose.AddNamedMigrationContext("000088_drop_mux_template.go", up000088DropMuxTemplate, emptyDown)
+	goose.AddNamedMigrationContext("000089_drop_mux_template.go", up000089DropMuxTemplate, emptyDown)
 }
 
-func up000088DropMuxTemplate(ctx context.Context, tx *sql.Tx) error {
+func up000089DropMuxTemplate(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE subscription_settings
  SET template_defaults = JSON_REMOVE(template_defaults, '$.mux_template')
  WHERE JSON_VALID(template_defaults) AND template_defaults LIKE '%"mux_template"%'`); err != nil {

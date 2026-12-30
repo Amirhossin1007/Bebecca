@@ -8,10 +8,10 @@ import (
 )
 
 func init() {
-	goose.AddNamedMigrationContext("000087_drop_v2ray_settings_template.go", up000087DropV2RaySettingsTemplate, emptyDown)
+	goose.AddNamedMigrationContext("000088_drop_v2ray_settings_template.go", up000088DropV2RaySettingsTemplate, emptyDown)
 }
 
-func up000087DropV2RaySettingsTemplate(ctx context.Context, tx *sql.Tx) error {
+func up000088DropV2RaySettingsTemplate(ctx context.Context, tx *sql.Tx) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE subscription_settings
  SET template_defaults = JSON_REMOVE(template_defaults, '$.v2ray_settings_template')
  WHERE JSON_VALID(template_defaults) AND template_defaults LIKE '%"v2ray_settings_template"%'`); err != nil {
