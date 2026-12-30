@@ -61,6 +61,19 @@ type ParsedConfigItem = {
 	qrText: string;
 };
 
+const encodeBase64Safe = (value: string) => {
+	try {
+		const bytes = new TextEncoder().encode(value);
+		let binary = "";
+		for (const byte of bytes) {
+			binary += String.fromCharCode(byte);
+		}
+		return btoa(binary);
+	} catch {
+		return value;
+	}
+};
+
 const safeFilenameSlug = (raw: string) =>
 	raw
 		.trim()
@@ -249,7 +262,40 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	const [formatError, setFormatError] = useState<string | null>(null);
 	const [copiedKey, setCopiedKey] = useState<string | null>(null);
 	const [expandedQrKey, setExpandedQrKey] = useState<string | null>(null);
+	const [copiedQrKey, setCopiedQrKey] = useState<string | null>(null);
 	const [wgQrMode, setWgQrMode] = useState<"config" | "uri">("config");
+
+	useEffect(() => {
+		if (!copiedQrKey) return undefined;
+		const timer = window.setTimeout(() => setCopiedQrKey(null), 1800);
+		return () => window.clearTimeout(timer);
+	}, [copiedQrKey]);
+
+	const copyQrCanvasImage = async (
+		buttonEl: HTMLButtonElement | null,
+		key: string,
+		fallbackText: string,
+	) => {
+		const canvas = buttonEl?.querySelector("canvas");
+		if (!canvas || !navigator.clipboard?.write) {
+			copyValue(key, fallbackText);
+			return;
+		}
+		const blob = await new Promise<Blob | null>((resolve) =>
+			canvas.toBlob(resolve, "image/png"),
+		);
+		if (!blob) {
+			copyValue(key, fallbackText);
+			return;
+		}
+		await navigator.clipboard
+			.write([new ClipboardItem({ "image/png": blob })])
+			.then(() => {
+				setCopiedQrKey(key);
+				toast.success(t("usersTable.qrCopied"), { duration: 1600 });
+			})
+			.catch(() => copyValue(key, fallbackText));
+	};
 
 	useEffect(() => {
 		if (!copiedKey) return undefined;
@@ -318,8 +364,46 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	const parsedItems = useMemo<ParsedConfigItem[]>(() => {
 		if (selectedFormat === "xray-json") return parseXrayJsonItems(formatText);
 		if (selectedFormat === "outline") return parseOutlineItems(formatText);
+		if (selectedFormat === "links-base64") {
+			return fallbackLinks.map((link, idx) => {
+				const { protocol, endpoint } = parseProtocolAndEndpoint(link);
+				const label =
+					getConfigLabelFromLink(link) ||
+					t("userDialog.links.configFallback", { index: idx + 1 });
+				const encoded = encodeBase64Safe(link);
+				return {
+					id: `b64-${link}`,
+					protocol,
+					label,
+					endpoint,
+					copyText: encoded,
+					qrText: encoded,
+				};
+			});
+		}
+		if (selectedFormat === "shadowrocket" && formatText.trim()) {
+			return formatText
+				.trim()
+				.split(/\r?\n/)
+				.map((line) => line.trim())
+				.filter((line) => line.includes("://"))
+				.map((line, idx) => {
+					const { protocol, endpoint } = parseProtocolAndEndpoint(line);
+					const label =
+						getConfigLabelFromLink(line) ||
+						t("userDialog.links.configFallback", { index: idx + 1 });
+					return {
+						id: `sr-${line}`,
+						protocol,
+						label,
+						endpoint,
+						copyText: line,
+						qrText: line,
+					};
+				});
+		}
 		return [];
-	}, [formatText, selectedFormat]);
+	}, [fallbackLinks, formatText, selectedFormat, t]);
 
 	const activeLinks = selectedFormat === "links" ? fallbackLinks : [];
 
@@ -423,14 +507,39 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 								</button>
 							</div>
 						) : null}
-						<div className="rounded-[16px] bg-white p-3 ring-1 ring-black/10">
+						<button
+							type="button"
+							title={t("qrcodeDialog.clickToCopy")}
+							aria-label={t("qrcodeDialog.clickToCopy")}
+							onClick={(event) =>
+								void copyQrCanvasImage(
+									event.currentTarget,
+									item.id,
+									wgConf && wgQrMode === "config" ? wgConf : item.qrText,
+								)
+							}
+							className={cn(
+								"relative cursor-pointer touch-manipulation rounded-[16px] bg-white p-3 transition-[transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-panel-accent",
+								copiedQrKey === item.id
+									? "ring-2 ring-green-600/80 shadow-[0_8px_24px_-6px_rgba(22,163,74,0.28)]"
+									: "ring-1 ring-black/10 min-[769px]:hover:ring-black/20",
+							)}
+						>
 							<QRCodeCanvas
 								value={wgConf && wgQrMode === "config" ? wgConf : item.qrText}
 								size={Math.min(qrSize, 190)}
 								level="M"
 								includeMargin={false}
 							/>
-						</div>
+							{copiedQrKey === item.id ? (
+								<span className="pointer-events-none absolute inset-x-2 bottom-2 flex items-center justify-center">
+									<span className="inline-flex items-center gap-1 rounded-full bg-green-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow-md">
+										<Check aria-hidden="true" className="size-3 shrink-0" />
+										<span>{t("usersTable.qrImageCopied")}</span>
+									</span>
+								</span>
+							) : null}
+						</button>
 						{wgConf ? (
 							<Button
 								type="button"
@@ -457,7 +566,18 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	return (
 		<div className="flex flex-col gap-3">
 			{formatList.length > 1 ? (
-				<div className="flex flex-wrap gap-1.5">
+				<div
+					className={cn(
+						"flex gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] sm:grid sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden",
+						formatList.length === 2 && "sm:grid-cols-2",
+						formatList.length === 3 && "sm:grid-cols-3",
+						formatList.length === 4 && "sm:grid-cols-4",
+						formatList.length >= 5 &&
+							formatList.length <= 6 &&
+							"sm:grid-cols-3",
+						formatList.length >= 7 && "sm:grid-cols-4",
+					)}
+				>
 					{formatList.map((item) => {
 						const active = item.id === selectedFormat;
 						return (
@@ -466,7 +586,7 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 								type="button"
 								onClick={() => setSelectedFormat(item.id)}
 								className={cn(
-									"inline-flex h-8 cursor-pointer items-center rounded-[10px] border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:min-h-11 max-md:px-3",
+									"inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:min-h-11 max-md:px-3",
 									active
 										? "border-panel-accent bg-panel-accent text-white"
 										: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",

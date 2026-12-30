@@ -28,9 +28,7 @@ import {
 	ChevronDown,
 	ChevronUp,
 	Copy,
-	Pencil,
 	Phone,
-	QrCode,
 	RefreshCw,
 	Send,
 	StickyNote,
@@ -68,7 +66,7 @@ type UserDetailsModalProps = {
 	onSelectUser: (user: UserListItem) => void;
 };
 
-const FOOTER_INSPECT_IDS = new Set(["usage-history", "get-ips"]);
+const FOOTER_INSPECT_IDS = new Set(["edit", "qr", "usage-history", "get-ips"]);
 const FOOTER_LIFECYCLE_IDS = new Set(["disable", "enable", "reset", "revoke"]);
 
 const isNavigationBlockedTarget = (target: EventTarget | null) => {
@@ -175,36 +173,26 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [onSelectUser, open, user, users]);
 
-	const {
-		editAction,
-		qrAction,
-		footerInspectActions,
-		footerLifecycleActions,
-		deleteAction,
-	} = useMemo(() => {
-		if (!user) {
+	const { footerInspectActions, footerLifecycleActions, deleteAction } =
+		useMemo(() => {
+			if (!user) {
+				return {
+					footerInspectActions: [] as RowActionItem[],
+					footerLifecycleActions: [] as RowActionItem[],
+					deleteAction: undefined,
+				};
+			}
+			const items = toMenuItems(getRowActions(user), user);
 			return {
-				editAction: undefined,
-				qrAction: undefined,
-				footerInspectActions: [] as RowActionItem[],
-				footerLifecycleActions: [] as RowActionItem[],
-				deleteAction: undefined,
+				footerInspectActions: items.filter((item) =>
+					FOOTER_INSPECT_IDS.has(item.id),
+				),
+				footerLifecycleActions: items.filter((item) =>
+					FOOTER_LIFECYCLE_IDS.has(item.id),
+				),
+				deleteAction: items.find((item) => item.id === "delete"),
 			};
-		}
-		const items = toMenuItems(getRowActions(user), user);
-		const byId = new Map(items.map((item) => [item.id, item]));
-		return {
-			editAction: byId.get("edit"),
-			qrAction: byId.get("qr"),
-			footerInspectActions: items.filter((item) =>
-				FOOTER_INSPECT_IDS.has(item.id),
-			),
-			footerLifecycleActions: items.filter((item) =>
-				FOOTER_LIFECYCLE_IDS.has(item.id),
-			),
-			deleteAction: byId.get("delete"),
-		};
-	}, [getRowActions, user]);
+		}, [getRowActions, user]);
 
 	const copyValue = (id: string, value: string) => {
 		void copyTextToClipboard(value)
@@ -315,11 +303,11 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 								<div className="flex min-w-0 flex-1 flex-col gap-1.5">
 									<div className="flex min-w-0 items-center gap-2">
 										<MobileUserOnlineDot user={user} />
-										<DialogTitle className="min-w-0 flex-1 text-start text-base font-bold leading-snug text-panel-text">
+										<DialogTitle className="min-w-0 text-start text-base font-bold leading-snug text-panel-text">
 											<span
 												dir="ltr"
 												title={user.username}
-												className="block max-w-full truncate text-start [unicode-bidi:isolate]"
+												className="inline-block max-w-full truncate align-bottom [unicode-bidi:isolate]"
 											>
 												{user.username}
 											</span>
@@ -381,34 +369,6 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 									</Button>
 								</div>
 							</div>
-
-							{editAction || qrAction ? (
-								<div className="flex flex-wrap items-center gap-2">
-									{editAction ? (
-										<Button
-											type="button"
-											size="sm"
-											onClick={() => editAction.onClick?.()}
-											className="h-9 gap-1.5 rounded-[12px] bg-panel-accent px-4 text-xs font-semibold text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11"
-										>
-											<Pencil aria-hidden="true" className="size-3.5" />
-											<span>{editAction.label}</span>
-										</Button>
-									) : null}
-									{qrAction ? (
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											onClick={() => qrAction.onClick?.()}
-											className="h-9 gap-1.5 rounded-[12px] border-panel-border/80 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
-										>
-											<QrCode aria-hidden="true" className="size-3.5" />
-											<span>{qrAction.label}</span>
-										</Button>
-									) : null}
-								</div>
-							) : null}
 						</header>
 
 						<div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">

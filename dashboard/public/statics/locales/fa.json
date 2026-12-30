@@ -3630,7 +3630,7 @@
 	"usersTable.enableUser": "فعال کردن کاربر",
 	"usersTable.noOnlineIps": "هیچ آی‌پی آنلاینی یافت نشد.",
 	"usersTable.bulkActionCount": "{{count}} کاربر به‌روزرسانی شد",
-	"usersTable.qrCode": "بارکد QR",
+	"usersTable.qrCode": "بارکد اتصال",
 	"usersTable.qrImageCopied": "تصویر کپی شد",
 	"usersTable.addGb": "افزودن {{count}} گیگ",
 	"usersTable.autoRefresh": "بازخوانی خودکار",

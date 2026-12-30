@@ -51,17 +51,6 @@ import { canViewUserTraffic, isUserManagementLocked } from "utils/adminTraffic";
 import { formatLocalizedNumber, isPersianLanguage } from "utils/userFormatting";
 import { UsersActiveFilters } from "./UsersActiveFilters";
 import { ALL_SELECT_VALUE, UsersFilterFields } from "./UsersFilterFields";
-import type { OverviewStatusKey } from "./UsersOverviewBand";
-import { USER_STATUS_TONES } from "./userColors";
-
-const STATUS_TABS: ReadonlyArray<"all" | OverviewStatusKey> = [
-	"all",
-	"active",
-	"expired",
-	"limited",
-	"on_hold",
-	"disabled",
-];
 
 type UsersFilterBarProps = {
 	endActions?: ReactNode;
@@ -411,57 +400,8 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 		/>
 	);
 
-	const activeStatusTab: "all" | OverviewStatusKey =
-		filters.status &&
-		STATUS_TABS.includes(filters.status as "all" | OverviewStatusKey)
-			? (filters.status as OverviewStatusKey)
-			: "all";
-
 	return (
 		<div className="flex w-full flex-col gap-2.5">
-			<div
-				role="tablist"
-				aria-label={t("usersTable.status")}
-				className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-[14px] border border-panel-border/80 bg-panel-surface p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-			>
-				{STATUS_TABS.map((tab) => {
-					const isSelected = activeStatusTab === tab;
-					const label =
-						tab === "all" ? t("usersTable.statusAll") : t(`status.${tab}`);
-					return (
-						<button
-							key={tab}
-							type="button"
-							role="tab"
-							aria-selected={isSelected}
-							onClick={() =>
-								onFilterChange({
-									status: tab === "all" ? undefined : tab,
-									offset: 0,
-								})
-							}
-							className={cn(
-								"inline-flex h-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent sm:flex-1 max-md:min-h-11 max-md:px-3",
-								isSelected
-									? "bg-panel-accent text-white shadow-xs"
-									: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text",
-							)}
-						>
-							{tab !== "all" ? (
-								<span
-									aria-hidden="true"
-									className={cn(
-										"size-1.5 shrink-0 rounded-full",
-										isSelected ? "bg-white/90" : USER_STATUS_TONES[tab].dot,
-									)}
-								/>
-							) : null}
-							<span>{label}</span>
-						</button>
-					);
-				})}
-			</div>
-
 			<div className="flex flex-wrap items-center gap-2">
 				<SearchInput
 					containerProps={{

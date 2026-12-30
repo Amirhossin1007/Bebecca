@@ -27,9 +27,7 @@ const HAS_TIMEZONE_RE = /[zZ]$|[+-]\d{2}:?\d{2}$/;
  * blindly appending it to an RFC3339 value produces `"...ZZ"`, an invalid date
  * that made online users render as "Not Connected Yet".
  */
-export const parseServerTimeToUnix = (
-	value?: string | null,
-): number | null => {
+export const parseServerTimeToUnix = (value?: string | null): number | null => {
 	if (!value) {
 		return null;
 	}
@@ -61,7 +59,6 @@ const getPersianMonthNumber = (date: Date) => {
 	try {
 		const parts = new Intl.DateTimeFormat("en-US-u-ca-persian", {
 			month: "numeric",
-			timeZone: "Asia/Tehran",
 		}).formatToParts(date);
 		const month = Number(parts.find((part) => part.type === "month")?.value);
 		return Number.isFinite(month) ? month : null;
@@ -74,9 +71,7 @@ const getDisplayMonthLengthDays = (startUnixSeconds: number) => {
 	if (!getLanguage().toLowerCase().startsWith("fa")) {
 		return null;
 	}
-	const persianMonth = getPersianMonthNumber(
-		new Date(startUnixSeconds * 1000),
-	);
+	const persianMonth = getPersianMonthNumber(new Date(startUnixSeconds * 1000));
 	if (!persianMonth) {
 		return null;
 	}
