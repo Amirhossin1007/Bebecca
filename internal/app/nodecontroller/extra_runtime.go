@@ -81,6 +81,9 @@ func (r Repository) extraRuntime(ctx context.Context, nodeID int64, inbounds []m
 			Port:     jsonvalue.Int(inbound["port"]),
 			Settings: OVRuntimeSettings(inbound),
 		}
+		if xrayconfig.IsDNSTunnelProtocol(protocol) {
+			item.Settings = xrayconfig.ResolveDNSTunnelXray(protocol, item.Settings, inbounds)
+		}
 		if protocol == xrayconfig.SSTPProtocol || protocol == xrayconfig.AWGProtocol || protocol == xrayconfig.GREProtocol {
 			item.TunnelTag = xrayconfig.RuntimeTunnelTagForProtocol(protocol, tag)
 			item.TunnelPort = xrayconfig.RuntimeTunnelPortForInbound(inbound, usedPorts)
@@ -180,7 +183,7 @@ FROM users WHERE status IN ('active', 'on_hold') AND service_id IN (`+strings.Jo
 			users[i].IPv4Address = users[i].IPv4Addresses[0]
 		}
 	}
-	return users, nil
+	return applyFreeze(ctx, r.db, users, func(u *ExtraRuntimeUser) int64 { return u.UserID }, func(u *ExtraRuntimeUser) **int64 { return &u.Expire })
 }
 
 func (r Repository) sshUsersForServices(ctx context.Context, serviceIDs []int64) ([]ExtraRuntimeUser, error) {
@@ -215,7 +218,10 @@ ORDER BY id`, args...)
 		user.Password = password
 		users = append(users, user)
 	}
-	return users, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return applyFreeze(ctx, r.db, users, func(u *ExtraRuntimeUser) int64 { return u.UserID }, nil)
 }
 
 func firstRuntimeString(value any, fallback string) string {

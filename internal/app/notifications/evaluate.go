@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"math"
+
+	"github.com/rebeccapanel/rebecca/internal/app/freeze"
 	"strings"
 	"time"
 )
@@ -72,6 +74,10 @@ func (s Service) adminCandidates(ctx context.Context, rule Rule, now time.Time) 
 			return nil, err
 		}
 	}
+	frozen, err := freeze.Load(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, username, COALESCE(traffic_limit_mode, ?), COALESCE(data_limit, 0), COALESCE(users_usage, 0),
 	COALESCE(created_traffic, 0), COALESCE(expire, 0), COALESCE(users_limit, 0)
 FROM admins WHERE status = ?`, "used_traffic", "active")
@@ -99,6 +105,7 @@ FROM admins WHERE status = ?`, "used_traffic", "active")
 		if usersLimit > 0 {
 			usersPercent = int64(math.Round((float64(userCount) * 100) / float64(usersLimit)))
 		}
+		expire = *frozen.AdminExpire(id, &expire, now.Unix())
 		daysLeft := int64(0)
 		if expire > now.Unix() {
 			daysLeft = (expire - now.Unix() + 86399) / 86400

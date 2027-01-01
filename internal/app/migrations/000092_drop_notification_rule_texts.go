@@ -8,10 +8,10 @@ import (
 )
 
 func init() {
-	goose.AddNamedMigrationContext("000089_drop_notification_rule_texts.go", up000089DropNotificationRuleTexts, emptyDown)
+	goose.AddNamedMigrationContext("000092_drop_notification_rule_texts.go", up000092DropNotificationRuleTexts, emptyDown)
 }
 
-func up000089DropNotificationRuleTexts(ctx context.Context, tx *sql.Tx) error {
+func up000092DropNotificationRuleTexts(ctx context.Context, tx *sql.Tx) error {
 	dialect := NormalizeDialect(activeDialect())
 	hasRules, err := HasTable(ctx, tx, dialect, "notification_rules")
 	if err != nil {

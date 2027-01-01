@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/rebeccapanel/rebecca/internal/app/freeze"
 	"strings"
 	"time"
 
@@ -260,7 +261,11 @@ func (r Repository) updateUserMutation(ctx context.Context, admin adminapp.Admin
 		}
 	}
 	if rawFieldPresent(rawFields, "expire") && (newStatus == string(UserStatusActive) || newStatus == string(UserStatusExpired)) {
-		if existing.Expire != nil && *existing.Expire <= time.Now().UTC().Unix() {
+		frozen, err := freeze.Load(ctx, tx)
+		if err != nil {
+			return MutationResult{}, err
+		}
+		if existing.Expire != nil && *existing.Expire <= frozen.Cutoff(targetServiceID, time.Now().UTC().Unix()) {
 			newStatus = string(UserStatusExpired)
 		} else {
 			newStatus = string(UserStatusActive)
