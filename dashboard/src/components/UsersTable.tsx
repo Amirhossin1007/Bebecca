@@ -61,7 +61,12 @@ import {
 
 type UsersTableProps = ComponentPropsWithoutRef<"div"> & {
 	toolbar?: ReactNode;
-	renderToolbar?: (endActions: ReactNode) => ReactNode;
+	renderToolbar?: (
+		endActions: ReactNode,
+		statusBreakdown: Partial<
+			Record<"active" | "expired" | "limited" | "on_hold" | "disabled", number>
+		>,
+	) => ReactNode;
 	headerActions?: ReactNode;
 };
 
@@ -283,6 +288,7 @@ export const UsersTable: FC<UsersTableProps> = ({
 		confirmActionBusy,
 		executePendingConfirmAction,
 		handleCopyIPs,
+		handleRetryIPs,
 		handleDeleteUser,
 		getUserRowActions,
 		buildUserMenuItems,
@@ -512,6 +518,12 @@ export const UsersTable: FC<UsersTableProps> = ({
 						viewportWidth={viewportWidth}
 						onApply={handleApplyUserView}
 					/>,
+					statusBreakdown as Partial<
+						Record<
+							"active" | "expired" | "limited" | "on_hold" | "disabled",
+							number
+						>
+					>,
 				)
 			) : (
 				<div className="flex flex-wrap items-center gap-2">
@@ -797,6 +809,11 @@ export const UsersTable: FC<UsersTableProps> = ({
 				loading={contextAction === "ips"}
 				onClose={() => setIPDialog(null)}
 				onCopyIPs={handleCopyIPs}
+				onRetry={
+					ipDialog?.username
+						? () => void handleRetryIPs(ipDialog.username)
+						: undefined
+				}
 			/>
 
 			{usageDialogUser ? (

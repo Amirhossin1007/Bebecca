@@ -48,13 +48,13 @@ export const UserDialog: FC<UserDialogProps> = () => {
 		>
 			<DialogContent
 				dir={dialog.isRTL ? "rtl" : "ltr"}
-				className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-xl"
+				className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[600px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:max-w-[600px]"
 			>
 				<form
 					onSubmit={dialog.form.handleSubmit(dialog.submit)}
 					className="flex min-h-0 flex-1 flex-col"
 				>
-					<DialogHeader className="shrink-0 flex-row items-center gap-3 border-b border-panel-border/70 px-5 py-3.5 pe-12 text-start sm:text-start">
+					<DialogHeader className="shrink-0 flex-row items-center gap-3 border-b border-panel-border px-5 py-3.5 pe-12 text-start sm:text-start">
 						<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-accent/12 text-panel-accent">
 							{dialog.isEditing ? (
 								<Pencil aria-hidden="true" className="size-4" />
@@ -158,7 +158,7 @@ export const UserDialog: FC<UserDialogProps> = () => {
 						/>
 					</div>
 
-					<DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 bg-panel-surface px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
+					<DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-2 border-t border-panel-border bg-panel-surface px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
 						<div className="flex flex-wrap items-center gap-1">
 							{dialog.isEditing && dialog.canDeleteUsersVisible ? (
 								<DeleteConfirmDialog

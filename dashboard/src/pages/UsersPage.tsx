@@ -180,8 +180,11 @@ export const UsersPage: FC = () => {
 				}
 			/>
 			<UsersTable
-				renderToolbar={(columnMenu) => (
-					<UsersFilterBar endActions={columnMenu} />
+				renderToolbar={(columnMenu, statusBreakdown) => (
+					<UsersFilterBar
+						endActions={columnMenu}
+						statusBreakdown={statusBreakdown}
+					/>
 				)}
 			/>
 			<Pagination loading={loading} />

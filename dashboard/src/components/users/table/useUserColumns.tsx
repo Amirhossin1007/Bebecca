@@ -156,7 +156,9 @@ export const useUserColumns = ({
 						)}
 					>
 						{user.service_name ? (
-							<AppleEmojiText>{user.service_name}</AppleEmojiText>
+							<span className="[unicode-bidi:isolate]">
+								<AppleEmojiText>{user.service_name}</AppleEmojiText>
+							</span>
 						) : (
 							t("usersTable.defaultService")
 						)}
@@ -178,14 +180,15 @@ export const useUserColumns = ({
 				tooltip: true,
 				cell: (user) => (
 					<p
-						dir="auto"
 						className={cn(
-							"max-w-full truncate text-start text-[13px] font-medium [unicode-bidi:isolate]",
+							"max-w-full truncate text-start text-[13px] font-medium",
 							user.group ? "text-panel-text" : "text-panel-text-muted",
 						)}
 					>
 						{user.group ? (
-							<AppleEmojiText>{user.group.name}</AppleEmojiText>
+							<span className="[unicode-bidi:isolate]">
+								<AppleEmojiText>{user.group.name}</AppleEmojiText>
+							</span>
 						) : (
 							"—"
 						)}

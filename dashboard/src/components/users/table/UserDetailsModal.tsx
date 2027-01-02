@@ -15,6 +15,7 @@ import { toast } from "components/ui/sonner";
 import {
 	LocalizedBytesText,
 	LocalizedIdText,
+	LocalizedUsagePairText,
 } from "components/users/LocalizedNumber";
 import { UserAdminChip } from "components/users/UserAdminChip";
 import { UserExpiryCountdown } from "components/users/UserExpiryCountdown";
@@ -28,9 +29,7 @@ import {
 	ChevronDown,
 	ChevronUp,
 	Copy,
-	Pencil,
 	Phone,
-	QrCode,
 	RefreshCw,
 	Send,
 	StickyNote,
@@ -105,7 +104,7 @@ const DetailSection: FC<{
 	title: string;
 	children: ReactNode;
 }> = ({ title, children }) => (
-	<section className="flex flex-col gap-2 border-t border-panel-border/60 pt-4 first:border-t-0 first:pt-0">
+	<section className="flex flex-col gap-2 border-t border-panel-border pt-4 first:border-t-0 first:pt-0">
 		<h3 className="text-start text-xs font-semibold text-panel-text-secondary">
 			{title}
 		</h3>
@@ -217,20 +216,22 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 
 	const renderFooterButton = (
 		action: RowActionItem,
-		options?: { danger?: boolean },
+		options?: { primary?: boolean; danger?: boolean },
 	) => (
 		<Button
 			key={action.id}
 			type="button"
-			variant="ghost"
+			variant={options?.primary ? "default" : "outline"}
 			size="sm"
 			disabled={action.disabled}
 			onClick={() => action.onClick?.()}
 			className={cn(
-				"h-8 min-w-0 gap-1.5 rounded-[10px] px-2.5 text-xs font-medium max-md:min-h-11",
-				options?.danger
-					? "text-red-700 dark:text-red-400 min-[769px]:hover:bg-panel-danger/12"
-					: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+				"h-9 w-full min-w-0 justify-center gap-1.5 rounded-[11px] px-2 text-xs font-semibold max-md:min-h-11",
+				options?.primary
+					? "border-panel-accent bg-panel-accent text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white"
+					: options?.danger
+						? "border-red-600/35 bg-red-600/[0.06] text-red-700 dark:border-red-400/35 dark:bg-red-500/[0.08] dark:text-red-400 min-[769px]:hover:border-red-600/55 min-[769px]:hover:bg-red-600/12"
+						: "border-panel-border/85 bg-panel-elevated/25 text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 			)}
 		>
 			<span
@@ -295,6 +296,30 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 			detail?.note?.trim(),
 	);
 
+	const primaryFooterActions: Array<{
+		action: RowActionItem;
+		primary?: boolean;
+	}> = [
+		...(editAction ? [{ action: editAction, primary: true }] : []),
+		...(qrAction ? [{ action: qrAction }] : []),
+		...footerInspectActions.map((action) => ({ action })),
+	];
+	const secondaryFooterActions: Array<{
+		action: RowActionItem;
+		danger?: boolean;
+	}> = [
+		...footerLifecycleActions.map((action) => ({ action })),
+		...(deleteAction ? [{ action: deleteAction, danger: true }] : []),
+	];
+	const gridColsForCount = (count: number) =>
+		count >= 4
+			? "grid-cols-2 sm:grid-cols-4"
+			: count === 3
+				? "grid-cols-2 sm:grid-cols-3"
+				: count === 2
+					? "grid-cols-2"
+					: "grid-cols-1";
+
 	return (
 		<Dialog
 			open={open && Boolean(user)}
@@ -306,109 +331,79 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 				dir={isRTL ? "rtl" : "ltr"}
 				showCloseButton={false}
 				onOpenAutoFocus={(event) => event.preventDefault()}
-				className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[580px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text sm:max-w-[580px]"
+				className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-[660px] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text sm:max-w-[660px]"
 			>
 				{user ? (
 					<>
-						<header className="flex shrink-0 flex-col gap-3 border-b border-panel-border/70 px-5 py-4">
-							<div className="flex items-start justify-between gap-2">
-								<div className="flex min-w-0 flex-1 flex-col gap-1.5">
-									<div className="flex min-w-0 items-center gap-2">
-										<MobileUserOnlineDot user={user} />
-										<DialogTitle className="min-w-0 flex-1 text-start text-base font-bold leading-snug text-panel-text">
-											<span
-												dir="ltr"
-												title={user.username}
-												className="block max-w-full truncate text-start [unicode-bidi:isolate]"
-											>
-												{user.username}
-											</span>
-										</DialogTitle>
-									</div>
-									<div className="flex flex-wrap items-center gap-2">
-										<UserStatusLabel status={user.status} pill />
-										<LocalizedIdText
-											id={user.id}
-											lang={lang}
-											className="text-xs font-medium text-panel-text-muted"
-										/>
-									</div>
+						<header className="flex shrink-0 items-start justify-between gap-2 border-b border-panel-border px-5 py-4">
+							<div className="flex min-w-0 flex-col gap-1.5">
+								<div className="flex min-w-0 items-center gap-2">
+									<MobileUserOnlineDot user={user} />
+									<DialogTitle className="min-w-0 text-start text-base font-bold leading-snug text-panel-text">
+										<span
+											dir="ltr"
+											title={user.username}
+											className="inline-block max-w-full truncate align-bottom [unicode-bidi:isolate]"
+										>
+											{user.username}
+										</span>
+									</DialogTitle>
 								</div>
-								<DialogDescription className="sr-only">
-									{t("usersTable.inspectorTitle")}
-								</DialogDescription>
-
-								<div className="flex shrink-0 items-center gap-0.5">
-									{users.length > 1 ? (
-										<>
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon-sm"
-												disabled={!hasPrevious}
-												onClick={() =>
-													hasPrevious && onSelectUser(users[currentIndex - 1])
-												}
-												aria-label={t("usersTable.inspectorPrevious")}
-												className="rounded-[10px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
-											>
-												<ChevronUp aria-hidden="true" className="size-4" />
-											</Button>
-											<Button
-												type="button"
-												variant="ghost"
-												size="icon-sm"
-												disabled={!hasNext}
-												onClick={() =>
-													hasNext && onSelectUser(users[currentIndex + 1])
-												}
-												aria-label={t("usersTable.inspectorNext")}
-												className="rounded-[10px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
-											>
-												<ChevronDown aria-hidden="true" className="size-4" />
-											</Button>
-										</>
-									) : null}
-									<Button
-										type="button"
-										variant="ghost"
-										size="icon-sm"
-										onClick={onClose}
-										aria-label={t("close")}
-										className="rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
-									>
-										<X aria-hidden="true" className="size-4" />
-									</Button>
+								<div className="flex flex-wrap items-center gap-2">
+									<UserStatusLabel status={user.status} pill />
+									<LocalizedIdText
+										id={user.id}
+										lang={lang}
+										className="text-xs font-medium text-panel-text-muted"
+									/>
 								</div>
 							</div>
+							<DialogDescription className="sr-only">
+								{t("usersTable.inspectorTitle")}
+							</DialogDescription>
 
-							{editAction || qrAction ? (
-								<div className="flex flex-wrap items-center gap-2">
-									{editAction ? (
+							<div className="flex shrink-0 items-center gap-0.5">
+								{users.length > 1 ? (
+									<>
 										<Button
 											type="button"
-											size="sm"
-											onClick={() => editAction.onClick?.()}
-											className="h-9 gap-1.5 rounded-[12px] bg-panel-accent px-4 text-xs font-semibold text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11"
+											variant="ghost"
+											size="icon-sm"
+											disabled={!hasPrevious}
+											onClick={() =>
+												hasPrevious && onSelectUser(users[currentIndex - 1])
+											}
+											aria-label={t("usersTable.inspectorPrevious")}
+											className="rounded-[10px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 										>
-											<Pencil aria-hidden="true" className="size-3.5" />
-											<span>{editAction.label}</span>
+											<ChevronUp aria-hidden="true" className="size-4" />
 										</Button>
-									) : null}
-									{qrAction ? (
 										<Button
 											type="button"
-											variant="outline"
-											size="sm"
-											onClick={() => qrAction.onClick?.()}
-											className="h-9 gap-1.5 rounded-[12px] border-panel-border/80 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
+											variant="ghost"
+											size="icon-sm"
+											disabled={!hasNext}
+											onClick={() =>
+												hasNext && onSelectUser(users[currentIndex + 1])
+											}
+											aria-label={t("usersTable.inspectorNext")}
+											className="rounded-[10px] text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
 										>
-											<QrCode aria-hidden="true" className="size-3.5" />
-											<span>{qrAction.label}</span>
+											<ChevronDown aria-hidden="true" className="size-4" />
 										</Button>
-									) : null}
-								</div>
-							) : null}
+									</>
+								) : null}
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon-sm"
+									onClick={onClose}
+									aria-label={t("close")}
+									className="rounded-[10px] text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:size-11"
+								>
+									<X aria-hidden="true" className="size-4" />
+								</Button>
+							</div>
 						</header>
 
 						<div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">
@@ -446,15 +441,15 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 										unlimitedLabel={t("unlimited")}
 									/>
 								) : null}
-								<dl className="m-0 divide-y divide-panel-border/45">
+								<dl className="m-0 divide-y divide-panel-border/75">
 									{canViewTraffic ? (
 										<>
 											<DetailRow
 												label={t("usersTable.usedVolume")}
 												value={
-													<LocalizedBytesText
-														bytes={user.used_traffic}
-														decimals={2}
+													<LocalizedUsagePairText
+														used={user.used_traffic}
+														total={user.data_limit}
 														lang={lang}
 													/>
 												}
@@ -565,7 +560,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 							</DetailSection>
 
 							<DetailSection title={t("usersTable.sectionConnectionSub")}>
-								<dl className="m-0 divide-y divide-panel-border/45">
+								<dl className="m-0 divide-y divide-panel-border/75">
 									<DetailRow
 										label={t("bulkActions.delete.lastOnline")}
 										value={
@@ -699,7 +694,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 							</DetailSection>
 
 							<DetailSection title={t("usersTable.sectionOrganizationPlan")}>
-								<dl className="m-0 divide-y divide-panel-border/45">
+								<dl className="m-0 divide-y divide-panel-border/75">
 									<DetailRow
 										label={t("usersTable.service")}
 										value={
@@ -724,7 +719,7 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 										<DetailRow
 											label={t("groups.group")}
 											value={
-												<span dir="auto" className="[unicode-bidi:isolate]">
+												<span className="[unicode-bidi:isolate]">
 													<AppleEmojiText>{user.group.name}</AppleEmojiText>
 												</span>
 											}
@@ -887,25 +882,37 @@ export const UserDetailsModal: FC<UserDetailsModalProps> = ({
 							) : null}
 						</div>
 
-						{footerInspectActions.length > 0 ||
-						footerLifecycleActions.length > 0 ||
-						deleteAction ? (
+						{primaryFooterActions.length > 0 ||
+						secondaryFooterActions.length > 0 ? (
 							<footer
 								role="toolbar"
 								aria-label={t("actions")}
-								className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-panel-border/70 bg-panel-surface px-4 py-2.5 sm:px-5"
+								className="flex shrink-0 flex-col gap-2 border-t border-panel-border bg-panel-surface px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:px-5"
 							>
-								<div className="flex flex-wrap items-center gap-0.5">
-									{footerInspectActions.map((action) =>
-										renderFooterButton(action),
-									)}
-									{footerLifecycleActions.map((action) =>
-										renderFooterButton(action),
-									)}
-								</div>
-								{deleteAction
-									? renderFooterButton(deleteAction, { danger: true })
-									: null}
+								{primaryFooterActions.length > 0 ? (
+									<div
+										className={cn(
+											"grid gap-2",
+											gridColsForCount(primaryFooterActions.length),
+										)}
+									>
+										{primaryFooterActions.map(({ action, primary }) =>
+											renderFooterButton(action, { primary }),
+										)}
+									</div>
+								) : null}
+								{secondaryFooterActions.length > 0 ? (
+									<div
+										className={cn(
+											"grid gap-2",
+											gridColsForCount(secondaryFooterActions.length),
+										)}
+									>
+										{secondaryFooterActions.map(({ action, danger }) =>
+											renderFooterButton(action, { danger }),
+										)}
+									</div>
+								) : null}
 							</footer>
 						) : null}
 					</>

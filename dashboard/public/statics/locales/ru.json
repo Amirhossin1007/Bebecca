@@ -2180,5 +2180,11 @@
 	"freeze.affected": "Продлено пользователей: {{users}}",
 	"freeze.banner.time": "Время панели заморожено, срок не уменьшается.",
 	"freeze.banner.full": "Панель заморожена: пользователи не могут подключаться, срок не уменьшается.",
-	"freeze.banner.services": "Сервисов с замороженным временем: {{count}}"
+	"freeze.banner.services": "Сервисов с замороженным временем: {{count}}",
+	"qrHub.tooLargeForQr": "Конфигурация слишком велика для QR-кода; используйте копирование.",
+	"usersTable.ipsCountBadge": "{{count}} IP",
+	"usersTable.nodesCountBadge": "{{count}} узлов",
+	"userDialog.sectionBasic": "Основные данные",
+	"userDialog.sectionQuota": "Трафик и срок",
+	"userDialog.sectionAdvanced": "Дополнительные настройки"
 }

@@ -70,7 +70,7 @@ const renderMobileFieldValue = (
 			);
 		case "group":
 			return user.group ? (
-				<span dir="auto" className="[unicode-bidi:isolate]">
+				<span className="[unicode-bidi:isolate]">
 					<AppleEmojiText>{user.group.name}</AppleEmojiText>
 				</span>
 			) : (

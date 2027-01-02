@@ -272,6 +272,7 @@ export const useUserDialogForm = () => {
 	const quickExpiryOptions = [
 		{ label: t("userDialog.quickSelectOneMonth"), amount: 1, unit: "month" },
 		{ label: t("userDialog.quickSelectThreeMonths"), amount: 3, unit: "month" },
+		{ label: t("userDialog.quickSelectSixMonths"), amount: 6, unit: "month" },
 		{ label: t("userDialog.quickSelectOneYear"), amount: 1, unit: "year" },
 	] as const;
 
@@ -681,7 +682,9 @@ export const useUserDialogForm = () => {
 		setAutoRenewOpen,
 		otherInfoOpen,
 		setOtherInfoOpen,
-		knownUserTags: knownUserTags.map((item) => item.tag),
+		knownUserTags: knownUserTags
+			.map((item) => (typeof item === "string" ? item : item?.tag))
+			.filter((tag): tag is string => Boolean(tag)),
 		error,
 		handleDeleteUser,
 		handleResetUsage,

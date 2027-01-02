@@ -23,13 +23,17 @@ export const TagsSelect: FC<TagsSelectProps> = ({
 	portalled = false,
 }) => {
 	const { t } = useTranslation();
+	const safeOptions = options.filter(
+		(option): option is string =>
+			typeof option === "string" && option.trim().length > 0,
+	);
 	return (
 		<PanelSelect
 			mode="multiple"
 			allowCustom={allowCustom}
 			disabled={disabled}
 			portalled={portalled}
-			options={options}
+			options={safeOptions}
 			value={value}
 			placeholder={placeholder ?? t("tags.placeholder")}
 			emptyText={t("tags.empty")}

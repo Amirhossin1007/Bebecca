@@ -2180,5 +2180,11 @@
 	"freeze.affected": "已延长用户：{{users}}",
 	"freeze.banner.time": "面板时间已冻结，有效期不会减少。",
 	"freeze.banner.full": "面板已冻结：用户无法连接，有效期不会减少。",
-	"freeze.banner.services": "时间已冻结的服务：{{count}}"
+	"freeze.banner.services": "时间已冻结的服务：{{count}}",
+	"qrHub.tooLargeForQr": "此配置过大，无法生成二维码，请改用复制。",
+	"usersTable.ipsCountBadge": "{{count}} 个 IP",
+	"usersTable.nodesCountBadge": "{{count}} 个节点",
+	"userDialog.sectionBasic": "基本信息",
+	"userDialog.sectionQuota": "流量与到期",
+	"userDialog.sectionAdvanced": "高级设置"
 }

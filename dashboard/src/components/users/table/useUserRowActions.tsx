@@ -179,19 +179,19 @@ export const useUserRowActions = ({
 		}
 	}, [confirmActionBusy, pendingConfirmAction, updateUserStatus]);
 
-	const handleGetIPs = useCallback(
-		async (user: UserListItem) => {
+	const handleGetIPsByUsername = useCallback(
+		async (username: string) => {
 			if (contextActionRef.current === "ips") return;
 			setActiveAction("ips");
-			setIPDialog({ username: user.username, records: [] });
+			setIPDialog({ username, records: [] });
 			try {
 				const response = await fetch<UserIPsResponse>(
-					`/user/${encodeURIComponent(user.username)}/ips`,
+					`/user/${encodeURIComponent(username)}/ips`,
 				);
 				setIPDialog((current) =>
-					current?.username === user.username
+					current?.username === username
 						? {
-								username: user.username,
+								username,
 								records: deduplicateUserIPRecords(response.ips || []),
 							}
 						: current,
@@ -199,7 +199,7 @@ export const useUserRowActions = ({
 			} catch (error) {
 				const message = getApiErrorMessage(error, t("usersTable.getIpsFailed"));
 				setIPDialog((current) =>
-					current?.username === user.username
+					current?.username === username
 						? { ...current, error: message }
 						: current,
 				);
@@ -208,6 +208,11 @@ export const useUserRowActions = ({
 			}
 		},
 		[setActiveAction, t],
+	);
+
+	const handleGetIPs = useCallback(
+		(user: UserListItem) => handleGetIPsByUsername(user.username),
+		[handleGetIPsByUsername],
 	);
 
 	const handleCopyIPs = useCallback(async () => {
@@ -450,6 +455,7 @@ export const useUserRowActions = ({
 		confirmActionBusy,
 		executePendingConfirmAction,
 		handleCopyIPs,
+		handleRetryIPs: handleGetIPsByUsername,
 		handleDeleteUser,
 		getUserRowActions,
 		buildUserMenuItems,

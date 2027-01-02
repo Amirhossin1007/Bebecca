@@ -9,6 +9,7 @@ import {
 } from "components/users/userColors";
 import type { FilterUsageType } from "contexts/DashboardContext";
 import { cn } from "lib/cn";
+import { useColorMode } from "lib/color-mode";
 import { Activity, BarChart2, History, RotateCcw, Server } from "lucide-react";
 import { type FC, lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -93,6 +94,7 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 	onFilterChange,
 }) => {
 	const { t, i18n } = useTranslation();
+	const { colorMode } = useColorMode();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
 	const isFa = isPersianLanguage(lang);
 	const countNumClass = isFa
@@ -157,8 +159,8 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 
 	return (
 		<div className="flex flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-1 rounded-[12px] bg-panel-elevated/55 p-1">
+			<div className="flex flex-col gap-2.5">
+				<div className="grid w-full grid-cols-3 gap-1 rounded-[12px] border border-panel-border/75 bg-panel-elevated/45 p-1">
 					{tabs.map((tab) => {
 						const Icon = tab.icon;
 						const active = activeTab === tab.id;
@@ -168,18 +170,18 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 								type="button"
 								onClick={() => setActiveTab(tab.id)}
 								className={cn(
-									"inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[9px] px-2.5 text-xs font-semibold transition-[background-color,color] duration-150 max-md:min-h-10",
+									"inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] px-2 text-xs font-semibold transition-[background-color,color] duration-150 max-md:min-h-10",
 									active
 										? "bg-panel-accent text-white"
 										: "text-panel-text-secondary min-[769px]:hover:text-panel-text",
 								)}
 							>
 								<Icon aria-hidden="true" className="size-3.5 shrink-0" />
-								<span>{tab.label}</span>
+								<span className="truncate">{tab.label}</span>
 								{tab.count !== undefined && tab.count > 0 ? (
 									<span
 										className={cn(
-											"rounded-full px-1.5 py-0.5 text-[10px] leading-none",
+											"shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none",
 											active
 												? "bg-white/20 text-white"
 												: "bg-panel-surface text-panel-text-muted",
@@ -196,7 +198,12 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 					})}
 				</div>
 
-				<UsageFilter defaultValue={usageFilter} onChange={onFilterChange} />
+				<UsageFilter
+					defaultValue={usageFilter}
+					onChange={onFilterChange}
+					className="w-full"
+					pickerClassName="w-full justify-between md:justify-between"
+				/>
 			</div>
 
 			<div className="grid grid-cols-2 gap-3 border-y border-panel-border/60 py-3 sm:grid-cols-3">
@@ -238,7 +245,7 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 							<div
 								style={{ transform: `scaleX(${quota.fillRatio})` }}
 								className={cn(
-									"h-full w-full origin-start rounded-full transition-transform duration-200",
+									"h-full w-full origin-left rounded-full transition-transform duration-200 rtl:origin-right",
 									USAGE_TONE_BAR_CLASSES[quota.tone],
 								)}
 							/>
@@ -286,15 +293,16 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 							{t("noData")}
 						</p>
 					) : (
-						<div className="rounded-[14px] border border-panel-border/60 bg-panel-surface px-2 py-2">
+						<div className="pt-1">
 							<Suspense
 								fallback={
-									<Skeleton className="h-[220px] w-full rounded-[10px]" />
+									<Skeleton className="h-[228px] w-full rounded-[12px]" />
 								}
 							>
 								<ReactApexChart
+									key={`${chartType}-${colorMode}`}
 									type={chartType}
-									height={220}
+									height={228}
 									options={trendChart.options}
 									series={trendChart.series}
 								/>
@@ -341,12 +349,12 @@ export const UserUsageTab: FC<UserUsageTabProps> = ({
 											</span>
 										</div>
 									</div>
-									<div className="h-1 w-full overflow-hidden rounded-full bg-panel-elevated">
+									<div className="h-1.5 w-full overflow-hidden rounded-full bg-panel-elevated">
 										<div
 											style={{
 												transform: `scaleX(${Math.max(share / 100, 0.02)})`,
 											}}
-											className="h-full w-full origin-start rounded-full bg-panel-accent"
+											className="h-full w-full origin-left rounded-full bg-panel-accent rtl:origin-right"
 										/>
 									</div>
 								</div>

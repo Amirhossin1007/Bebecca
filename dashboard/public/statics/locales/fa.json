@@ -5085,5 +5085,11 @@
 	"freeze.affected": "کاربران تمدیدشده: {{users}}",
 	"freeze.banner.time": "زمان پنل فریز است و اعتبار کم نمی‌شود.",
 	"freeze.banner.full": "پنل فریز است. کاربران نمی‌توانند وصل شوند و اعتبار کم نمی‌شود.",
-	"freeze.banner.services": "سرویس‌های دارای زمان فریز: {{count}}"
+	"freeze.banner.services": "سرویس‌های دارای زمان فریز: {{count}}",
+	"qrHub.tooLargeForQr": "حجم این کانفیگ برای QR زیاد است؛ از کپی استفاده کنید.",
+	"usersTable.ipsCountBadge": "{{count}} IP",
+	"usersTable.nodesCountBadge": "{{count}} نود",
+	"userDialog.sectionBasic": "مشخصات پایه",
+	"userDialog.sectionQuota": "حجم و انقضا",
+	"userDialog.sectionAdvanced": "تنظیمات پیشرفته"
 }

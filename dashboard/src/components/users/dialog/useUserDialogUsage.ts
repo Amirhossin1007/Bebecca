@@ -188,7 +188,7 @@ const buildTrendChartOptions = (
 		stroke:
 			chartType === "area"
 				? { curve: "smooth", width: 2 }
-				: { show: true, width: 0 },
+				: { show: false, width: 0 },
 		fill:
 			chartType === "area"
 				? {
@@ -200,10 +200,10 @@ const buildTrendChartOptions = (
 							stops: [0, 92, 100],
 						},
 					}
-				: { opacity: 0.88 },
+				: { type: "solid", opacity: 0.92 },
 		plotOptions: {
 			bar: {
-				borderRadius: 5,
+				borderRadius: 6,
 				borderRadiusApplication: "end",
 				columnWidth: categories.length > 20 ? "62%" : "48%",
 			},
@@ -288,7 +288,14 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 		null,
 	);
 	const lastQueryRef = useRef<FilterUsageType>({
-		start: dayjs().utc().subtract(30, "day").format("YYYY-MM-DDTHH:mm:ss"),
+		start: dayjs()
+			.endOf("day")
+			.subtract(1, "month")
+			.add(1, "day")
+			.startOf("day")
+			.utc()
+			.format("YYYY-MM-DDTHH:mm:ss"),
+		end: dayjs().endOf("day").utc().format("YYYY-MM-DDTHH:mm:ss"),
 		granularity: "day",
 	});
 	const usageFetchSequence = useRef(0);
@@ -404,8 +411,14 @@ export const useUserUsageHistory = (user: UserListItem | null) => {
 		setUsageFilter("1m");
 		fetchUsageWithFilter(
 			{
-				start: dayjs().utc().subtract(30, "day").format("YYYY-MM-DDTHH:mm:ss"),
-				end: dayjs().utc().endOf("day").format("YYYY-MM-DDTHH:mm:ss"),
+				start: dayjs()
+					.endOf("day")
+					.subtract(1, "month")
+					.add(1, "day")
+					.startOf("day")
+					.utc()
+					.format("YYYY-MM-DDTHH:mm:ss"),
+				end: dayjs().endOf("day").utc().format("YYYY-MM-DDTHH:mm:ss"),
 				granularity: "day",
 			},
 			user,

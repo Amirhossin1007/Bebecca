@@ -134,7 +134,7 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 		if (!preset) return;
 
 		const alignUnit: ManipulateType = preset.unit === "hour" ? "hour" : "day";
-		const end = dayjs().utc().endOf(alignUnit);
+		const end = dayjs().endOf(alignUnit);
 		const start = end
 			.subtract(preset.amount, preset.unit as ManipulateType)
 			.add(1, alignUnit)
@@ -158,7 +158,7 @@ export const DateRangePicker: FC<DateRangePickerProps> = ({
 				raw[raw.length - 1] as keyof typeof FILTER_OPTION_TYPES
 			];
 		const alignUnit: ManipulateType = unit === "hour" ? "hour" : "day";
-		const end = dayjs().utc().endOf(alignUnit);
+		const end = dayjs().endOf(alignUnit);
 		const start = end
 			.subtract(num, unit as ManipulateType)
 			.add(1, alignUnit)

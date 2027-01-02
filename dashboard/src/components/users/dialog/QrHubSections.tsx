@@ -11,7 +11,6 @@ import {
 	Shield,
 	Wifi,
 } from "lucide-react";
-import { QRCodeCanvas } from "qrcode.react";
 import { type FC, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,6 +27,74 @@ import {
 import { copyTextToClipboard } from "utils/clipboard";
 import { getConfigLabelFromLink } from "utils/configLabel";
 import { wireguardLinkToConfig } from "utils/wireguardQr";
+import { CopyableQrCard } from "./CopyableQrCard";
+import {
+	type ParsedConfigItem,
+	parseFormatItems,
+	parseProtocolAndEndpoint,
+} from "./subscriptionParsers";
+
+export const getBalancedGridConfig = (count: number) => {
+	const isOdd = count % 2 === 1;
+	if (count <= 1) {
+		return {
+			container: "grid-cols-1",
+			itemSpan: (_idx: number) => "",
+		};
+	}
+	if (count === 2) {
+		return {
+			container: "grid-cols-2",
+			itemSpan: (_idx: number) => "",
+		};
+	}
+	if (count === 3) {
+		return {
+			container: "grid-cols-2 sm:grid-cols-3",
+			itemSpan: (idx: number) =>
+				isOdd && idx === count - 1 ? "col-span-2 sm:col-span-1" : "",
+		};
+	}
+	if (count === 4) {
+		return {
+			container: "grid-cols-2 sm:grid-cols-4",
+			itemSpan: (_idx: number) => "",
+		};
+	}
+	if (count === 5) {
+		return {
+			container: "grid-cols-2 sm:grid-cols-6",
+			itemSpan: (idx: number) =>
+				idx < 3
+					? "sm:col-span-2"
+					: idx === 4
+						? "col-span-2 sm:col-span-3"
+						: "sm:col-span-3",
+		};
+	}
+	if (count === 6) {
+		return {
+			container: "grid-cols-2 sm:grid-cols-3",
+			itemSpan: (_idx: number) => "",
+		};
+	}
+	if (count === 7) {
+		return {
+			container: "grid-cols-2 sm:grid-cols-12",
+			itemSpan: (idx: number) =>
+				idx < 4
+					? "sm:col-span-3"
+					: idx === 6
+						? "col-span-2 sm:col-span-4"
+						: "sm:col-span-4",
+		};
+	}
+	return {
+		container: "grid-cols-2 sm:grid-cols-4",
+		itemSpan: (idx: number) =>
+			isOdd && idx === count - 1 ? "col-span-2 sm:col-span-1" : "",
+	};
+};
 
 const FORMAT_LABELS: ReadonlyArray<{
 	id: SubscriptionFormatId;
@@ -52,168 +119,12 @@ const FORMAT_LABELS: ReadonlyArray<{
 	},
 ];
 
-type ParsedConfigItem = {
-	id: string;
-	protocol: string;
-	label: string;
-	endpoint: string;
-	copyText: string;
-	qrText: string;
-};
-
 const safeFilenameSlug = (raw: string) =>
 	raw
 		.trim()
 		.toLowerCase()
 		.replace(/[^a-z0-9._-]+/g, "-")
 		.replace(/^[-_.]+|[-_.]+$/g, "") || "config";
-
-const parseProtocolAndEndpoint = (link: string) => {
-	const schemeEnd = link.indexOf("://");
-	const rawProto =
-		schemeEnd > 0 ? link.slice(0, schemeEnd).toLowerCase() : "cfg";
-	const protocol = rawProto === "ss" ? "SS" : rawProto.toUpperCase();
-	let endpoint = "";
-	try {
-		if (rawProto === "vmess") {
-			const encoded = link.slice(schemeEnd + 3).split("#")[0];
-			const decoded = JSON.parse(atob(encoded)) as {
-				add?: string;
-				port?: string | number;
-			};
-			if (decoded.add) {
-				endpoint = decoded.port
-					? `${decoded.add}:${decoded.port}`
-					: decoded.add;
-			}
-		} else {
-			const parsed = new URL(link);
-			if (parsed.hostname) {
-				endpoint = parsed.port
-					? `${parsed.hostname}:${parsed.port}`
-					: parsed.hostname;
-			}
-		}
-	} catch {}
-	return { protocol, endpoint };
-};
-
-const extractXrayEndpoint = (item: Record<string, unknown>) => {
-	const outbounds = Array.isArray(item.outbounds) ? item.outbounds : [];
-	const target =
-		(outbounds.find(
-			(ob) =>
-				ob &&
-				typeof ob === "object" &&
-				!["freedom", "blackhole", "dns"].includes(
-					String((ob as Record<string, unknown>).protocol ?? ""),
-				),
-		) as Record<string, unknown> | undefined) ?? item;
-	const protocol = String(target.protocol ?? "XRAY").toUpperCase();
-	const settings = target.settings as Record<string, unknown> | undefined;
-	const vnext = Array.isArray(settings?.vnext) ? settings.vnext : [];
-	const servers = Array.isArray(settings?.servers) ? settings.servers : [];
-	const first = (vnext[0] ?? servers[0]) as Record<string, unknown> | undefined;
-	const address = String(first?.address ?? "");
-	const port = first?.port ? String(first.port) : "";
-	const endpoint = address ? (port ? `${address}:${port}` : address) : "";
-	return { protocol, endpoint };
-};
-
-const parseXrayJsonItems = (text: string): ParsedConfigItem[] => {
-	try {
-		const parsed = JSON.parse(text) as unknown;
-		const list = Array.isArray(parsed)
-			? parsed
-			: parsed && typeof parsed === "object"
-				? [parsed]
-				: [];
-		return list
-			.filter(
-				(entry): entry is Record<string, unknown> =>
-					Boolean(entry) && typeof entry === "object",
-			)
-			.map((entry, idx) => {
-				const { protocol, endpoint } = extractXrayEndpoint(entry);
-				const remarks = String(entry.remarks ?? entry.remark ?? "").trim();
-				const serialized = JSON.stringify(entry, null, 2);
-				return {
-					id: `xray-${remarks || endpoint || protocol}-${idx}`,
-					protocol,
-					label: remarks || endpoint || `Config ${idx + 1}`,
-					endpoint: remarks ? endpoint : "",
-					copyText: serialized,
-					qrText: JSON.stringify(entry),
-				};
-			});
-	} catch {
-		return [];
-	}
-};
-
-const parseOutlineItems = (text: string): ParsedConfigItem[] => {
-	const trimmed = text.trim();
-	if (!trimmed) return [];
-	if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-		try {
-			const parsed = JSON.parse(trimmed) as unknown;
-			const record =
-				parsed && typeof parsed === "object" && !Array.isArray(parsed)
-					? (parsed as Record<string, unknown>)
-					: null;
-			const rawList = Array.isArray(parsed)
-				? parsed
-				: Array.isArray(record?.servers)
-					? record.servers
-					: [parsed];
-			return rawList
-				.filter(
-					(entry): entry is Record<string, unknown> =>
-						Boolean(entry) && typeof entry === "object",
-				)
-				.map((entry, idx) => {
-					const server = String(entry.server ?? entry.host ?? "").trim();
-					const port = entry.server_port ?? entry.port;
-					const endpoint = server
-						? port
-							? `${server}:${String(port)}`
-							: server
-						: "";
-					const label =
-						String(entry.name ?? entry.remarks ?? entry.tag ?? "").trim() ||
-						endpoint ||
-						`Outline ${idx + 1}`;
-					return {
-						id: `outline-${label}-${idx}`,
-						protocol: "SS",
-						label,
-						endpoint: endpoint && endpoint !== label ? endpoint : "",
-						copyText: JSON.stringify(entry, null, 2),
-						qrText: JSON.stringify(entry),
-					};
-				});
-		} catch {
-			return [];
-		}
-	}
-	return trimmed
-		.split(/\r?\n/)
-		.map((line) => line.trim())
-		.filter((line) => line.length > 0)
-		.map((line, idx) => {
-			const { protocol, endpoint } = parseProtocolAndEndpoint(line);
-			const label =
-				getConfigLabelFromLink(line) || endpoint || `Outline ${idx + 1}`;
-			return {
-				id: `outline-uri-${line}-${idx}`,
-				protocol,
-				label,
-				endpoint: endpoint && endpoint !== label ? endpoint : "",
-				copyText: line,
-				qrText: line,
-			};
-		});
-};
 
 type ConfigsHubTabProps = {
 	username: string | null;
@@ -316,10 +227,11 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	};
 
 	const parsedItems = useMemo<ParsedConfigItem[]>(() => {
-		if (selectedFormat === "xray-json") return parseXrayJsonItems(formatText);
-		if (selectedFormat === "outline") return parseOutlineItems(formatText);
-		return [];
+		if (selectedFormat === "links") return [];
+		return parseFormatItems(selectedFormat, formatText);
 	}, [formatText, selectedFormat]);
+
+	const formatGrid = getBalancedGridConfig(formatList.length);
 
 	const activeLinks = selectedFormat === "links" ? fallbackLinks : [];
 
@@ -423,14 +335,14 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 								</button>
 							</div>
 						) : null}
-						<div className="rounded-[16px] bg-white p-3 ring-1 ring-black/10">
-							<QRCodeCanvas
-								value={wgConf && wgQrMode === "config" ? wgConf : item.qrText}
-								size={Math.min(qrSize, 190)}
-								level="M"
-								includeMargin={false}
-							/>
-						</div>
+						<CopyableQrCard
+							value={wgConf && wgQrMode === "config" ? wgConf : item.qrText}
+							size={Math.min(qrSize, 190)}
+							fallbackCopyText={
+								wgConf && wgQrMode === "config" ? wgConf : item.copyText
+							}
+							className="rounded-[16px] p-3"
+						/>
 						{wgConf ? (
 							<Button
 								type="button"
@@ -457,8 +369,8 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 	return (
 		<div className="flex flex-col gap-3">
 			{formatList.length > 1 ? (
-				<div className="flex flex-wrap gap-1.5">
-					{formatList.map((item) => {
+				<div className={cn("grid w-full gap-1.5", formatGrid.container)}>
+					{formatList.map((item, idx) => {
 						const active = item.id === selectedFormat;
 						return (
 							<button
@@ -466,13 +378,14 @@ export const ConfigsHubTab: FC<ConfigsHubTabProps> = ({
 								type="button"
 								onClick={() => setSelectedFormat(item.id)}
 								className={cn(
-									"inline-flex h-8 cursor-pointer items-center rounded-[10px] border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:min-h-11 max-md:px-3",
+									"inline-flex h-8 w-full min-w-0 cursor-pointer items-center justify-center rounded-[10px] border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] max-md:min-h-11 max-md:px-3",
+									formatGrid.itemSpan(idx),
 									active
 										? "border-panel-accent bg-panel-accent text-white"
 										: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
 								)}
 							>
-								<span dir="ltr" className="[unicode-bidi:isolate]">
+								<span dir="ltr" className="truncate [unicode-bidi:isolate]">
 									{t(item.labelKey, item.fallback)}
 								</span>
 							</button>
@@ -769,14 +682,12 @@ export const VpnProfilesTab: FC<VpnProfilesTabProps> = ({ info, qrSize }) => {
 						</div>
 						{isQrOpen && canQr ? (
 							<div className="flex justify-center border-t border-panel-border/50 bg-panel-surface/70 py-3.5">
-								<div className="rounded-[16px] bg-white p-3 ring-1 ring-black/10">
-									<QRCodeCanvas
-										value={card.body}
-										size={Math.min(qrSize, 190)}
-										level="M"
-										includeMargin={false}
-									/>
-								</div>
+								<CopyableQrCard
+									value={card.body}
+									size={Math.min(qrSize, 190)}
+									fallbackCopyText={card.body}
+									className="rounded-[16px] p-3"
+								/>
 							</div>
 						) : null}
 					</div>

@@ -11,8 +11,7 @@ import { Tabs, TabsList, TabsTrigger } from "components/ui/tabs";
 import { useBreakpointValue } from "hooks/useBreakpointValue";
 import { cn } from "lib/cn";
 import { Check, Copy, Link2, QrCode, X } from "lucide-react";
-import { QRCodeCanvas } from "qrcode.react";
-import { type FC, useEffect, useMemo, useRef, useState } from "react";
+import { type FC, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	type AdminSubscriptionInfo,
@@ -21,9 +20,11 @@ import {
 } from "service/userSubscription";
 import { copyTextToClipboard } from "utils/clipboard";
 import { useDashboard } from "../contexts/DashboardContext";
+import { CopyableQrCard } from "./users/dialog/CopyableQrCard";
 import {
 	ConfigsHubTab,
 	DirectConnectionTab,
+	getBalancedGridConfig,
 	VpnProfilesTab,
 } from "./users/dialog/QrHubSections";
 
@@ -52,8 +53,6 @@ export const QRCodeDialog: FC = () => {
 	);
 	const [selectedSubKey, setSelectedSubKey] = useState<string>("");
 	const [copiedText, setCopiedText] = useState(false);
-	const [copiedImage, setCopiedImage] = useState(false);
-	const qrButtonRef = useRef<HTMLButtonElement>(null);
 
 	useEffect(() => {
 		if (!qrCodeUsername) {
@@ -81,12 +80,6 @@ export const QRCodeDialog: FC = () => {
 		const timer = window.setTimeout(() => setCopiedText(false), 1600);
 		return () => window.clearTimeout(timer);
 	}, [copiedText]);
-
-	useEffect(() => {
-		if (!copiedImage) return undefined;
-		const timer = window.setTimeout(() => setCopiedImage(false), 2000);
-		return () => window.clearTimeout(timer);
-	}, [copiedImage]);
 
 	const subscriptionOptions = useMemo<SubscriptionOption[]>(() => {
 		const map = new Map<string, SubscriptionOption>();
@@ -207,27 +200,7 @@ export const QRCodeDialog: FC = () => {
 			.catch(() => toast.error(t("usersTable.copyFailed"), { duration: 1800 }));
 	};
 
-	const copyQrImage = async () => {
-		const canvas = qrButtonRef.current?.querySelector("canvas");
-		if (!canvas || !navigator.clipboard?.write) {
-			copySubUrl();
-			return;
-		}
-		const blob = await new Promise<Blob | null>((resolve) =>
-			canvas.toBlob(resolve, "image/png"),
-		);
-		if (!blob) {
-			copySubUrl();
-			return;
-		}
-		await navigator.clipboard
-			.write([new ClipboardItem({ "image/png": blob })])
-			.then(() => {
-				setCopiedImage(true);
-				toast.success(t("usersTable.qrCopied"), { duration: 1600 });
-			})
-			.catch(() => toast.error(t("usersTable.copyFailed"), { duration: 1800 }));
-	};
+	const subGrid = getBalancedGridConfig(subscriptionOptions.length);
 
 	return (
 		<Dialog
@@ -309,8 +282,8 @@ export const QRCodeDialog: FC = () => {
 					) : effectiveTab === "subscription" && activeSubOption ? (
 						<div className="flex flex-col items-center gap-3.5">
 							{subscriptionOptions.length > 1 ? (
-								<div className="flex w-full flex-wrap justify-center gap-1.5">
-									{subscriptionOptions.map((option) => {
+								<div className={cn("grid w-full gap-1.5", subGrid.container)}>
+									{subscriptionOptions.map((option, idx) => {
 										const active = option.key === activeSubOption.key;
 										return (
 											<button
@@ -318,7 +291,8 @@ export const QRCodeDialog: FC = () => {
 												type="button"
 												onClick={() => setSelectedSubKey(option.key)}
 												className={cn(
-													"inline-flex h-8 cursor-pointer items-center gap-1 rounded-[10px] border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 max-md:min-h-11",
+													"inline-flex h-9 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 max-md:min-h-11",
+													subGrid.itemSpan(idx),
 													active
 														? "border-panel-accent bg-panel-accent/12 text-panel-accent"
 														: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
@@ -332,34 +306,12 @@ export const QRCodeDialog: FC = () => {
 								</div>
 							) : null}
 
-							<button
-								ref={qrButtonRef}
-								type="button"
-								aria-label={t("a11y.copySubscriptionLink")}
-								title={t("qrcodeDialog.clickToCopy")}
-								onClick={() => void copyQrImage()}
-								className={cn(
-									"relative cursor-pointer touch-manipulation rounded-[18px] bg-white p-3.5 shadow-sm transition-[transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-panel-accent",
-									copiedImage
-										? "ring-2 ring-green-600/80 shadow-[0_8px_24px_-6px_rgba(22,163,74,0.28)]"
-										: "ring-1 ring-black/10 min-[769px]:hover:ring-black/20",
-								)}
-							>
-								<QRCodeCanvas
-									value={activeSubOption.url}
-									size={qrSize}
-									level="M"
-									includeMargin={false}
-								/>
-								{copiedImage ? (
-									<span className="pointer-events-none absolute inset-x-3 bottom-2.5 flex items-center justify-center">
-										<span className="inline-flex items-center gap-1 rounded-full bg-green-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-md">
-											<Check aria-hidden="true" className="size-3 shrink-0" />
-											<span>{t("usersTable.qrImageCopied")}</span>
-										</span>
-									</span>
-								) : null}
-							</button>
+							<CopyableQrCard
+								value={activeSubOption.url}
+								size={qrSize}
+								ariaLabel={t("a11y.copySubscriptionLink")}
+								fallbackCopyText={activeSubOption.url}
+							/>
 
 							<div className="flex w-full min-w-0 items-center gap-2 rounded-[12px] border border-panel-border/85 bg-panel-elevated/45 p-1.5 ps-3">
 								<p

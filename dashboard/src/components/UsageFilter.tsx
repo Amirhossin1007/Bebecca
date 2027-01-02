@@ -45,7 +45,7 @@ const buildRangeFromKey = (value: string): DateRangeValue => {
 	const unit = parsed?.unit ?? "month";
 	const amount = parsed?.num ?? 1;
 	const alignUnit: ManipulateType = unit === "hour" ? "hour" : "day";
-	const end = dayjs().utc().endOf(alignUnit);
+	const end = dayjs().endOf(alignUnit);
 	const start = end
 		.subtract(amount, unit as ManipulateType)
 		.add(1, alignUnit)

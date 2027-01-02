@@ -5084,5 +5084,11 @@
 	"freeze.affected": "Users extended: {{users}}",
 	"freeze.banner.time": "Panel time is frozen. Expiry is not counting down.",
 	"freeze.banner.full": "The panel is frozen. Users cannot connect and expiry is not counting down.",
-	"freeze.banner.services": "Services with frozen time: {{count}}"
+	"freeze.banner.services": "Services with frozen time: {{count}}",
+	"qrHub.tooLargeForQr": "This config is too large for a QR code; use copy instead.",
+	"usersTable.ipsCountBadge": "{{count}} IPs",
+	"usersTable.nodesCountBadge": "{{count}} nodes",
+	"userDialog.sectionBasic": "Basic details",
+	"userDialog.sectionQuota": "Data & expiry",
+	"userDialog.sectionAdvanced": "Advanced settings"
 }

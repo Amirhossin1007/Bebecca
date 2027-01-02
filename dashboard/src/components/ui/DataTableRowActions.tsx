@@ -231,7 +231,7 @@ export const RowActionsMenu: FC<RowActionsMenuProps> = ({
 											bottom: bottomPadding,
 											left: 12,
 										}}
-										className="max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+										className="max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 									>
 										{action.renderSubContent(() => setOpen(false))}
 									</DropdownMenuSubContent>

@@ -209,7 +209,7 @@ const UsersDesktopRow = memo<UsersDesktopRowProps>(
 							isSelect && "px-1.5 text-center",
 							isActions &&
 								cn(
-									"sticky end-0 z-10 border-s border-panel-border/60 px-1.5 text-end transition-[background-color] duration-100",
+									"sticky end-0 z-10 px-1.5 text-end transition-[background-color] duration-100",
 									isSelected
 										? CELL_BG_SELECTED
 										: isInspected
@@ -355,7 +355,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			? containerWidth
 			: DEFAULT_VIEWPORT_WIDTH[activeBreakpoint];
 	const isCompactActions = compactRowActions || effectiveWidth < 920;
-	const actionsWidthPx = isCompactActions ? 48 : 220;
+	const actionsWidthPx = isCompactActions ? 48 : 184;
 
 	useEffect(() => {
 		if (users.length === 0) return;
@@ -460,7 +460,9 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 			id: "__actions",
 			header: () => (
 				<div className="flex w-full items-center justify-end text-panel-text-muted">
-					<SlidersHorizontal aria-hidden="true" className="size-3.5" />
+					<span className="inline-flex size-8 items-center justify-center">
+						<SlidersHorizontal aria-hidden="true" className="size-3.5" />
+					</span>
 					<span className="sr-only">{t("actions")}</span>
 				</div>
 			),
@@ -706,7 +708,18 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 										| undefined;
 									const isSelect = header.column.id === "__select";
 									const isActions = header.column.id === "__actions";
+									const isDefaultCreatedSort =
+										sorting.length === 1 &&
+										sorting[0].id === "created_at" &&
+										sorting[0].desc;
 									const sorted = sorting.find((s) => s.id === header.column.id);
+									const showActiveSortArrow = Boolean(
+										sorted &&
+											!(
+												isDefaultCreatedSort &&
+												header.column.id === "created_at"
+											),
+									);
 									const canSort = Boolean(config?.sortable && onSortingChange);
 									const alignClass =
 										config?.headerAlign === "center"
@@ -748,7 +761,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 												alignClass,
 												isSelect && "px-1.5 text-center",
 												isActions &&
-													"sticky end-0 z-20 border-s border-panel-border/60 bg-[color-mix(in_srgb,var(--rb-panel-elevated)_35%,var(--rb-panel-surface))] px-1.5 text-end",
+													"sticky end-0 z-20 bg-[color-mix(in_srgb,var(--rb-panel-elevated)_35%,var(--rb-panel-surface))] px-1.5 text-end",
 											)}
 										>
 											{canSort ? (
@@ -770,7 +783,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 															header.getContext(),
 														)}
 													</span>
-													{sorted ? (
+													{showActiveSortArrow && sorted ? (
 														sorted.desc ? (
 															<ArrowDown
 																aria-hidden="true"
@@ -910,7 +923,7 @@ export const UsersDataTable: FC<UsersDataTableProps> = ({
 															: 12,
 													left: 12,
 												}}
-												className="max-h-[min(360px,calc(100dvh-24px))] w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
+												className="max-h-[min(var(--radix-dropdown-menu-content-available-height,calc(100dvh-24px)),calc(100dvh-24px))] w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain rounded-[16px] border border-panel-border bg-panel-surface p-1.5 text-panel-text shadow-[0_18px_48px_-12px_rgba(0,0,0,0.45)]"
 											>
 												{action.renderSubContent(() => setContextMenu(null))}
 											</DropdownMenuSubContent>

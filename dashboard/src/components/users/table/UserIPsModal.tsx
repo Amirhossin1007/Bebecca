@@ -13,7 +13,16 @@ import { Input } from "components/ui/input";
 import { Skeleton } from "components/ui/skeleton";
 import { toast } from "components/ui/sonner";
 import { cn } from "lib/cn";
-import { Check, Copy, Globe, Search, Server, X } from "lucide-react";
+import {
+	AlertCircle,
+	Check,
+	Copy,
+	Globe,
+	RefreshCw,
+	Search,
+	Server,
+	X,
+} from "lucide-react";
 import { type FC, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyTextToClipboard } from "utils/clipboard";
@@ -33,6 +42,7 @@ type UserIPsModalProps = {
 	loading: boolean;
 	onClose: () => void;
 	onCopyIPs: () => void;
+	onRetry?: () => void;
 };
 
 type NodeIPGroup = {
@@ -46,6 +56,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 	loading,
 	onClose,
 	onCopyIPs,
+	onRetry,
 }) => {
 	const { t, i18n } = useTranslation();
 	const lang = i18n.resolvedLanguage || i18n.language || "en";
@@ -85,6 +96,18 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 	};
 
 	const allRecords = ipDialog?.records ?? [];
+	const allNodeCount = useMemo(() => {
+		const nodes = new Set<string>();
+		for (const record of allRecords) {
+			const list = uniqueIPValues([
+				...(record.node_names || []),
+				record.node_name || `node-${record.node_id}`,
+			]);
+			nodes.add(list.join(" · ") || `node-${record.node_id}`);
+		}
+		return nodes.size;
+	}, [allRecords]);
+
 	const filteredRecords = useMemo(() => {
 		const query = search.trim().toLowerCase();
 		if (!query) return allRecords;
@@ -127,6 +150,9 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 		return Array.from(groups.values());
 	}, [filteredRecords]);
 
+	const fmtCount = (n: number) =>
+		formatLocalizedNumber(n, lang, { useGrouping: false });
+
 	return (
 		<Dialog
 			open={ipDialog !== null}
@@ -137,33 +163,45 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 			<DialogContent
 				dir={isRTL ? "rtl" : "ltr"}
 				showCloseButton={false}
-				className="flex max-h-[88dvh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[540px]"
+				className="flex max-h-[88dvh] w-[calc(100vw-1.5rem)] flex-col gap-0 overflow-hidden rounded-[20px] border border-panel-border bg-panel-surface p-0 text-panel-text shadow-[0_24px_64px_-12px_rgba(0,0,0,0.48)] sm:w-full sm:max-w-[660px]"
 			>
-				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border/70 px-5 py-3.5 text-start">
+				<DialogHeader className="flex flex-row items-center justify-between gap-3 border-b border-panel-border px-5 py-3.5 text-start">
 					<div className="flex min-w-0 items-center gap-2.5">
-						<div className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-panel-accent/12 text-panel-accent">
+						<div className="flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-panel-accent/12 text-panel-accent">
 							<Globe aria-hidden="true" className="size-4" />
 						</div>
 						<div className="min-w-0">
-							<div className="flex items-center gap-2">
+							<div className="flex flex-wrap items-center gap-2">
 								<DialogTitle className="truncate text-[15px] font-bold text-panel-text">
 									{t("usersTable.ipsDialogTitle")}
 								</DialogTitle>
 								{!loading && !ipDialog?.error && allRecords.length > 0 ? (
-									<span
-										className={cn(
-											"shrink-0 rounded-full bg-panel-elevated px-2 py-0.5 text-[11px] font-medium text-panel-text-muted",
-											countNumClass,
-										)}
-									>
-										{formatLocalizedNumber(allRecords.length, lang, {
-											useGrouping: false,
-										})}
-									</span>
+									<div className="flex items-center gap-1.5">
+										<span
+											className={cn(
+												"shrink-0 rounded-full bg-panel-accent/12 px-2 py-0.5 text-[11px] font-semibold text-panel-accent",
+												countNumClass,
+											)}
+										>
+											{t("usersTable.ipsCountBadge", {
+												count: fmtCount(allRecords.length),
+											})}
+										</span>
+										<span
+											className={cn(
+												"shrink-0 rounded-full bg-panel-elevated px-2 py-0.5 text-[11px] font-medium text-panel-text-muted",
+												countNumClass,
+											)}
+										>
+											{t("usersTable.nodesCountBadge", {
+												count: fmtCount(allNodeCount),
+											})}
+										</span>
+									</div>
 								) : null}
 							</div>
 							{ipDialog?.username ? (
-								<DialogDescription className="truncate text-start text-xs text-panel-text-muted">
+								<DialogDescription className="mt-0.5 truncate text-start text-xs text-panel-text-muted">
 									<span
 										dir="ltr"
 										className="inline-block font-semibold text-panel-text [unicode-bidi:isolate]"
@@ -191,8 +229,8 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 				</DialogHeader>
 
 				{!loading && !ipDialog?.error && allRecords.length > 0 ? (
-					<div className="shrink-0 border-b border-panel-border/60 px-5 py-2.5">
-						<div className="relative">
+					<div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-panel-border/75 bg-panel-elevated/15 px-5 py-2.5 sm:flex-nowrap">
+						<div className="relative min-w-0 flex-1 basis-full sm:basis-auto">
 							<Search
 								aria-hidden="true"
 								className="pointer-events-none absolute start-3 top-1/2 size-3.5 -translate-y-1/2 text-panel-text-muted"
@@ -202,7 +240,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 								onChange={(event) => setSearch(event.target.value)}
 								placeholder={t("search")}
 								aria-label={t("search")}
-								className="h-9 rounded-[11px] border-panel-border/80 bg-panel-elevated/35 ps-9 pe-9 text-xs max-md:h-11 max-md:text-base"
+								className="h-9 rounded-[11px] border-panel-border/85 bg-panel-surface ps-9 pe-9 text-xs max-md:h-11 max-md:text-base"
 							/>
 							{search ? (
 								<button
@@ -215,49 +253,142 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 								</button>
 							) : null}
 						</div>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => {
+								onCopyIPs();
+								setCopiedAll(true);
+							}}
+							disabled={!allRecords.length}
+							className={cn(
+								"h-9 shrink-0 gap-1.5 rounded-[11px] px-3.5 text-xs font-semibold max-md:min-h-11 max-sm:w-full",
+								copiedAll
+									? "border-green-600/40 bg-green-600/12 text-green-700 dark:border-panel-success/40 dark:bg-panel-success/12 dark:text-panel-success"
+									: "border-panel-border/85 bg-panel-surface text-panel-text min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated",
+							)}
+						>
+							{copiedAll ? (
+								<Check aria-hidden="true" className="size-3.5" />
+							) : (
+								<Copy aria-hidden="true" className="size-3.5" />
+							)}
+							<span>{copiedAll ? t("copied") : t("usersTable.copyIps")}</span>
+						</Button>
 					</div>
 				) : null}
 
 				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
 					{loading ? (
-						<div className="flex flex-col gap-2.5">
-							{[0, 1, 2].map((slot) => (
-								<Skeleton key={slot} className="h-12 w-full rounded-[12px]" />
+						<div className="flex flex-col gap-3">
+							{[0, 1].map((card) => (
+								<div
+									key={card}
+									className="overflow-hidden rounded-[16px] border border-panel-border/75"
+								>
+									<Skeleton className="h-10 w-full rounded-none" />
+									<div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2">
+										<Skeleton className="h-[74px] w-full rounded-[12px]" />
+										<Skeleton className="h-[74px] w-full rounded-[12px]" />
+									</div>
+								</div>
 							))}
 						</div>
 					) : ipDialog?.error ? (
 						<div
 							role="alert"
-							className="rounded-[12px] border border-red-500/35 bg-red-500/10 px-3.5 py-3 text-xs text-red-700 dark:text-red-300"
+							className="flex flex-col items-center justify-center gap-3 rounded-[16px] border border-red-500/35 bg-red-500/[0.08] px-5 py-8 text-center"
 						>
-							{ipDialog.error}
+							<AlertCircle
+								aria-hidden="true"
+								className="size-6 text-red-700 dark:text-red-400"
+							/>
+							<p className="max-w-[380px] text-xs leading-relaxed text-red-700 dark:text-red-300">
+								{ipDialog.error}
+							</p>
+							{onRetry ? (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={onRetry}
+									className="h-8 gap-1.5 rounded-[10px] border-red-500/35 bg-panel-surface px-3.5 text-xs font-semibold text-red-700 dark:text-red-300 max-md:min-h-11"
+								>
+									<RefreshCw aria-hidden="true" className="size-3.5" />
+									<span>{t("usersTable.retry")}</span>
+								</Button>
+							) : null}
 						</div>
 					) : allRecords.length === 0 ? (
-						<p className="py-10 text-center text-sm text-panel-text-muted">
-							{t("usersTable.ipsDialogEmpty")}
-						</p>
+						<div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+							<Globe
+								aria-hidden="true"
+								className="size-7 text-panel-text-muted/70"
+							/>
+							<p className="text-sm font-medium text-panel-text-muted">
+								{t("usersTable.ipsDialogEmpty")}
+							</p>
+						</div>
 					) : groupedByNode.length === 0 ? (
-						<p className="py-10 text-center text-sm text-panel-text-muted">
-							{t("noResults")}
-						</p>
+						<div className="flex flex-col items-center justify-center gap-2.5 py-12 text-center">
+							<Search
+								aria-hidden="true"
+								className="size-6 text-panel-text-muted/70"
+							/>
+							<p className="text-sm font-medium text-panel-text-muted">
+								{t("noResults")}
+							</p>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => setSearch("")}
+								className="h-8 rounded-[10px] border-panel-border/85 px-3 text-xs max-md:min-h-11"
+							>
+								{t("clear")}
+							</Button>
+						</div>
 					) : (
-						<div className="flex flex-col gap-5">
+						<div className="flex flex-col gap-3.5">
 							{groupedByNode.map((group) => (
-								<section key={group.key} className="flex flex-col gap-1">
-									<header className="flex items-center gap-1.5 pb-1 text-xs font-semibold text-panel-text-secondary">
-										<Server
-											aria-hidden="true"
-											className="size-3.5 shrink-0 text-panel-accent"
-										/>
-										<span className="truncate">
-											<AppleEmojiText>{group.label}</AppleEmojiText>
+								<section
+									key={group.key}
+									className="overflow-hidden rounded-[16px] border border-panel-border/85 bg-panel-elevated/15"
+								>
+									<header className="flex items-center justify-between gap-2 border-b border-panel-border/75 bg-panel-elevated/45 px-3.5 py-2.5">
+										<div className="flex min-w-0 items-center gap-2">
+											<Server
+												aria-hidden="true"
+												className="size-3.5 shrink-0 text-panel-accent"
+											/>
+											<span className="truncate text-xs font-semibold text-panel-text">
+												<AppleEmojiText>{group.label}</AppleEmojiText>
+											</span>
+										</div>
+										<span
+											className={cn(
+												"shrink-0 rounded-full bg-panel-surface px-2 py-0.5 text-[11px] font-semibold text-panel-text-secondary",
+												countNumClass,
+											)}
+										>
+											{fmtCount(group.records.length)}
 										</span>
 									</header>
-									<div className="divide-y divide-panel-border/45 border-y border-panel-border/60">
+									<div
+										className={cn(
+											"grid grid-cols-1 gap-2.5 p-3",
+											group.records.length > 1 && "sm:grid-cols-2",
+										)}
+									>
 										{group.records.map((record, index) => {
 											const protocols = uniqueIPValues([
 												...(record.protocols || []),
 												record.protocol,
+											]);
+											const inbounds = uniqueIPValues([
+												...(record.inbound_tags || []),
+												record.inbound_tag,
 											]);
 											const ip = record.ip || record.assigned_ip || "-";
 											const rowKey =
@@ -270,79 +401,94 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 											return (
 												<div
 													key={rowKey}
-													className="flex items-center justify-between gap-3 py-2.5"
+													className="flex min-w-0 flex-col gap-2 rounded-[12px] border border-panel-border/75 bg-panel-surface p-3 transition-[border-color] duration-150 min-[769px]:hover:border-panel-border-strong"
 												>
-													<div className="min-w-0 flex-1">
-														<div className="flex flex-wrap items-center gap-2">
-															<span
-																dir="ltr"
-																className="truncate text-[13px] font-semibold text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
+													<div className="flex items-center justify-between gap-2">
+														<span
+															dir="ltr"
+															className="min-w-0 truncate font-mono text-[13px] font-semibold text-panel-text rb-tabular tabular-nums [unicode-bidi:isolate]"
+														>
+															{ip}
+														</span>
+														{ip !== "-" ? (
+															<Button
+																type="button"
+																variant="ghost"
+																size="icon-sm"
+																aria-label={t("copy")}
+																onClick={() => handleCopySingle(rowKey, ip)}
+																className={cn(
+																	"size-7 shrink-0 rounded-[8px] max-md:size-11",
+																	isRowCopied
+																		? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success"
+																		: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
+																)}
 															>
-																{ip}
-															</span>
+																{isRowCopied ? (
+																	<Check
+																		aria-hidden="true"
+																		className="size-3.5"
+																	/>
+																) : (
+																	<Copy
+																		aria-hidden="true"
+																		className="size-3.5"
+																	/>
+																)}
+															</Button>
+														) : null}
+													</div>
+
+													{protocols.length > 0 || inbounds.length > 0 ? (
+														<div className="flex flex-wrap items-center gap-1">
 															{protocols.map((proto) => (
 																<span
 																	key={proto}
-																	className="rounded-[6px] bg-panel-elevated px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-panel-text-secondary"
+																	dir="ltr"
+																	className="rounded-[6px] border border-panel-border/70 bg-panel-elevated/65 px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none text-panel-text-secondary [unicode-bidi:isolate]"
 																>
 																	{proto}
 																</span>
 															))}
+															{inbounds.map((tag) => (
+																<span
+																	key={tag}
+																	dir="ltr"
+																	className="rounded-[6px] bg-panel-accent/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-panel-accent [unicode-bidi:isolate]"
+																>
+																	{tag}
+																</span>
+															))}
 														</div>
-														<div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-panel-text-muted">
+													) : null}
+
+													<div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-t border-panel-border/50 pt-1.5 text-[11px] text-panel-text-muted">
+														<div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
 															<OperatorIdentity
 																shortName={record.operator_short_name}
 																owner={record.operator_owner}
 															/>
 															<span className={countNumClass}>
 																{t("usersTable.ipConnections_other", {
-																	count: formatLocalizedNumber(
-																		connections,
-																		lang,
-																		{ useGrouping: false },
-																	),
+																	count: fmtCount(connections),
 																})}
 															</span>
-															{record.last_seen_at ? (
-																<span
-																	dir={isFa ? "rtl" : "ltr"}
-																	className={cn(
-																		"[unicode-bidi:isolate]",
-																		countNumClass,
-																	)}
-																>
-																	{formatLocalizedDateTime(
-																		record.last_seen_at,
-																		lang,
-																	)}
-																</span>
-															) : null}
 														</div>
+														{record.last_seen_at ? (
+															<span
+																dir={isFa ? "rtl" : "ltr"}
+																className={cn(
+																	"shrink-0 [unicode-bidi:isolate]",
+																	countNumClass,
+																)}
+															>
+																{formatLocalizedDateTime(
+																	record.last_seen_at,
+																	lang,
+																)}
+															</span>
+														) : null}
 													</div>
-													{ip !== "-" ? (
-														<Button
-															type="button"
-															variant="ghost"
-															size="icon-sm"
-															aria-label={t("copy")}
-															onClick={() => handleCopySingle(rowKey, ip)}
-															className={cn(
-																"size-8 shrink-0 rounded-[9px] max-md:size-11",
-																isRowCopied
-																	? "bg-green-600/12 text-green-700 dark:bg-panel-success/12 dark:text-panel-success"
-																	: "text-panel-text-muted min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text",
-															)}
-														>
-															{isRowCopied ? (
-																<Check
-																	aria-hidden="true"
-																	className="size-3.5"
-																/>
-															) : (
-																<Copy aria-hidden="true" className="size-3.5" />
-															)}
-														</Button>
-													) : null}
 												</div>
 											);
 										})}
@@ -353,7 +499,7 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 					)}
 				</div>
 
-				<DialogFooter className="flex-row items-center justify-end gap-2 border-t border-panel-border/70 px-5 py-3.5">
+				<DialogFooter className="flex-row items-center justify-end gap-2 border-t border-panel-border px-5 py-3">
 					<Button
 						type="button"
 						onClick={onClose}
@@ -362,23 +508,6 @@ export const UserIPsModal: FC<UserIPsModalProps> = ({
 						className="h-9 rounded-[12px] border-panel-border/85 bg-transparent px-4 text-xs font-semibold text-panel-text-secondary min-[769px]:hover:bg-panel-elevated min-[769px]:hover:text-panel-text max-md:min-h-11"
 					>
 						{t("close")}
-					</Button>
-					<Button
-						type="button"
-						onClick={() => {
-							onCopyIPs();
-							setCopiedAll(true);
-						}}
-						disabled={loading || Boolean(ipDialog?.error) || !allRecords.length}
-						size="sm"
-						className="h-9 rounded-[12px] bg-panel-accent px-4 text-xs font-semibold text-white min-[769px]:hover:bg-panel-accent-hover min-[769px]:hover:text-white max-md:min-h-11"
-					>
-						{copiedAll ? (
-							<Check aria-hidden="true" className="size-3.5" />
-						) : (
-							<Copy aria-hidden="true" className="size-3.5" />
-						)}
-						<span>{copiedAll ? t("copied") : t("usersTable.copyIps")}</span>
 					</Button>
 				</DialogFooter>
 			</DialogContent>

@@ -40,7 +40,10 @@ import {
 	Plus,
 	RefreshCw,
 	Shield,
+	Slash,
 	Tag,
+	Timer,
+	TriangleAlert,
 	User,
 } from "lucide-react";
 import type React from "react";
@@ -54,20 +57,25 @@ import { ALL_SELECT_VALUE, UsersFilterFields } from "./UsersFilterFields";
 import type { OverviewStatusKey } from "./UsersOverviewBand";
 import { USER_STATUS_TONES } from "./userColors";
 
-const STATUS_TABS: ReadonlyArray<"all" | OverviewStatusKey> = [
-	"all",
-	"active",
-	"expired",
-	"limited",
-	"on_hold",
-	"disabled",
+const SECONDARY_STATUS_ITEMS: ReadonlyArray<{
+	key: Exclude<OverviewStatusKey, "active">;
+	icon: typeof Timer;
+}> = [
+	{ key: "expired", icon: Clock },
+	{ key: "limited", icon: TriangleAlert },
+	{ key: "on_hold", icon: Timer },
+	{ key: "disabled", icon: Slash },
 ];
 
 type UsersFilterBarProps = {
 	endActions?: ReactNode;
+	statusBreakdown?: Partial<Record<OverviewStatusKey, number>>;
 };
 
-export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
+export const UsersFilterBar: FC<UsersFilterBarProps> = ({
+	endActions,
+	statusBreakdown,
+}) => {
 	const loading = useDashboard((state) => state.loading);
 	const filters = useDashboard((state) => state.filters);
 	const onFilterChange = useDashboard((state) => state.onFilterChange);
@@ -411,52 +419,70 @@ export const UsersFilterBar: FC<UsersFilterBarProps> = ({ endActions }) => {
 		/>
 	);
 
-	const activeStatusTab: "all" | OverviewStatusKey =
+	const activeSecondaryStatus =
 		filters.status &&
-		STATUS_TABS.includes(filters.status as "all" | OverviewStatusKey)
-			? (filters.status as OverviewStatusKey)
-			: "all";
+		SECONDARY_STATUS_ITEMS.some((item) => item.key === filters.status)
+			? (filters.status as Exclude<OverviewStatusKey, "active">)
+			: null;
 
 	return (
 		<div className="flex w-full flex-col gap-2.5">
 			<div
-				role="tablist"
+				role="group"
 				aria-label={t("usersTable.status")}
-				className="flex w-full max-w-full items-center gap-1 overflow-x-auto rounded-[14px] border border-panel-border/80 bg-panel-surface p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				className="grid w-full grid-cols-2 gap-2 sm:gap-2.5 md:grid-cols-4"
 			>
-				{STATUS_TABS.map((tab) => {
-					const isSelected = activeStatusTab === tab;
-					const label =
-						tab === "all" ? t("usersTable.statusAll") : t(`status.${tab}`);
+				{SECONDARY_STATUS_ITEMS.map(({ key, icon: Icon }) => {
+					const isSelected = activeSecondaryStatus === key;
+					const count = statusBreakdown?.[key] ?? 0;
+					const label = t(`status.${key}`);
+					const tone = USER_STATUS_TONES[key];
 					return (
 						<button
-							key={tab}
+							key={key}
 							type="button"
-							role="tab"
-							aria-selected={isSelected}
+							aria-pressed={isSelected}
 							onClick={() =>
 								onFilterChange({
-									status: tab === "all" ? undefined : tab,
+									status: isSelected ? undefined : key,
 									offset: 0,
 								})
 							}
 							className={cn(
-								"inline-flex h-8 shrink-0 cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-[10px] px-2.5 text-xs font-medium whitespace-nowrap transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent sm:flex-1 max-md:min-h-11 max-md:px-3",
+								"group flex h-10 w-full min-w-0 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-[13px] border px-3 text-start transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-panel-accent max-md:min-h-11",
 								isSelected
-									? "bg-panel-accent text-white shadow-xs"
-									: "text-panel-text-secondary min-[769px]:hover:bg-panel-elevated/70 min-[769px]:hover:text-panel-text",
+									? "border-panel-accent/60 bg-panel-accent/[0.1] text-panel-accent"
+									: "border-panel-border/80 bg-panel-surface text-panel-text-secondary min-[769px]:hover:border-panel-border-strong min-[769px]:hover:bg-panel-elevated/55 min-[769px]:hover:text-panel-text",
 							)}
 						>
-							{tab !== "all" ? (
+							<span className="flex min-w-0 items-center gap-2">
 								<span
 									aria-hidden="true"
 									className={cn(
-										"size-1.5 shrink-0 rounded-full",
-										isSelected ? "bg-white/90" : USER_STATUS_TONES[tab].dot,
+										"flex size-6 shrink-0 items-center justify-center rounded-[8px] transition-colors duration-150",
+										isSelected
+											? "bg-panel-accent text-white"
+											: cn("bg-panel-elevated/70", tone.text),
 									)}
-								/>
-							) : null}
-							<span>{label}</span>
+								>
+									<Icon className="size-3.5" />
+								</span>
+								<span className="truncate text-xs font-medium">{label}</span>
+							</span>
+							<span
+								dir={isFa ? "rtl" : "ltr"}
+								className={cn(
+									"shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold leading-none [unicode-bidi:isolate]",
+									isFa
+										? "[font-variant-numeric:normal] [font-feature-settings:normal]"
+										: "rb-tabular tabular-nums",
+									isSelected
+										? "bg-panel-accent/15 text-panel-accent"
+										: "bg-panel-elevated/75 text-panel-text",
+								)}
+							>
+								{formatLocalizedNumber(count, lang, { useGrouping: false })}
+							</span>
 						</button>
 					);
 				})}

@@ -91,4 +91,16 @@ describe("userFormatting", () => {
 			"4/50 GB",
 		);
 	});
+
+	it("formats Persian timestamps using the browser timezone instead of hardcoded Tehran", () => {
+		const iso = "2026-12-29T15:21:00Z";
+		const expectedHour = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false,
+			numberingSystem: "arabext",
+		}).format(new Date(iso));
+		const formatted = formatLocalizedDateTime(iso, "fa");
+		expect(formatted).toContain(expectedHour);
+	});
 });
